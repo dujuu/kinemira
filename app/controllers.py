@@ -1,9 +1,6 @@
 from app import app, supabase, login_manager, csrf
-from flask import render_template, Response, redirect, url_for, request, flash, Blueprint, session, jsonify
+from flask import render_template, redirect, url_for, request, flash, Blueprint, session, jsonify
 from flask_login import login_user, login_required, logout_user, current_user
-import cv2 as cv
-from app.functions import squat, pushup, dibujar_articulaciones
-from app.camera_utils import open_camera
 
 from app.models import Usuario, Paciente, Ejercicio, Limitacion, Registro, Sesion
 
@@ -291,45 +288,19 @@ def seleccionar_ejercicio(id_rutina):
 
 ### INICIO RTR ###
 # Rutas de retroalimentación en tiempo real
+#
+# ADAPTACIÓN (arquitectura): la captura de cámara se movió al navegador
+# (getUserMedia), que envía los frames al backend por WebSocket. Las
+# rutas /video_feed y /dibujar_articulacion que abrían la cámara del lado
+# del servidor con cv.VideoCapture fueron retiradas: dependían de que el
+# proceso de Flask tuviera acceso directo al hardware de la cámara, lo
+# que no es viable en un contenedor Docker sin passthrough de USB (mal
+# soportado en Windows). El procesamiento de cada frame ahora ocurre en
+# app/socket_events.py.
 @app.route("/video_template", methods=['GET','POST'])
 @login_required
-def video_template():    
+def video_template():
     return render_template('views/kine/cam.html')
-
-@app.route("/video_feed", methods=['GET','POST'])
-@login_required
-def video_feed():
-    cap = open_camera(0)
-    ejercicios = ['squat', 'pushup', 'dibujar_articulaciones']
-    ejercicio = ejercicios[1]
-    if ejercicio == 'squat':
-        return Response(squat(cap), 
-                        mimetype='multipart/x-mixed-replace; boundary=frame')
-    elif ejercicio == 'pushup':
-        return Response(pushup(cap), 
-                        mimetype='multipart/x-mixed-replace; boundary=frame')
-    elif ejercicio == 'dibujar_articulaciones':
-        return Response(dibujar_articulaciones(cap), 
-                        mimetype='multipart/x-mixed-replace; boundary=frame')
-    cap.release()
-
-@app.route("/dibujar_articulacion", methods=['GET','POST'])
-@login_required
-def dibujar_articulacion():
-    cap = open_camera(0)
-    ejercicios = ['squat', 'pushup', 'dibujar_articulaciones']
-    ejercicio = ejercicios[2]
-    if ejercicio == 'squat':
-        return Response(squat(cap), 
-                        mimetype='multipart/x-mixed-replace; boundary=frame')
-    elif ejercicio == 'pushup':
-        return Response(pushup(cap), 
-                        mimetype='multipart/x-mixed-replace; boundary=frame')
-    elif ejercicio == 'dibujar_articulaciones':
-        return Response(dibujar_articulaciones(cap), 
-                        mimetype='multipart/x-mixed-replace; boundary=frame')
-    cap.release()
-
 
 ### FIN RTR ###
 

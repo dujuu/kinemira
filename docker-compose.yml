@@ -1,0 +1,10 @@
+services:
+  adult-trainer:
+    build: .
+    ports:
+      - "5000:5000"
+    # Sin captura de cámara server-side no hace falta --device ni
+    # privileged: el navegador del cliente (en su propio equipo) es quien
+    # accede a la webcam. Esto es lo que permite que esta misma imagen
+    # corra igual en Linux, Windows y macOS.
+    restart: unless-stopped
