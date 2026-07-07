@@ -12,44 +12,104 @@
   </nav>
   <div class="row">
     <div class="col-md-8">
-      <h1 class="fw-bold fs-3">Retroalimentación en tiempo real</h1>
-
       <!--
-        ADAPTACIÓN (arquitectura): la cámara se captura aquí en el
-        navegador (getUserMedia) y se envía por WebSocket al backend.
-        El <video> local nunca se muestra al usuario (solo alimenta el
-        canvas oculto); lo que se ve en pantalla es el frame ya anotado
-        que devuelve el servidor.
+        Selector de ejercicio: restaurado el requisito original de tener
+        "instrucciones detalladas" / "video demostrativo" por ejercicio
+        (ver informe de Requisitos, sección 4). El video de tutorial
+        cambia según el ejercicio elegido en el selector.
       -->
-      <video id="camaraLocal" autoplay playsinline muted style="display:none;"></video>
-      <canvas id="canvasEntrada" style="display:none;"></canvas>
+      <select id="selectorEjercicio" class="form-select mb-2" style="max-width: 260px;">
+        <option value="squat">Sentadilla</option>
+        <option value="pushup">Flexión de brazos</option>
+        <option value="dibujar_articulaciones">Solo articulaciones (debug)</option>
+      </select>
 
-      <img id="imagenProcesada" class="m-3 p-1 mx-auto border rounded" style="max-width:100%;" alt="Retroalimentación de cámara">
+      <div id="RTR" style="display: none">
+        <h1 class="fw-bold fs-3" id="tituloEjercicio">Sentadilla</h1>
 
-      <div class="d-flex justify-content-center gap-2 my-2">
-        <select id="selectorEjercicio" class="form-select" style="max-width: 220px;">
-          <option value="squat">Sentadilla</option>
-          <option value="pushup">Flexión de brazos</option>
-          <option value="dibujar_articulaciones">Solo articulaciones (debug)</option>
-        </select>
-        <button id="botonIniciar" class="btn btn-success">Iniciar</button>
-        <button id="botonDetener" class="btn btn-danger" disabled>Detener</button>
+        <!--
+          ADAPTACIÓN (arquitectura): la cámara se captura aquí en el
+          navegador (getUserMedia) y se envía por WebSocket al backend.
+          El <video> local nunca se muestra al usuario (solo alimenta el
+          canvas oculto); lo que se ve en pantalla es el frame ya anotado
+          que devuelve el servidor.
+        -->
+        <video id="camaraLocal" autoplay playsinline muted style="display:none;"></video>
+        <canvas id="canvasEntrada" style="display:none;"></canvas>
+
+        <img id="imagenProcesada" class="m-3 p-1 mx-auto border rounded" style="max-width:100%;" alt="Retroalimentación de cámara">
+
+        <div class="d-flex justify-content-center gap-2 my-2">
+          <button id="botonIniciar" class="btn btn-success">Iniciar</button>
+          <button id="botonDetener" class="btn btn-danger" disabled>Detener</button>
+        </div>
+
+        <div class="fs-5">
+          <span id="estadoTexto">Presiona "Iniciar" y permite el acceso a la cámara.</span>
+        </div>
+        <div class="fs-4">
+          Repeticiones: <strong id="contadorTexto">0</strong> &nbsp;|&nbsp;
+          Ángulo: <strong id="anguloTexto">-</strong>°
+        </div>
       </div>
 
-      <div class="fs-5">
-        <span id="estadoTexto">Presiona "Iniciar" y permite el acceso a la cámara.</span>
-      </div>
-      <div class="fs-4">
-        Repeticiones: <strong id="contadorTexto">0</strong> &nbsp;|&nbsp;
-        Ángulo: <strong id="anguloTexto">-</strong>°
+      <div id="videoTutorial">
+        <h1>Video tutorial</h1>
+        <video id="videoTutorialPlayer" controls width="800" height="600" style="display: block; max-width: 100%;">
+            <source id="videoTutorialSource" src="{{ url_for('static', filename='videos/squat2.mp4') }}" type="video/mp4">
+        </video>
       </div>
     </div>
     <div class="col-md-4">
-      <p class="fs-6">La cámara se procesa en tiempo real con MediaPipe (detección de pose) para medir ángulos articulares y contar repeticiones.</p>
+      <h1 class="fw-bold fs-3">Retroalimentación en tiempo real con MediaPipe</h1>
+      <p class="fs-6">Analiza a través de video ...</p>
+      <button class="btn btn-primary btn-lg mb-3" type="button" id="toggleButton">Ver retroalimentación en vivo</button>
     </div>
   </div>
 </div>
 
 <script src="{{ url_for('static', filename='js/socket.io.min.js') }}"></script>
 <script src="{{ url_for('static', filename='js/camara.js') }}"></script>
+<script>
+  // Restaurado del original: alternar entre el video tutorial y la
+  // retroalimentación en vivo con el mismo botón toggle.
+  const toggleButton = document.getElementById('toggleButton');
+  const vistaEnVivo = document.getElementById('RTR');
+  const vistaTutorial = document.getElementById('videoTutorial');
+  const selectorEjercicio = document.getElementById('selectorEjercicio');
+  const tituloEjercicio = document.getElementById('tituloEjercicio');
+  const videoTutorialSource = document.getElementById('videoTutorialSource');
+  const videoTutorialPlayer = document.getElementById('videoTutorialPlayer');
+
+  const NOMBRES_EJERCICIO = {
+    squat: 'Sentadilla',
+    pushup: 'Flexión de brazos',
+    dibujar_articulaciones: 'Solo articulaciones (debug)',
+  };
+  // Videos locales ya incluidos en el proyecto (app/static/videos/); el
+  // original apuntaba a la copia de estos mismos archivos alojada en el
+  // Supabase Storage de 2023, que ya no existe (ver docs/registro_cambios.md).
+  const VIDEO_POR_EJERCICIO = {
+    squat: "{{ url_for('static', filename='videos/squat2.mp4') }}",
+    pushup: "{{ url_for('static', filename='videos/push1.mp4') }}",
+    dibujar_articulaciones: "{{ url_for('static', filename='videos/abs3.mp4') }}",
+  };
+
+  function actualizarVideoTutorial() {
+    const tipo = selectorEjercicio.value;
+    tituloEjercicio.textContent = NOMBRES_EJERCICIO[tipo];
+    videoTutorialSource.src = VIDEO_POR_EJERCICIO[tipo];
+    videoTutorialPlayer.load();
+  }
+
+  toggleButton.addEventListener('click', function () {
+    const mostrandoEnVivo = vistaEnVivo.style.display !== 'none';
+    vistaEnVivo.style.display = mostrandoEnVivo ? 'none' : 'block';
+    vistaTutorial.style.display = mostrandoEnVivo ? 'block' : 'none';
+    toggleButton.textContent = mostrandoEnVivo ? 'Ver retroalimentación en vivo' : 'Ver video tutorial';
+  });
+
+  selectorEjercicio.addEventListener('change', actualizarVideoTutorial);
+  actualizarVideoTutorial();
+</script>
 {% endblock %}
