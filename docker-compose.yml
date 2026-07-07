@@ -3,6 +3,19 @@ services:
     build: .
     ports:
       - "5000:5000"
+    env_file:
+      - .env
+    environment:
+      # Supabase local (`supabase start`) corre en el host, fuera de este
+      # compose, escuchando en 127.0.0.1:54321. Desde dentro del
+      # contenedor "127.0.0.1" apuntaría al propio contenedor, así que se
+      # usa host.docker.internal (funciona igual en Linux/Mac/Windows
+      # gracias a extra_hosts más abajo) en vez del valor de .env.
+      SUPABASE_URL: "http://host.docker.internal:54321"
+    extra_hosts:
+      # host.docker.internal ya existe por defecto en Docker Desktop
+      # (Windows/Mac); en Linux hay que agregarlo explícitamente.
+      - "host.docker.internal:host-gateway"
     # Sin captura de cámara server-side no hace falta --device ni
     # privileged: el navegador del cliente (en su propio equipo) es quien
     # accede a la webcam. Esto es lo que permite que esta misma imagen

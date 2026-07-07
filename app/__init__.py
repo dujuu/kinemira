@@ -1,3 +1,6 @@
+import os
+
+from dotenv import load_dotenv
 from flask import Flask
 from flask_login import LoginManager
 from flask_socketio import SocketIO
@@ -5,9 +8,15 @@ from config import config
 from flask_wtf.csrf import CSRFProtect
 from supabase import create_client, Client
 
+# ADAPTACIÓN (D4/D8 del diagnóstico): las credenciales de Supabase y la
+# secret key de Flask estaban hardcodeadas en el código fuente. Ahora se
+# leen de variables de entorno (archivo .env, no versionado en git). Ver
+# .env.example para los valores por defecto de desarrollo local.
+load_dotenv()
+
 # Creación de la aplicación flask y su secret key
 app = Flask(__name__)
-app.secret_key = 'jdamksdw-baq_#B#WFV-ZC#V_A@Q=d-kb1i41VFM!'
+app.secret_key = os.environ["FLASK_SECRET_KEY"]
 csrf = CSRFProtect(app)
 csrf.init_app(app)
 
@@ -17,11 +26,11 @@ csrf.init_app(app)
 # directamente, así que corre igual en un contenedor Docker que fuera de él.
 socketio = SocketIO(app, async_mode="threading", cors_allowed_origins="*")
 
-# Claves de supabase (Base de datos PostgreSQL)
-supabase_url = 'https://iwzzyjvqvbgmkaybieeh.supabase.co'
-supabase_key = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Iml3enp5anZxdmJnbWtheWJpZWVoIiwicm9sZSI6ImFub24iLCJpYXQiOjE2OTY2MzA2MzQsImV4cCI6MjAxMjIwNjYzNH0.y6I6YCdFTW_JVCRHHrJVN9kFe1LXDgZPnl_pi9rrRoM'
-
-# Cliente de supabase
+# Cliente de supabase. Por defecto apunta a la instancia local levantada
+# con `supabase start` (ver docs/registro_cambios.md sobre por qué se
+# eligió Supabase local en Docker en vez de un proyecto en la nube).
+supabase_url = os.environ["SUPABASE_URL"]
+supabase_key = os.environ["SUPABASE_KEY"]
 supabase: Client = create_client(supabase_url, supabase_key)
 
 login_manager = LoginManager()
