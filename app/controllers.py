@@ -3,6 +3,7 @@ from flask import render_template, Response, redirect, url_for, request, flash, 
 from flask_login import login_user, login_required, logout_user, current_user
 import cv2 as cv
 from app.functions import squat, pushup, dibujar_articulaciones
+from app.camera_utils import open_camera
 
 from app.models import Usuario, Paciente, Ejercicio, Limitacion, Registro, Sesion
 
@@ -298,7 +299,7 @@ def video_template():
 @app.route("/video_feed", methods=['GET','POST'])
 @login_required
 def video_feed():
-    cap = cv.VideoCapture(0, cv.CAP_MSMF)
+    cap = open_camera(0)
     ejercicios = ['squat', 'pushup', 'dibujar_articulaciones']
     ejercicio = ejercicios[1]
     if ejercicio == 'squat':
@@ -315,7 +316,7 @@ def video_feed():
 @app.route("/dibujar_articulacion", methods=['GET','POST'])
 @login_required
 def dibujar_articulacion():
-    cap = cv.VideoCapture(0, cv.CAP_MSMF)
+    cap = open_camera(0)
     ejercicios = ['squat', 'pushup', 'dibujar_articulaciones']
     ejercicio = ejercicios[2]
     if ejercicio == 'squat':
