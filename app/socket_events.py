@@ -2,15 +2,18 @@
 Manejadores de WebSocket para la retroalimentación de cámara en tiempo real.
 
 ARQUITECTURA: el navegador captura el video con `getUserMedia` (ver
-app/static/js/camara.js) y envía cada frame como JPEG en base64 por este
-canal. El backend nunca abre un dispositivo de cámara directamente — por
-eso puede correr dentro de un contenedor Docker sin necesitar passthrough
-de hardware USB, algo que en Windows no está bien soportado todavía.
+app/static/js/camara.js) y envía cada frame como JPEG **binario** (no
+base64) por este canal — Socket.IO empaqueta automáticamente los `bytes`/
+`Blob` como adjuntos binarios del mensaje, tanto acá como en el cliente JS.
+El backend nunca abre un dispositivo de cámara directamente — por eso puede
+correr dentro de un contenedor Docker sin necesitar passthrough de hardware
+USB, algo que en Windows no está bien soportado todavía.
 
 Se mantiene una `EjercicioSession` (app/functions.py) por cliente
 conectado, indexada por el `sid` (session id) que asigna Flask-SocketIO.
 """
-import base64
+import time
+import traceback
 
 import cv2 as cv
 import numpy as np
@@ -24,20 +27,85 @@ from app.functions import EjercicioSession, EJERCICIOS_VALIDOS
 # sid -> EjercicioSession
 _sesiones: dict[str, EjercicioSession] = {}
 
+# OPTIMIZACIÓN DE FLUIDEZ: distintas cámaras (webcam integrada, Obsbot USB,
+# etc.) negocian con el navegador resoluciones muy distintas — el selector de
+# cámara del frontend solo pide un tamaño "ideal", no garantizado. Sin este
+# tope, una cámara que entrega p. ej. 1920x1080 multiplica por ~3 el peso del
+# JPEG (y el tiempo de codificarlo/transmitirlo) frente a 640x480, medido con
+# `scripts` de referencia: ~193KB vs ~430KB en base64 por frame. Se achica acá,
+# en el único punto por el que pasan todos los frames sin importar la cámara
+# ni el navegador del cliente, para que el costo de procesar cada frame no
+# dependa de qué cámara eligió el usuario.
+_ANCHO_MAX_PROCESAMIENTO = 640
 
-def _decodificar_frame(data_url: str):
-    """Convierte un data URL 'data:image/jpeg;base64,...' en un frame BGR."""
-    header, encoded = data_url.split(",", 1)
-    binario = base64.b64decode(encoded)
-    arreglo = np.frombuffer(binario, dtype=np.uint8)
-    return cv.imdecode(arreglo, cv.IMREAD_COLOR)
+# Calidad JPEG del frame ya anotado que vuelve al navegador. El default de
+# OpenCV (95) genera un archivo ~2x más pesado que 80 sin diferencia visible
+# perceptible para un video con esqueleto/flechas superpuestas (no es
+# fotografía fina) — medido: 640x480 pasa de ~193KB a ~96KB en base64.
+_CALIDAD_JPEG_SALIDA = 80
 
 
-def _codificar_frame(frame_bgr) -> str:
-    ok, buffer = cv.imencode(".jpg", frame_bgr)
+def _decodificar_frame(datos_jpeg: bytes):
+    """Convierte los bytes JPEG crudos que manda el navegador (Blob binario
+    por WebSocket — ver camara.js) en un frame BGR, reducido a
+    `_ANCHO_MAX_PROCESAMIENTO` si la cámara de origen entregó algo más
+    grande.
+
+    OPTIMIZACIÓN DE FLUIDEZ (2026-07-28): antes venía como data URL en
+    base64 (~33% más pesado en bytes por la propia codificación base64, más
+    el costo de decodificarlo acá). Medido con el diagnóstico en vivo
+    (`tiempo_backend_ms`), el tramo de "captura navegador" (dibujar el
+    canvas + codificar) y el de red sumaban ~1/3 del tiempo total de ida y
+    vuelta con la webcam integrada — de ahí pasar a binario en ambas
+    direcciones."""
+    arreglo = np.frombuffer(datos_jpeg, dtype=np.uint8)
+    frame = cv.imdecode(arreglo, cv.IMREAD_COLOR)
+    if frame is None:
+        return None
+    alto, ancho = frame.shape[:2]
+    if ancho > _ANCHO_MAX_PROCESAMIENTO:
+        escala = _ANCHO_MAX_PROCESAMIENTO / ancho
+        frame = cv.resize(frame, (_ANCHO_MAX_PROCESAMIENTO, round(alto * escala)))
+    return frame
+
+
+def _codificar_frame(frame_bgr) -> bytes:
+    """Devuelve los bytes JPEG crudos del frame anotado; se emiten como
+    adjunto binario del evento (ver `on_frame`), no como data URL."""
+    ok, buffer = cv.imencode(".jpg", frame_bgr, [cv.IMWRITE_JPEG_QUALITY, _CALIDAD_JPEG_SALIDA])
     if not ok:
-        return ""
-    return "data:image/jpeg;base64," + base64.b64encode(buffer).decode("ascii")
+        return b""
+    return buffer.tobytes()
+
+
+# DIAGNÓSTICO DE FLUIDEZ (2026-07-28): el fps real medido en el navegador
+# (ver diagnosticoCamaraTexto en camara.js) puede ser mucho más bajo que lo
+# que sugieren los benchmarks aislados de `EjercicioSession.procesar`, porque
+# en vivo el contenedor compite por CPU con el propio navegador (captura y
+# codificación del lado del cliente) en la misma máquina. Esto imprime, cada
+# `_TIMING_VENTANA` frames, dónde se va el tiempo *dentro del contenedor real
+# corriendo* (decodificar/reducir, detectar+dibujar, codificar la salida) —
+# se lee con `docker logs`, sin necesidad de un profiler aparte.
+_TIMING_VENTANA = 20
+_timings: list[tuple[float, float, float]] = []
+
+
+def _registrar_timing(decode_ms, procesar_ms, encode_ms):
+    _timings.append((decode_ms, procesar_ms, encode_ms))
+    if len(_timings) < _TIMING_VENTANA:
+        return
+    n = len(_timings)
+    avg_decode = sum(t[0] for t in _timings) / n
+    avg_procesar = sum(t[1] for t in _timings) / n
+    avg_encode = sum(t[2] for t in _timings) / n
+    avg_total = avg_decode + avg_procesar + avg_encode
+    fps = 1000 / avg_total if avg_total else 0
+    print(
+        f"[diagnostico-fps] decode={avg_decode:.1f}ms procesar={avg_procesar:.1f}ms "
+        f"encode={avg_encode:.1f}ms total={avg_total:.1f}ms (~{fps:.1f} fps backend, n={n})",
+        flush=True,
+    )
+    _timings.clear()
 
 
 @socketio.on("iniciar_sesion")
@@ -51,31 +119,89 @@ def on_iniciar_sesion(payload):
         emit("error_sesion", {"mensaje": f"Ejercicio inválido: {tipo_ejercicio}"})
         return
 
+    usar_filtro = bool((payload or {}).get("usar_filtro", True))
+    # MODO OVERLAY: el navegador dibuja el esqueleto sobre su propio <video>
+    # y el backend solo devuelve coordenadas (~1KB) en vez del JPEG anotado
+    # (~148KB). Se deja conmutable —igual que el toggle del filtro OneEuro—
+    # para poder comparar en vivo ambos modos durante la defensa.
+    modo_overlay = bool((payload or {}).get("modo_overlay", True))
+
     sid = request.sid
     anterior = _sesiones.pop(sid, None)
     if anterior:
         anterior.cerrar()
-    _sesiones[sid] = EjercicioSession(tipo_ejercicio)
-    emit("sesion_lista", {"tipo_ejercicio": tipo_ejercicio})
+    _sesiones[sid] = EjercicioSession(
+        tipo_ejercicio, usar_filtro=usar_filtro, incluir_landmarks=modo_overlay
+    )
+    emit("sesion_lista", {
+        "tipo_ejercicio": tipo_ejercicio,
+        "usar_filtro": usar_filtro,
+        "modo_overlay": modo_overlay,
+    })
+
+
+@socketio.on("toggle_filtro")
+def on_toggle_filtro(payload):
+    """Activa/desactiva el filtro OneEuro en vivo, sin reiniciar la sesión
+    ni perder el contador — permite comparar con/sin suavizado sobre el
+    mismo ejercicio (estudio de ablación, ver app/vision_filters.py)."""
+    sesion = _sesiones.get(request.sid)
+    if sesion is None:
+        return
+    sesion.set_filtro(bool((payload or {}).get("activo", True)))
 
 
 @socketio.on("frame")
-def on_frame(payload):
+def on_frame(datos_jpeg):
+    """`datos_jpeg` llega como `bytes` — Flask-SocketIO decodifica solo el
+    adjunto binario que manda `camara.js` (`socket.emit("frame", blob)`),
+    ya no un dict con un data URL en base64."""
     sid = request.sid
     sesion = _sesiones.get(sid)
     if sesion is None:
         emit("error_sesion", {"mensaje": "Sesión no inicializada. Envía 'iniciar_sesion' primero."})
         return
 
-    frame = _decodificar_frame(payload["image"])
+    t0 = time.perf_counter()
+    frame = _decodificar_frame(datos_jpeg)
+    t1 = time.perf_counter()
     if frame is None:
         return
 
-    frame_anotado, info = sesion.procesar(frame)
-    emit("frame_procesado", {
-        "image": _codificar_frame(frame_anotado),
+    # FIX: antes esta llamada no estaba protegida. Una excepción acá (p. ej.
+    # ZeroDivisionError/math domain error en la ley de cosenos con landmarks
+    # degenerados, ver _angulo_ley_cosenos en app/functions.py) cortaba el
+    # handler sin emitir "frame_procesado" — el cliente nunca se enteraba
+    # (`enviandoFrame` en camara.js quedaba en true para siempre) y la
+    # sesión se congelaba en silencio. Se descarta el frame problemático y
+    # se avisa al navegador para que reanude el envío en vez de quedar
+    # colgado.
+    try:
+        frame_anotado, info = sesion.procesar(frame)
+    except Exception:
+        traceback.print_exc()
+        emit("error_frame", {"mensaje": "No se pudo procesar ese frame, se descarta."})
+        return
+    t2 = time.perf_counter()
+    # En modo overlay no se codifica ni se envía la imagen: el navegador ya
+    # tiene el video local y solo necesita las coordenadas para dibujar
+    # encima. Es lo que elimina el tramo más caro del transporte.
+    imagen = None if sesion.incluir_landmarks else _codificar_frame(frame_anotado)
+    t3 = time.perf_counter()
+    _registrar_timing((t1 - t0) * 1000, (t2 - t1) * 1000, (t3 - t2) * 1000)
+
+    respuesta = {
+        # DIAGNÓSTICO DE FLUIDEZ: tiempo real de este frame dentro del
+        # backend (decodificar+reducir, detectar+dibujar, codificar salida).
+        # El frontend lo resta del tiempo total de ida y vuelta que él mismo
+        # mide para aislar cuánto es backend vs. cuánto es captura/red del
+        # lado del navegador (ver diagnosticoCamaraTexto en camara.js).
+        "tiempo_backend_ms": round((t3 - t0) * 1000, 1),
         **info,
-    })
+    }
+    if imagen is not None:
+        respuesta["image"] = imagen
+    emit("frame_procesado", respuesta)
 
 
 @socketio.on("disconnect")

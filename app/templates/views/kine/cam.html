@@ -3,6 +3,101 @@
 {% block title %}Retroalimentación en tiempo real{% endblock %}
 
 {% block body %}
+<style>
+  /*
+    MEJORA VISUAL: el video, el overlay del esqueleto y el HUD (marcador,
+    estado, ángulo) se apilan como capas absolutas dentro de un mismo
+    "escenario" de proporción fija, para que no salte el layout cuando
+    todavía no hay imagen y para poder pasar todo el bloque a pantalla
+    completa de una sola vez (modo paciente).
+  */
+  .escenario {
+    position: relative;
+    width: 100%;
+    max-width: 960px;
+    aspect-ratio: 4 / 3;
+    background: #10141a;
+    border-radius: 1rem;
+    overflow: hidden;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, .25);
+  }
+  .escenario-capa {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    /* `contain` deja bandas si la cámara no es 4:3; el overlay replica esta
+       misma geometría por JS para que el esqueleto calce con el video. */
+    object-fit: contain;
+  }
+  #canvasOverlay { pointer-events: none; }
+
+  .hud {
+    position: absolute;
+    left: 0; right: 0;
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    padding: .75rem 1rem;
+    pointer-events: none;   /* el HUD no debe bloquear clics sobre el video */
+  }
+  .hud-arriba { top: 0; }
+  .hud-abajo { bottom: 0; flex-direction: column; align-items: stretch; gap: .3rem; }
+  .hud button { pointer-events: auto; }
+
+  .marcador {
+    background: rgba(0, 0, 0, .6);
+    color: #fff;
+    border-radius: .75rem;
+    padding: .25rem .9rem;
+    display: flex;
+    align-items: baseline;
+    gap: .4rem;
+  }
+  .marcador-num {
+    font-size: 2.6rem;
+    font-weight: 700;
+    line-height: 1;
+    /* Cifras de ancho fijo: sin esto el marcador "salta" al pasar de 9 a 10. */
+    font-variant-numeric: tabular-nums;
+  }
+  .marcador-lbl { font-size: .85rem; opacity: .8; text-transform: uppercase; letter-spacing: .05em; }
+  .marcador.pulso { animation: pulso .45s ease; }
+  @keyframes pulso { 0% { transform: scale(1); } 40% { transform: scale(1.18); } 100% { transform: scale(1); } }
+
+  .estado-pill {
+    flex: 1;
+    background: rgba(0, 0, 0, .6);
+    color: #fff;
+    border-radius: 2rem;
+    padding: .4rem 1rem;
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    font-size: 1.05rem;
+  }
+  .semaforo { width: .9rem; height: .9rem; border-radius: 50%; flex: 0 0 auto; transition: background-color .2s; }
+  .semaforo.gris { background: #adb5bd; }
+  .semaforo.rojo { background: #dc3545; }
+  .semaforo.amarillo { background: #ffc107; }
+  .semaforo.verde { background: #28a745; }
+
+  .gauge { height: .6rem; background: rgba(255, 255, 255, .25); border-radius: 1rem; overflow: hidden; }
+  .gauge-barra { height: 100%; width: 0%; background: linear-gradient(90deg, #28a745, #ffc107); transition: width .12s linear; }
+  .gauge-txt { color: #fff; font-size: 1rem; text-align: right; text-shadow: 0 1px 3px rgba(0, 0, 0, .9); }
+
+  .flash-rep { position: absolute; inset: 0; background: #28a745; opacity: 0; pointer-events: none; }
+  .flash-rep.on { animation: flash .45s ease; }
+  @keyframes flash { 0% { opacity: .35; } 100% { opacity: 0; } }
+
+  /* Modo paciente: en pantalla completa todo el texto crece para que sea
+     legible a la distancia a la que se para el adulto mayor. */
+  .escenario:fullscreen { border-radius: 0; max-width: none; height: 100%; aspect-ratio: auto; }
+  .escenario:fullscreen .marcador-num { font-size: 5rem; }
+  .escenario:fullscreen .marcador-lbl { font-size: 1.2rem; }
+  .escenario:fullscreen .estado-pill { font-size: 1.8rem; }
+  .escenario:fullscreen .gauge-txt { font-size: 1.5rem; }
+</style>
 <div class="container fondo">
   <nav class="m-1" style="--bs-breadcrumb-divider: '>';">
     <ol class="breadcrumb">
@@ -11,46 +106,162 @@
     </ol>
   </nav>
   <div class="row">
-    <div class="col-md-8">
+    <!--
+      MEJORA VISUAL: se amplió la columna del video (antes col-md-8/4) para
+      que ocupe más pantalla — pensado para adultos mayores, a quienes les
+      cuesta más ver un video chico. La resolución de captura (640x480) no
+      se tocó a propósito: no debe subir el consumo de red/CPU en equipos
+      modestos, así que el video se agranda con CSS aunque eso implique que
+      se vea un poco menos nítido al estirarse (compromiso explícito).
+    -->
+    <div class="col-lg-9">
       <!--
         Selector de ejercicio: restaurado el requisito original de tener
         "instrucciones detalladas" / "video demostrativo" por ejercicio
         (ver informe de Requisitos, sección 4). El video de tutorial
         cambia según el ejercicio elegido en el selector.
       -->
-      <select id="selectorEjercicio" class="form-select mb-2" style="max-width: 260px;">
+      <select id="selectorEjercicio" class="form-select form-select-lg mb-2" style="max-width: 320px;">
         <option value="squat">Sentadilla</option>
         <option value="pushup">Flexión de brazos</option>
+        <option value="sit_to_stand">Sentarse y pararse (sit-to-stand)</option>
+        <option value="knee_extension">Extensión de rodilla sentado</option>
         <option value="dibujar_articulaciones">Solo articulaciones (debug)</option>
       </select>
 
+      <!--
+        APORTE: selector de cámara. El equipo puede tener varias cámaras
+        conectadas (webcam integrada + una externa como la Obsbot); esto
+        permite elegir cuál usar antes de iniciar, en vez de depender de la
+        que el navegador escoja por defecto. Los nombres reales (label) solo
+        los entrega el navegador una vez que se concedió permiso de cámara
+        al menos una vez, por eso el botón "Detectar cámaras".
+      -->
+      <div class="d-flex align-items-center gap-2 mb-2 flex-wrap">
+        <select id="selectorCamara" class="form-select form-select-lg" style="max-width: 320px;">
+          <option value="">Cámara predeterminada</option>
+        </select>
+        <button id="botonActualizarCamaras" class="btn btn-outline-secondary" type="button">
+          <i class="fa-solid fa-rotate"></i> Detectar cámaras
+        </button>
+      </div>
+
+      <!--
+        APORTES DE VISIÓN COMPUTACIONAL, conmutables en vivo para poder
+        mostrar el antes/después durante la defensa:
+        - Filtro OneEuro (app/vision_filters.py): compara conteo/ángulos con
+          y sin suavizado temporal sobre la misma persona y ejercicio
+          (estudio de ablación citado en el informe).
+        - Dibujar en el navegador (modo overlay): con el toggle activo el
+          backend devuelve solo las coordenadas de los landmarks (~1KB) y el
+          esqueleto se dibuja acá sobre el <video> local, que corre a la
+          velocidad nativa de la cámara; desactivado, vuelve al modo anterior
+          en que el servidor devuelve el frame ya anotado como JPEG (~148KB)
+          y el video avanza solo al ritmo que el backend logre procesar.
+        - Guía por voz: cierra el requisito N1 del informe de estado
+          (instrucciones habladas para el adulto mayor).
+      -->
+      <div class="d-flex flex-wrap gap-4 mb-3">
+        <div class="form-check form-switch fs-5">
+          <input class="form-check-input" type="checkbox" id="checkboxFiltro" checked>
+          <label class="form-check-label" for="checkboxFiltro">Suavizado OneEuro</label>
+        </div>
+        <div class="form-check form-switch fs-5">
+          <input class="form-check-input" type="checkbox" id="checkboxOverlay" checked>
+          <label class="form-check-label" for="checkboxOverlay">Dibujar en el navegador</label>
+        </div>
+        <div class="form-check form-switch fs-5">
+          <input class="form-check-input" type="checkbox" id="checkboxVoz">
+          <label class="form-check-label" for="checkboxVoz">Guía por voz</label>
+        </div>
+      </div>
+
       <div id="RTR" style="display: none">
-        <h1 class="fw-bold fs-3" id="tituloEjercicio">Sentadilla</h1>
+        <h1 class="fw-bold fs-2" id="tituloEjercicio">Sentadilla</h1>
 
         <!--
           ADAPTACIÓN (arquitectura): la cámara se captura aquí en el
           navegador (getUserMedia) y se envía por WebSocket al backend.
-          El <video> local nunca se muestra al usuario (solo alimenta el
-          canvas oculto); lo que se ve en pantalla es el frame ya anotado
-          que devuelve el servidor.
+          `canvasEntrada` sigue oculto: es solo el buffer del que se saca el
+          JPEG que se manda al servidor, no algo que el usuario deba ver.
         -->
-        <video id="camaraLocal" autoplay playsinline muted style="display:none;"></video>
         <canvas id="canvasEntrada" style="display:none;"></canvas>
 
-        <img id="imagenProcesada" class="m-3 p-1 mx-auto border rounded" style="max-width:100%;" alt="Retroalimentación de cámara">
+        <!--
+          ESCENARIO: tres capas superpuestas del mismo tamaño.
+          1. <video> con la cámara local — en modo overlay es lo que se ve, y
+             corre a los fps nativos de la cámara (fluido) sin depender del
+             backend.
+          2. <canvas> del overlay — el esqueleto y las decoraciones que antes
+             dibujaba OpenCV en el servidor, ahora vectoriales y nítidas a
+             cualquier tamaño (no sufren la compresión JPEG).
+          3. <img> con el frame anotado del servidor — solo se usa cuando el
+             modo overlay está desactivado (comparación en vivo).
+        -->
+        <div id="escenarioVideo" class="escenario mx-auto">
+          <video id="camaraLocal" autoplay playsinline muted class="escenario-capa"></video>
+          <canvas id="canvasOverlay" class="escenario-capa"></canvas>
+          <img id="imagenProcesada" class="escenario-capa" alt="Retroalimentación de cámara" style="display:none;">
 
-        <div class="d-flex justify-content-center gap-2 my-2">
-          <button id="botonIniciar" class="btn btn-success">Iniciar</button>
-          <button id="botonDetener" class="btn btn-danger" disabled>Detener</button>
+          <div class="hud hud-arriba">
+            <div class="marcador" id="marcador">
+              <span class="marcador-num" id="contadorTexto">0</span>
+              <span class="marcador-lbl">reps</span>
+            </div>
+            <!--
+              Semáforo de estado de la máquina L5/L6: gris = detenido,
+              rojo = sin persona en cuadro, amarillo = validando la postura
+              inicial, verde = contando. Da de un vistazo la información que
+              antes solo estaba en el texto.
+            -->
+            <div class="estado-pill">
+              <span class="semaforo gris" id="semaforoEstado"></span>
+              <span id="estadoTexto">Presiona "Iniciar" y permite el acceso a la cámara.</span>
+            </div>
+            <button id="botonPantallaCompleta" class="btn btn-sm btn-light" type="button"
+                    title="Pantalla completa (modo paciente)">
+              <i class="fa-solid fa-expand"></i>
+            </button>
+          </div>
+
+          <div class="hud hud-abajo">
+            <div class="gauge-txt">Ángulo <strong id="anguloTexto">-</strong>°</div>
+            <div class="gauge"><div class="gauge-barra" id="gaugeAngulo"></div></div>
+          </div>
+
+          <!-- Destello verde al completar una repetición (refuerzo positivo). -->
+          <div class="flash-rep" id="flashRep"></div>
         </div>
 
-        <div class="fs-5">
-          <span id="estadoTexto">Presiona "Iniciar" y permite el acceso a la cámara.</span>
+        <div class="d-flex justify-content-center gap-2 my-3">
+          <button id="botonIniciar" class="btn btn-success btn-lg px-4">
+            <i class="fa-solid fa-play"></i> Iniciar
+          </button>
+          <button id="botonDetener" class="btn btn-danger btn-lg px-4" disabled>
+            <i class="fa-solid fa-stop"></i> Detener
+          </button>
         </div>
-        <div class="fs-4">
-          Repeticiones: <strong id="contadorTexto">0</strong> &nbsp;|&nbsp;
-          Ángulo: <strong id="anguloTexto">-</strong>°
+
+        <!--
+          APORTE: diagnóstico de fps. Muestra la resolución/fps que la
+          cámara elegida realmente negoció con el navegador (nominal, según
+          su driver) y el fps real de punta a punta medido por la cadencia
+          de respuestas del backend — permite distinguir si el techo de
+          fluidez está en la cámara/luz o en el resto del pipeline sin abrir
+          las herramientas de desarrollador.
+        -->
+        <div class="text-center text-muted small">
+          <span id="diagnosticoCamaraTexto"></span>
         </div>
+
+        <!--
+          MEJORA VISUAL: panel de alertas en HTML/CSS (antes texto quemado
+          con cv.putText en el frame — fuente sin antialiasing, ilegible al
+          agrandar). camara.js lo llena en cada frame con los campos que ya
+          vienen en el WebSocket: asimetría, movimiento brusco, repetición
+          incompleta, errores de forma y aviso de múltiples personas.
+        -->
+        <div id="alertasContenedor" class="d-flex flex-wrap justify-content-center gap-2 my-2 fs-5"></div>
       </div>
 
       <div id="videoTutorial">
@@ -58,9 +269,18 @@
         <video id="videoTutorialPlayer" controls width="800" height="600" style="display: block; max-width: 100%;">
             <source id="videoTutorialSource" src="{{ url_for('static', filename='videos/squat2.mp4') }}" type="video/mp4">
         </video>
+        <!--
+          APORTE: sit-to-stand es una postura nueva sin video propio grabado
+          todavía (a diferencia de sentadilla/flexión, que sí tienen video en
+          app/static/videos/) — se muestra este aviso en vez de un video
+          equivocado o roto.
+        -->
+        <p id="videoTutorialAviso" class="text-muted" style="display:none;">
+          Video tutorial pendiente de grabar para este ejercicio.
+        </p>
       </div>
     </div>
-    <div class="col-md-4">
+    <div class="col-lg-3">
       <h1 class="fw-bold fs-3">Retroalimentación en tiempo real con MediaPipe</h1>
       <p class="fs-6">Analiza a través de video ...</p>
       <button class="btn btn-primary btn-lg mb-3" type="button" id="toggleButton">Ver retroalimentación en vivo</button>
@@ -80,15 +300,20 @@
   const tituloEjercicio = document.getElementById('tituloEjercicio');
   const videoTutorialSource = document.getElementById('videoTutorialSource');
   const videoTutorialPlayer = document.getElementById('videoTutorialPlayer');
+  const videoTutorialAviso = document.getElementById('videoTutorialAviso');
 
   const NOMBRES_EJERCICIO = {
     squat: 'Sentadilla',
     pushup: 'Flexión de brazos',
+    sit_to_stand: 'Sentarse y pararse (sit-to-stand)',
+    knee_extension: 'Extensión de rodilla sentado',
     dibujar_articulaciones: 'Solo articulaciones (debug)',
   };
   // Videos locales ya incluidos en el proyecto (app/static/videos/); el
   // original apuntaba a la copia de estos mismos archivos alojada en el
   // Supabase Storage de 2023, que ya no existe (ver docs/registro_cambios.md).
+  // sit_to_stand queda deliberadamente fuera de este mapa: no hay video
+  // propio grabado todavía (ver aviso en actualizarVideoTutorial).
   const VIDEO_POR_EJERCICIO = {
     squat: "{{ url_for('static', filename='videos/squat2.mp4') }}",
     pushup: "{{ url_for('static', filename='videos/push1.mp4') }}",
@@ -98,8 +323,17 @@
   function actualizarVideoTutorial() {
     const tipo = selectorEjercicio.value;
     tituloEjercicio.textContent = NOMBRES_EJERCICIO[tipo];
-    videoTutorialSource.src = VIDEO_POR_EJERCICIO[tipo];
-    videoTutorialPlayer.load();
+    const src = VIDEO_POR_EJERCICIO[tipo];
+    if (src) {
+      videoTutorialSource.src = src;
+      videoTutorialPlayer.load();
+      videoTutorialPlayer.style.display = 'block';
+      videoTutorialAviso.style.display = 'none';
+    } else {
+      videoTutorialPlayer.pause();
+      videoTutorialPlayer.style.display = 'none';
+      videoTutorialAviso.style.display = 'block';
+    }
   }
 
   toggleButton.addEventListener('click', function () {
