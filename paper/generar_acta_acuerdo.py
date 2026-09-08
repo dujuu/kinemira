@@ -1,14 +1,25 @@
 # -*- coding: utf-8 -*-
 """
-Genera el Documento de requisitos y Acta de acuerdo de Adult-Trainer para
-firma de SENAMA, siguiendo la plantilla del ramo (Proyecto IV ICCI, Diego
-Aracena Pizarro) usada por otros equipos: portada institucional,
-Definición del proyecto (Contexto/Problema/Solución), Requisitos del
-sistema (alto nivel + funcionales + no funcionales) y Acta de acuerdo
-formal con espacio de firma.
+Genera el Documento de requisitos y Acta de acuerdo de Adult-Trainer para la
+firma del cliente, siguiendo la plantilla del ramo (Proyecto IV ICCI, Diego
+Aracena Pizarro): portada institucional, Definición del proyecto
+(Contexto/Problema/Solución), plan comprometido, Requisitos del sistema (alto
+nivel + funcionales + no funcionales) y Acta de acuerdo formal con espacio de
+firma.
 
-Es un documento para ENVIAR ANTES de la primera reunión con el cliente
-(SENAMA / Rodrigo Romo) — la firma queda en blanco.
+EL CONTENIDO NO VIVE ACÁ. Se importa de `contenido_requisitos.py`, el mismo
+módulo que alimenta el Documento de Requisitos oficial, para que ambos digan
+exactamente lo mismo. Este archivo solo se ocupa de cómo se ve el PDF.
+
+QUÉ SE CORRIGIÓ (2026-09-08): la versión anterior tenía su propia copia del
+texto y había quedado vieja. Nombraba a SENAMA como mandante cuando SENAMA ya
+no participa; expandía "HdC" como Hospital del Carmen cuando es Hogar de
+Cristo; comprometía un plan a seis meses en vez del calendario real del ramo,
+que cierra el 14/12/2026; y listaba 15 requisitos funcionales y 8 no
+funcionales cuando ya son 22 y 10.
+
+Es un documento para ENVIAR ANTES de la reunión de firma con el cliente
+(Rodrigo Romo, kinesiólogo) — la firma queda en blanco.
 
 Salida: Acta_Acuerdo_AdultTrainer.pdf
 """
@@ -21,6 +32,12 @@ from reportlab.lib.units import cm
 from reportlab.platypus import (
     BaseDocTemplate, Frame, PageTemplate, Paragraph, Spacer,
     Table, TableStyle, KeepTogether, PageBreak, NextPageTemplate,
+)
+
+from contenido_requisitos import (
+    RESUMEN, CONTEXTO, PROBLEMA, SOLUCION,
+    ALTO_NIVEL, FUNCIONALES, NO_FUNCIONALES,
+    FASE_CERO, PLAN_SPRINTS, HITOS_RAMO,
 )
 
 SALIDA = "Acta_Acuerdo_AdultTrainer.pdf"
@@ -153,6 +170,21 @@ def fila_meta(etiqueta_txt, valor_txt):
             Paragraph(valor_txt, portada_meta_val)]
 
 
+
+
+def parrafos(texto, estilo=cuerpo):
+    """El contenido compartido separa párrafos con línea en blanco."""
+    return [Paragraph(t.strip(), estilo) for t in texto.split("\n\n") if t.strip()]
+
+
+def tabla_requisitos(filas):
+    encab = [Paragraph("ID", celda_encab), Paragraph("REQUISITO", celda_encab),
+             Paragraph("DESCRIPCIÓN", celda_encab)]
+    cuerpo_filas = [[Paragraph(i, celda_id), Paragraph(r, celda), Paragraph(d, celda)]
+                    for i, r, d in filas]
+    return tabla([encab] + cuerpo_filas, [1.5 * cm, 4.3 * cm, 9.8 * cm])
+
+
 def construir():
     doc = BaseDocTemplate(
         SALIDA, pagesize=A4,
@@ -160,7 +192,7 @@ def construir():
         topMargin=2.6 * cm, bottomMargin=2.2 * cm,
         title="Adult-Trainer — Documento de requisitos y Acta de acuerdo",
         author="Juan Meneses, Andrea Navia",
-        subject="Documento de requisitos y Acta de acuerdo para SENAMA",
+        subject="Documento de requisitos y Acta de acuerdo — Adult-Trainer",
     )
     marco = Frame(doc.leftMargin, doc.bottomMargin, doc.width, doc.height, id="principal")
     doc.addPageTemplates([
@@ -188,9 +220,9 @@ def construir():
 
     meta = Table([
         fila_meta("Equipo de desarrollo:", "Juan Meneses<br/>Andrea Navia"),
-        fila_meta("Empresa o unidad:", "Servicio Nacional del Adulto Mayor (SENAMA)<br/>"
-                                        "Programa Más Adultos Mayores Autovalentes<br/>"
-                                        "Contraparte: Rodrigo Romo, Kinesiólogo (HdC)"),
+        fila_meta("Cliente:", "Rodrigo Romo, kinesiólogo — contraparte del proyecto<br/>"
+                              "Hogar de Cristo<br/>"
+                              "Programa Más Adultos Mayores Autovalentes"),
         fila_meta("Curso:", "Proyecto IV ICCI"),
         fila_meta("Profesor:", "Diego Aracena Pizarro"),
     ], colWidths=[3.6 * cm, 11.2 * cm])
@@ -204,207 +236,64 @@ def construir():
     F.append(Spacer(1, 60))
     F.append(Paragraph("Arica, Chile — septiembre de 2026", portada_fecha))
     F.append(Paragraph(
-        "<i>Documento enviado para revisión previa a la primera reunión de trabajo — "
-        "la firma se completa una vez validado en conjunto con SENAMA.</i>",
+        "<i>Documento enviado para revisión previa a la reunión de firma — "
+        "la firma se completa una vez validado en conjunto con el cliente.</i>",
         ParagraphStyle("nota_borrador", parent=portada_fecha, fontSize=8.4,
-                        textColor=GRIS, spaceBefore=8)))
+                       textColor=GRIS, spaceBefore=8)))
 
     F.append(NextPageTemplate("base"))
     F.append(PageBreak())
 
     # ================================================== RESUMEN
     F.append(Paragraph("Resumen o introducción", h1))
-    F.append(Paragraph(
-        "Adult-Trainer es un sistema de apoyo kinesiológico que permite evaluar la "
-        "ejecución de ejercicios de un adulto mayor frente a una cámara, contando "
-        "repeticiones y midiendo la calidad del movimiento mediante visión computacional "
-        "(OpenCV, MediaPipe), sin sensores ni dispositivos adicionales. Fue entregado en "
-        "diciembre de 2023 por otro equipo de la Universidad de Tarapacá bajo encargo de "
-        "SENAMA, dentro del Programa Más Adultos Mayores Autovalentes.",
-        cuerpo))
-    F.append(Paragraph(
-        "El presente documento reúne, en el formato de acta de acuerdo del ramo, el "
-        "contexto, el problema detectado al auditar el sistema entregado en 2023, la "
-        "solución propuesta y los requisitos del sistema a desarrollar durante este "
-        "proyecto. Su finalidad es dejar constancia formal de lo acordado con SENAMA y "
-        "obtener su autorización para el trabajo a realizar.",
-        cuerpo))
+    F.extend(parrafos(RESUMEN))
 
     # ================================================== I. DEFINICIÓN
     F.append(Paragraph("I. Definición del proyecto", h1))
 
     F.append(Paragraph("Contexto", h2))
-    F.append(Paragraph(
-        "El Programa Más Adultos Mayores Autovalentes de SENAMA busca reducir el riesgo "
-        "de caídas, la dismovilidad y la atrofia muscular en personas mayores mediante "
-        "ejercicio físico supervisado. En este marco, la Universidad de Tarapacá "
-        "desarrolló en 2023 Adult-Trainer, un sistema que permite a un kinesiólogo poner "
-        "a un paciente frente a una cámara, elegir un ejercicio y recibir conteo de "
-        "repeticiones y retroalimentación en tiempo real. El presente proyecto retoma ese "
-        "sistema, bajo la guía de Rodrigo Romo, kinesiólogo del Hospital del Carmen (HdC), "
-        "para cerrar las brechas entre lo comprometido a SENAMA en 2023 y el estado real "
-        "del software.",
-        cuerpo))
+    F.extend(parrafos(CONTEXTO))
 
     F.append(Paragraph("Descripción del problema", h2))
-    F.append(Paragraph(
-        "Al auditar el código entregado en 2023 contra lo comprometido en su informe "
-        "final, se confirmó que el sistema quedó como un prototipo demostrativo: el "
-        "módulo de evaluación por cámara funciona de forma aislada, pero el ciclo clínico "
-        "completo — asignar una rutina, evaluarla con la cámara, registrar el resultado y "
-        "hacer seguimiento del progreso — nunca se cerró. De las cuatro funcionalidades "
-        "comprometidas en 2023 (medición de ángulos, contador de repeticiones, "
-        "retroalimentación en tiempo real y ayuda de voz), la ayuda de voz — que SENAMA "
-        "llegó a ver funcionando en una prueba con un paciente real — no quedó "
-        "implementada en el código entregado. A esto se suma que las contraseñas de los "
-        "usuarios se almacenan sin cifrar y no existe autenticación de dos factores, pese "
-        "a que el informe de 2023 comprometía explícitamente “datos encriptados y "
-        "autenticación de dos factores”.",
-        cuerpo))
+    F.extend(parrafos(PROBLEMA))
 
     F.append(Paragraph("Descripción de la solución", h2))
+    F.extend(parrafos(SOLUCION))
+
+    # ---- plan comprometido: las mismas fechas que la carta Gantt y Jira
+    F.append(Paragraph("Plan de trabajo comprometido", h2))
     F.append(Paragraph(
-        "Se propone cerrar estas brechas en un plan de trabajo de seis meses, ordenado "
-        "según la dependencia entre tareas: primero se habilita el registro de "
-        "información, porque sin él ninguna de las funcionalidades de seguimiento puede "
-        "construirse; al final quedan la autenticación de dos factores y las pruebas de "
-        "uso con profesionales y personas mayores.",
+        "El trabajo se organiza en seis ciclos quincenales sobre el calendario del "
+        "semestre, con cierre el 14 de diciembre de 2026. Estas son las mismas fechas "
+        "que rigen la carta Gantt y el tablero de seguimiento del proyecto.",
         cuerpo))
 
-    plan = [
-        [Paragraph("PERÍODO", celda_encab), Paragraph("TRABAJO COMPROMETIDO", celda_encab)],
-        [Paragraph("Mes 1", celda_id),
-         Paragraph("Registro persistente de los resultados de cada evaluación en la "
-                   "ficha del paciente. Cifrado de contraseñas y creación de cuentas "
-                   "desde el sistema.", celda)],
-        [Paragraph("Mes 2", celda_id),
-         Paragraph("Composición de rutinas con ejercicios reales. Conexión de la "
-                   "biblioteca de ejercicios al módulo de evaluación (categorías, "
-                   "búsqueda, instrucciones y video).", celda)],
-        [Paragraph("Mes 3", celda_id),
-         Paragraph("Implementación de la ayuda de voz, sincronizada con la "
-                   "retroalimentación visual existente.", celda)],
-        [Paragraph("Mes 4", celda_id),
-         Paragraph("Seguimiento de progreso: historial por paciente, evolución de las "
-                   "mediciones entre sesiones y reporte para el profesional.", celda)],
-        [Paragraph("Mes 5", celda_id),
-         Paragraph("Registro de limitaciones físicas y adaptación de rutinas. "
-                   "Incorporación de ejercicios adicionales del Programa Otago, según "
-                   "priorización de SENAMA.", celda)],
-        [Paragraph("Mes 6", celda_id),
-         Paragraph("Autenticación de dos factores. Pruebas de uso con profesionales y "
-                   "personas mayores. Documentación y entrega final.", celda)],
-    ]
-    F.append(tabla(plan, [2.1 * cm, 13.5 * cm]))
+    plan = [[Paragraph("CICLO", celda_encab), Paragraph("FECHAS", celda_encab),
+             Paragraph("TRABAJO COMPROMETIDO", celda_encab)]]
+    plan.append([Paragraph(FASE_CERO[0], celda_id), Paragraph(FASE_CERO[1], celda),
+                 Paragraph(FASE_CERO[2], celda)])
+    for nombre, fechas, detalle in PLAN_SPRINTS:
+        plan.append([Paragraph(nombre, celda_id), Paragraph(fechas, celda),
+                     Paragraph(detalle, celda)])
+    F.append(tabla(plan, [1.9 * cm, 2.6 * cm, 11.1 * cm]))
+
+    F.append(Paragraph("Hitos de entrega", h2))
+    hitos = [[Paragraph("FECHA", celda_encab), Paragraph("HITO", celda_encab)]]
+    hitos += [[Paragraph(f, celda_id), Paragraph(t, celda)] for f, t in HITOS_RAMO]
+    F.append(tabla(hitos, [2.7 * cm, 12.9 * cm]))
 
     # ================================================== II. REQUISITOS
     F.append(Paragraph("II. Requisitos del sistema", h1))
 
     F.append(Paragraph("Requisitos de alto nivel", h2))
-    for texto in [
-        "El sistema debe permitir registrar pacientes junto con sus limitaciones "
-        "físicas reales.",
-        "El sistema debe permitir componer rutinas de ejercicio a partir de una "
-        "biblioteca categorizada y buscable.",
-        "El sistema debe evaluar la ejecución de ejercicios mediante visión "
-        "computacional en tiempo real, usando la cámara del computador.",
-        "El sistema debe registrar automáticamente los resultados de cada evaluación "
-        "en la ficha del paciente.",
-        "El sistema debe entregar retroalimentación visual y auditiva durante el "
-        "ejercicio.",
-        "El sistema debe proteger los datos de los pacientes mediante contraseñas "
-        "cifradas y autenticación de dos factores.",
-        "El sistema debe funcionar como aplicación web accesible desde un navegador, "
-        "sin depender de un sistema operativo específico.",
-    ]:
+    for texto in ALTO_NIVEL:
         F.append(Paragraph(texto, vineta, bulletText="—"))
 
     F.append(Paragraph("Requisitos funcionales", h2))
-    rf = [
-        [Paragraph("ID", celda_encab), Paragraph("REQUISITO", celda_encab),
-         Paragraph("DESCRIPCIÓN", celda_encab)],
-        ["RF-1", "Autenticación por rol",
-         "El sistema debe autenticar usuarios con rol Administrador o Kinesiólogo."],
-        ["RF-2", "Gestión de pacientes",
-         "El kinesiólogo debe poder crear, editar, listar y eliminar fichas de paciente."],
-        ["RF-3", "Registro de limitación física",
-         "La ficha del paciente debe capturar su limitación física real (silla de "
-         "ruedas, sin brazos, ninguna u otra), no un valor fijo por defecto."],
-        ["RF-4", "Biblioteca de ejercicios",
-         "El sistema debe permitir gestionar ejercicios categorizados por movilidad, "
-         "fortalecimiento, equilibrio y flexibilidad, con búsqueda."],
-        ["RF-5", "Composición de rutinas",
-         "El kinesiólogo debe poder asociar ejercicios concretos de la biblioteca a la "
-         "rutina de un paciente, y editar una rutina existente."],
-        ["RF-6", "Evaluación por cámara",
-         "El sistema debe cargar en la pantalla de evaluación el ejercicio real de la "
-         "rutina asignada, no uno fijo en el código."],
-        ["RF-7", "Conteo y medición",
-         "El sistema debe contar repeticiones, medir ángulos articulares, y evaluar "
-         "rango de movimiento, velocidad y asimetría izquierda/derecha."],
-        ["RF-8", "Detección de errores de forma",
-         "El sistema debe advertir visualmente errores de postura durante el ejercicio "
-         "(inclinación excesiva, pérdida de alineación corporal)."],
-        ["RF-9", "Ayuda de voz",
-         "El sistema debe entregar retroalimentación auditiva sincronizada con el "
-         "conteo y las indicaciones de movimiento."],
-        ["RF-10", "Registro persistente de evaluaciones",
-         "Al finalizar una sesión de cámara, el sistema debe guardar automáticamente "
-         "repeticiones y métricas en la ficha del paciente."],
-        ["RF-11", "Historial y evolución",
-         "El sistema debe mostrar el historial de sesiones de un paciente y su "
-         "evolución en el tiempo."],
-        ["RF-12", "Reporte de progreso",
-         "El sistema debe permitir exportar un reporte del progreso de un paciente."],
-        ["RF-13", "Gestión de cuentas",
-         "El administrador debe poder crear cuentas de usuario desde el sistema y ver "
-         "el listado real de usuarios."],
-        ["RF-14", "Adaptación por limitación física",
-         "El sistema debe filtrar o advertir ejercicios no aptos según la limitación "
-         "física registrada del paciente."],
-        ["RF-15", "Selector de cámara",
-         "El sistema debe permitir elegir qué cámara usar cuando el equipo tenga más "
-         "de una conectada."],
-    ]
-    rf_filas = [rf[0]] + [
-        [Paragraph(r[0], celda_id), Paragraph(r[1], celda), Paragraph(r[2], celda)]
-        for r in rf[1:]
-    ]
-    F.append(tabla(rf_filas, [1.5 * cm, 4.3 * cm, 9.8 * cm]))
+    F.append(tabla_requisitos(FUNCIONALES))
 
     F.append(Paragraph("Requisitos no funcionales", h2))
-    rfn = [
-        [Paragraph("ID", celda_encab), Paragraph("REQUISITO", celda_encab),
-         Paragraph("DESCRIPCIÓN", celda_encab)],
-        ["RFN-1", "Seguridad de credenciales",
-         "Las contraseñas deben almacenarse cifradas (hash), nunca en texto plano."],
-        ["RFN-2", "Autenticación de dos factores",
-         "El acceso al sistema debe exigir un segundo factor, dado que se manejan "
-         "datos de salud de pacientes."],
-        ["RFN-3", "Tiempo real",
-         "El módulo de evaluación por cámara debe operar sin degradar la fluidez del "
-         "video (mínimo ~15 fps medido en pruebas previas)."],
-        ["RFN-4", "Portabilidad",
-         "El sistema debe ejecutarse desde el navegador en Linux, macOS y Windows, "
-         "sin depender de hardware exclusivo de un sistema operativo."],
-        ["RFN-5", "Despliegue reproducible",
-         "El backend debe ejecutarse en contenedores Docker, con configuración por "
-         "variables de entorno y sin credenciales en el código."],
-        ["RFN-6", "Usabilidad para el público objetivo",
-         "La interfaz y la retroalimentación visual y auditiva deben ser "
-         "comprensibles para adultos mayores y para kinesiólogos sin perfil técnico."],
-        ["RFN-7", "Trazabilidad",
-         "Cada cambio relevante del sistema debe quedar registrado en la bitácora del "
-         "proyecto, como sustento del informe final ante SENAMA."],
-        ["RFN-8", "Disponibilidad de datos",
-         "La información de pacientes, rutinas y evaluaciones debe persistir entre "
-         "sesiones y no depender del estado de una única pantalla abierta."],
-    ]
-    rfn_filas = [rfn[0]] + [
-        [Paragraph(r[0], celda_id), Paragraph(r[1], celda), Paragraph(r[2], celda)]
-        for r in rfn[1:]
-    ]
-    F.append(tabla(rfn_filas, [1.5 * cm, 4.3 * cm, 9.8 * cm]))
+    F.append(tabla_requisitos(NO_FUNCIONALES))
 
     # ================================================== III. ACTA
     F.append(PageBreak())
@@ -413,8 +302,9 @@ def construir():
 
     recuadro = Table([[Paragraph(
         "Yo _______________________________________________ en representación de "
-        "<b>Servicio Nacional del Adulto Mayor (SENAMA)</b>, en adelante cliente usuario "
-        "del proyecto <b>“Adult-Trainer — Trainer for Senior Citizens (3rd Age)”</b>. "
+        "<b>Hogar de Cristo</b>, en el marco del Programa Más Adultos Mayores "
+        "Autovalentes, en adelante cliente usuario del proyecto "
+        "<b>“Adult-Trainer — Trainer for Senior Citizens (3rd Age)”</b>. "
         "Estoy de acuerdo con los requisitos planteados en este documento y autorizo al "
         "equipo de software compuesto por <b>Juan Meneses</b> y <b>Andrea Navia</b>, "
         "ambos estudiantes de la carrera Ingeniería Civil en Computación e Informática "
@@ -434,7 +324,7 @@ def construir():
 
     firma = Table([
         ["_______________________________", "_______________________________"],
-        [Paragraph("Firma y nombre del cliente<br/>(SENAMA)", firma_label),
+        [Paragraph("Firma y nombre del cliente<br/>Rodrigo Romo, kinesiólogo", firma_label),
          Paragraph("Fecha", firma_label)],
     ], colWidths=[8.5 * cm, 6.8 * cm])
     firma.setStyle(TableStyle([
@@ -445,6 +335,9 @@ def construir():
 
     doc.build(F)
     print(f"Generado: {SALIDA}")
+    print(f"  Requisitos de alto nivel:  {len(ALTO_NIVEL)}")
+    print(f"  Requisitos funcionales:    {len(FUNCIONALES)}")
+    print(f"  Requisitos no funcionales: {len(NO_FUNCIONALES)}")
 
 
 if __name__ == "__main__":
