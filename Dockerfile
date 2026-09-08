@@ -10,7 +10,14 @@
 # se dio al desarrollar en Python 3.14 (ver docs/registro_cambios.md),
 # ya que mediapipe y el resto del stack tienen wheels maduros para 3.12
 # en cualquier sistema operativo donde corra este contenedor.
-FROM python:3.12-slim
+#
+# REPRODUCIBILIDAD (2026-09-08): la imagen base se fija por digest y no solo
+# por etiqueta. La etiqueta `3.12-slim` es móvil — Docker la reapunta a una
+# imagen nueva en cada actualización de seguridad de Debian o de Python —, de
+# modo que dos builds separados en el tiempo partían de bases distintas. El
+# digest identifica un contenido exacto. Corresponde a Python 3.12.13, que es
+# la versión sobre la que se verificó el sistema.
+FROM python:3.12-slim@sha256:423ed6ab25b1921a477529254bfeeabf5855151dc2c3141699a1bfc852199fbf
 
 WORKDIR /app
 

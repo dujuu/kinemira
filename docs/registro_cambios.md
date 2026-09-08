@@ -294,3 +294,62 @@ Formato de cada entrada:
 - Archivos afectados: `app/functions.py`, `app/static/js/camara.js`, `app/templates/views/kine/cam.html`.
 - Verificación: `ast.parse`/`node --check` sin errores. Test dirigido de `_procesar_knee_extension` en aislamiento: ángulo flexionado ≈90° valida como postura inicial, ángulo extendido ≈180° supera el umbral de conteo, ciclo bilateral (ambas rodillas juntas) cuenta 1, **ciclo unilateral (solo una rodilla se extiende, la otra se queda flexionada — la ejecución correcta real de Otago) también cuenta 1 y no aparece ningún campo de asimetría en el `info` dict**. Test de integración completo contra `EjercicioSession('knee_extension')` (con `_detectar_personas` interceptado): rechaza un inicio con rodillas ya extendidas (postura inválida para este ejercicio, se queda esperando en `validando_postura`), arma solo con rodillas flexionadas sostenido, cuenta bien el ciclo unilateral, preserva el conteo al perder a la persona. Regresión: se corrió de nuevo `scripts/ablacion_filtro.py` completo (tocó `_reset_transiente`, compartido) y se re-verificó `sit_to_stand` con un ciclo completo tras el cambio — **squat2 sigue 8/8, push1 sigue 15/6, sit_to_stand sigue contando 1 por ciclo**, sin regresión en ninguna de las posturas anteriores.
 - **Pendiente**: mismo que sit-to-stand — no hay video propio de extensión de rodilla para calibrar umbrales ni validar contra ground truth visual real; el contenedor Docker necesita `docker compose up -d --build` para que ambas posturas nuevas aparezcan en la app real.
+
+---
+
+## [2026-09-08] Congelar la cadena de visión: versiones, imagen base y modelo de pose
+
+- Problema que resuelve: **reproducibilidad del motor de evaluación** (frente
+  F0 del estándar de ingeniería del equipo). No estaba en el diagnóstico
+  original porque no es un defecto de comportamiento: es un riesgo de que el
+  comportamiento cambie solo.
+
+  El proyecto declaraba `mediapipe>=0.10.30`, `opencv-python>=4.8.1.78` y
+  `numpy>=1.26.0`, y el `Dockerfile` partía de la etiqueta móvil
+  `python:3.12-slim`. Peor: `app/models/descargar_modelo.sh` descargaba el
+  modelo de pose desde la ruta **`/latest/`** del repositorio de Google, es
+  decir, cada `docker build` traía el modelo publicado ese día.
+
+  Los umbrales clínicos de `app/functions.py` (`RANGO_MINIMO_*`,
+  `VELOCIDAD_ANGULAR_MAXIMA_GRADOS_SEG`, `ASIMETRIA_UMBRAL_GRADOS`,
+  `POSTURA_INICIAL_*`) están calibrados contra un detector concreto. Con la
+  cadena abierta de punta a punta, el detector podía cambiar —modelo, versión
+  de MediaPipe o de OpenCV— e invalidar en silencio toda la calibración de la
+  etapa de Visión Computacional, sin que nadie modificara una línea de código.
+  De hecho ya había pasado: lo instalado era **OpenCV 5.0.0.93 y NumPy 2.5.1**,
+  saltos de versión mayor respecto de los mínimos declarados.
+
+- Cambios realizados:
+  - `requirements.txt`: las 54 dependencias directas pasan de `>=` a `==`, con
+    las versiones verificadas funcionando en la imagen del contenedor.
+    Cabecera que explica la política y por qué no es una decisión de estilo.
+  - `requirements.lock.txt` (nuevo): las 70 dependencias resueltas, incluidas
+    las transitivas, generadas con `pip freeze` dentro del contenedor. Permite
+    reconstruir el entorno exacto.
+  - `Dockerfile`: la imagen base se fija por digest
+    (`python:3.12-slim@sha256:423ed6ab…`) en vez de por etiqueta móvil, que
+    Docker reapunta en cada actualización de Debian o de Python.
+  - `app/models/descargar_modelo.sh`: la URL del modelo pasa de `/latest/` a la
+    versión explícita `/1/`, y se **verifica el checksum SHA-256** del archivo
+    descargado contra el del modelo validado
+    (`59929e1d1ee95287735ddd833b19cf4ac46d29bc7afddbbf6753c459690d574a`). Si no
+    coincide, el build **falla** con un mensaje que explica qué revalidar antes
+    de aceptar el modelo nuevo, en vez de continuar en silencio con un detector
+    distinto al calibrado.
+
+- Archivos afectados: `requirements.txt`, `requirements.lock.txt` (nuevo),
+  `Dockerfile`, `app/models/descargar_modelo.sh`.
+
+- Verificación: se comprobó primero que la URL versionada `/1/` entrega el
+  mismo modelo que `/latest/` (mismo SHA-256), para que fijarla no cambiara
+  nada. Reconstrucción completa de la imagen desde cero con
+  `docker build -t adult-trainer:pinned .` → exit 0. Dentro de la imagen
+  resultante: Python 3.12.13, mediapipe 0.10.35, OpenCV 5.0.0, NumPy 2.5.1 y
+  el modelo con el checksum esperado — idénticos a los del entorno local y a
+  los de la imagen previa, o sea que congelar no alteró el comportamiento
+  actual, solo lo dejó fijo.
+
+- **Pendiente**: la batería de pruebas automatizadas del motor (habilitador
+  HT-03, Sprint 5) es lo que convertirá esta congelación en una garantía
+  verificable: hoy protege de cambios accidentales, pero todavía no hay una
+  prueba que falle automáticamente si el conteo cambia.
