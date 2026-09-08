@@ -1,0 +1,28 @@
+Id,Tarea padre,Tipo,Asunto,Descripcion,Fecha de inicio,Fecha fin,Realizado
+F0,,Feature,Fase 0 - Analisis y planificacion,"Levantamiento del problema, alcance, objetivos, requisitos, modelo de analisis y planificacion. Corresponde a las semanas 1 a 4 del ramo.",2026-08-17,2026-09-20,100
+F1,,Feature,Sprint 1 - Cimientos y ciclo cerrado,"Montar la red de seguridad (pruebas, integracion continua, capas) y hacer que una sesion de ejercicio deje rastro: hoy se ejecuta y se pierde.
+
+Objetivo del sprint. 7 historias, 28 puntos.",2026-09-21,2026-10-04,0
+F2,,Feature,Sprint 2 - Capsulas de entrenamiento,"El kinesiologo pasa de asignar ejercicios sueltos a prescribir una secuencia completa, y su ficha de paciente queda utilizable.
+
+Objetivo del sprint. 8 historias, 28 puntos.",2026-10-05,2026-10-18,0
+F3,,Feature,Sprint 3 - Ejecucion autoguiada,"Que alguien que no es kinesiologo pueda ejecutar una capsula de principio a fin. Es el sprint que decide el proyecto.
+
+Objetivo del sprint. 6 historias, 28 puntos.",2026-10-19,2026-11-01,0
+F4,,Feature,Sprint 4 - Acompanamiento y seguridad,"Convertir la evaluacion en acompanamiento: voz, correccion y refuerzo positivo. Y cerrar la seguridad de las cuentas.
+
+Objetivo del sprint. 9 historias, 29 puntos.",2026-11-02,2026-11-15,0
+F5,,Feature,Sprint 5 - Seguimiento y publicacion,"Cerrar el circulo del kinesiologo, sacar el sistema del computador del box y validar lo que hasta ahora solo estaba comprobado por codigo.
+
+Objetivo del sprint. 7 historias, 28 puntos.",2026-11-16,2026-11-29,0
+F6,,Feature,Sprint 6 - Validacion y entrega,"Probar con personas mayores reales, corregir lo que aparezca y cerrar formalmente con el cliente y con el ramo.
+
+Objetivo del sprint. 5 historias, 25 puntos.",2026-11-30,2026-12-14,0
+H1,,Support,HITO - Firma del cliente aceptando los requisitos,Hito del calendario del ramo Proyecto IV 2026.,2026-09-13,2026-09-13,0
+H2,,Support,HITO - Informe plan de proyecto (avance 1),Hito del calendario del ramo Proyecto IV 2026.,2026-09-28,2026-09-28,0
+H3,,Support,HITO - Informe de avance 2 y rubrica,Hito del calendario del ramo Proyecto IV 2026.,2026-10-19,2026-10-19,0
+H4,,Support,HITO - Informe de avance 3,Hito del calendario del ramo Proyecto IV 2026.,2026-11-09,2026-11-09,0
+H5,,Support,HITO - Pruebas y presentacion del producto al cliente,Hito del calendario del ramo Proyecto IV 2026.,2026-11-23,2026-11-23,0
+H6,,Support,HITO - Entrega tecnica y carta de aprobacion del cliente,Hito del calendario del ramo Proyecto IV 2026.,2026-11-30,2026-11-30,0
+H7,,Support,HITO - Informe final,Hito del calendario del ramo Proyecto IV 2026.,2026-12-07,2026-12-07,0
+H8,,Support,HITO - Feria de proyecto,Hito del calendario del ramo Proyecto IV 2026.,2026-12-14,2026-12-14,0

@@ -1,0 +1,460 @@
+Id,Tarea padre,Tipo,Asunto,Descripcion,Fecha de inicio,Fecha fin,Realizado
+F0,,Feature,Fase 0 - Analisis y planificacion,"Levantamiento del problema, alcance, objetivos, requisitos, modelo de analisis y planificacion. Corresponde a las semanas 1 a 4 del ramo.",2026-08-17,2026-09-20,100
+F1,,Feature,Sprint 1 - Cimientos y ciclo cerrado,"Montar la red de seguridad (pruebas, integracion continua, capas) y hacer que una sesion de ejercicio deje rastro: hoy se ejecuta y se pierde.
+
+Objetivo del sprint. 7 historias, 28 puntos.",2026-09-21,2026-10-04,0
+HU-03,F1,Feature,HU-03: La camara evalua el ejercicio de la rutina,"Como kinesiologo quiero que la pantalla de camara cargue el ejercicio real de la rutina para no medir siempre el mismo movimiento fijo.
+
+Consideraciones tecnicas: La ruta video_template en controllers.py renderiza cam.html sin ningun parametro, y el tipo de ejercicio queda fijo del lado del cliente. Hay que propagar paciente y ejercicio: ruta con parametros, contexto al template, y de ahi al evento iniciar_sesion del WebSocket, que ya recibe tipo_ejercicio y lo valida contra EJERCICIOS_VALIDOS en app/socket_events.py. IMPORTANTE: no se toca app/functions.py ni la clase EjercicioSession; el mecanismo de seleccion ya existe y esta probado, lo que falta es que la interfaz le pase el valor correcto en vez de uno fijo. Validar en el servidor que el ejercicio pertenezca a la rutina del paciente, para que no se pueda forzar otro por la URL. Los cuatro ejercicios validos hoy son squat, pushup, sit_to_stand y knee_extension.
+
+Criterios de aceptacion:
+- La vista de camara recibe paciente y ejercicio desde la rutina seleccionada.
+- El tipo de ejercicio deja de estar fijo en el codigo del cliente.
+- Si el ejercicio no pertenece a la rutina del paciente, el sistema lo rechaza.
+- Los cuatro ejercicios del motor se pueden evaluar desde la rutina.
+
+(3 puntos - responsable sugerido: Juan)",2026-09-21,2026-09-23,0
+HU-04,F1,Feature,HU-04: Guardar automaticamente el resultado de la sesion,"Como kinesiologo quiero que al terminar se guarden solos repeticiones y metricas para no perder la evaluacion al cerrar la pantalla.
+
+Consideraciones tecnicas: Es la brecha central del sistema: la tabla Registros existe en el esquema pero nadie inserta en ella. Hay que agregar un evento finalizar_sesion en app/socket_events.py que tome el estado acumulado de la instancia de EjercicioSession del cliente y lo persista. El manejador de disconnect ya existe y cierra la sesion: ahi tambien hay que guardar, porque cerrar la pestana es el caso mas frecuente de fin de sesion. Cuidado con la idempotencia: finalizar explicitamente y luego desconectarse no debe generar dos registros; usar una marca de sesion ya guardada. La tabla Registros necesita columnas de fecha y hora propias, que hoy no tiene, y son la base de toda la vista de evolucion posterior. Guardar tambien el detalle de calidad que ya calcula el motor: repeticiones incompletas, movimientos bruscos y alertas de asimetria. El guardado va en un repositorio, no en el manejador del socket.
+
+Criterios de aceptacion:
+- Al finalizar o abandonar la sesion se inserta un registro con repeticiones, calidad y alertas.
+- El registro queda asociado a la sesion, el paciente y el ejercicio, con fecha y hora propias.
+- Cerrar la pestana a mitad de sesion guarda lo realizado hasta ese punto.
+- Finalizar y desconectarse no genera dos registros de la misma sesion.
+
+(5 puntos - responsable sugerido: Juan)",2026-09-24,2026-09-28,0
+HU-27,F1,Feature,HT-27: Medir el caudal real de una sesion,"Como equipo queremos medir cuanto ancho de banda exige una sesion para decidir con datos como funcionara desde un domicilio.
+
+Consideraciones tecnicas: El navegador envia cada cuadro como imagen independiente (JPEG con calidad 80, reducido a 640 de ancho en el servidor). Comprimir cuadros sueltos desperdicia la similitud entre imagenes consecutivas, que es justamente lo que aprovecha un codec de video. Medir: peso medio del cuadro, cuadros por segundo efectivos y caudal de subida sostenido, contrastado contra una conexion residencial real. El codigo ya trae instrumentacion: socket_events.py imprime tiempos de decodificacion, procesamiento y codificacion cada 20 cuadros, y camara.js mide el tiempo de ida y vuelta. La salida es una recomendacion escrita entre tres alternativas, todas sin tocar el motor: recortar la region de interes alrededor de la persona, calidad y cuadros por segundo adaptativos, o transporte de video comprimido en vez de imagenes sueltas.
+
+Criterios de aceptacion:
+- Se mide caudal de subida y cuadros por segundo efectivos en el esquema actual.
+- La medicion se contrasta contra una conexion domiciliaria real, no de laboratorio.
+- Concluye en una recomendacion escrita y fundamentada entre las tres alternativas.
+
+(2 puntos - responsable sugerido: Juan)",2026-09-29,2026-09-30,0
+HT-03,F1,Feature,HT-03: Bateria de pruebas del motor de vision,"Como equipo queremos pruebas automatizadas del motor para blindar el trabajo de vision computacional sin modificarlo.
+
+Consideraciones tecnicas: El activo mas valioso del proyecto no tiene una sola prueba automatizada. Tres niveles: pruebas unitarias con secuencias de puntos anatomicos sinteticas, donde una serie de angulos conocida debe producir un numero de repeticiones conocido, interceptando la deteccion de pose para no depender de video; una prueba por cada alerta de calidad, comprobando que una repeticion corta dispara repeticion incompleta, una rapida dispara movimiento brusco y una desbalanceada dispara la alerta de asimetria; y una prueba de regresion sobre los videos ya versionados en el repositorio, que hoy se verifican a mano con los scripts de la carpeta scripts. Los valores de referencia conocidos son 8 repeticiones para el video de sentadilla y el comportamiento ya documentado para el de flexiones. Complementa la fijacion de versiones ya realizada: las versiones evitan que el detector cambie solo, las pruebas avisan si aun asi el conteo cambia.
+
+Criterios de aceptacion:
+- Existen pruebas unitarias del conteo con datos sinteticos, sin depender de video.
+- Cada alerta de calidad tiene su prueba dedicada.
+- La prueba de regresion falla si el conteo sobre los videos versionados cambia.
+- La bateria completa corre en menos de un minuto.
+
+(5 puntos - responsable sugerido: Juan)",2026-10-01,2026-10-04,0
+HU-01,F1,Feature,HU-01: Asociar ejercicios a una rutina,"Como kinesiologo quiero asociar ejercicios concretos a una rutina para que el paciente sepa que debe ejecutar.
+
+Consideraciones tecnicas: Hoy no existe la relacion: la tabla Rutinas y la tabla Ejercicios no tienen nexo, por eso las rutinas se crean vacias. Se necesita una tabla intermedia (relacion muchos a muchos) RutinaEjercicio con las claves foraneas a ambas tablas mas una columna de orden entera, porque la secuencia importa. El orden se maneja con enteros espaciados (10, 20, 30) para poder insertar en el medio sin renumerar toda la lista. Migracion versionada en supabase/migrations con el mismo estilo de las existentes. En el codigo: introducir la capa de repositorio (patron Repository) para que el controlador no arme consultas directamente, que es el problema actual de app/controllers.py. Validacion del formulario con Flask-WTF, que ya es dependencia del proyecto pero no se usa. La ruta seleccionar_ejercicio en controllers.py hoy solo lista y no inserta: ahi va el POST.
+
+Criterios de aceptacion:
+- Se pueden agregar y quitar ejercicios de la biblioteca a una rutina.
+- Cada ejercicio guarda su posicion dentro de la rutina y la asociacion persiste al reabrir.
+- Un mismo ejercicio puede aparecer dos veces en la rutina sin romper el orden.
+- Eliminar una rutina no deja filas huerfanas en la tabla intermedia.
+
+(5 puntos - responsable sugerido: Andrea)",2026-09-21,2026-09-25,0
+HT-05,F1,Feature,HT-05: Separacion en capas de la aplicacion,"Como equipo queremos separar rutas, servicios y repositorios para que el codigo nuevo no repita los problemas del actual.
+
+Consideraciones tecnicas: Hoy app/controllers.py mezcla en cada funcion la ruta web, las consultas a Supabase y las reglas de negocio, no tiene ni una captura de errores (una caida de la base devuelve un error generico al usuario) y no valida formularios pese a que Flask-WTF ya es dependencia. Se introduce el patron Repository para el acceso a datos y una capa de servicios para las reglas. Se aplica al codigo nuevo de este sprint y a lo que se toque, no como reescritura completa: refactorizar todo de una vez consumiria el sprint sin entregar nada al cliente. Ademas: reemplazar los print sueltos por registro de eventos con niveles, y capturar los errores de la base para devolver un mensaje que explique que paso y que hacer.
+
+Criterios de aceptacion:
+- El codigo nuevo no consulta la base directamente desde la ruta.
+- Los formularios se validan antes de tocar la base de datos.
+- Un fallo de la base produce un mensaje comprensible, no una pantalla de error generica.
+- Los mensajes a consola se reemplazan por registro con niveles.
+
+(5 puntos - responsable sugerido: Andrea)",2026-09-26,2026-09-30,0
+HT-04,F1,Feature,HT-04: Integracion continua,"Como equipo queremos que cada envio de codigo se revise y se pruebe solo para no descubrir tarde que algo se rompio.
+
+Consideraciones tecnicas: No hay ninguna automatizacion en el repositorio. Se configura un flujo que en cada envio ejecute revision de estilo, la bateria de pruebas y la construccion de la imagen del contenedor. La rama principal queda protegida: nada entra sin que el flujo pase. Es especialmente necesario ahora que el ritmo de produccion sube: mas codigo por quincena sin red de seguridad solo adelanta el momento en que algo se rompe sin que nadie se entere. La planificacion del ramo exige ademas el proyecto en repositorio remoto desde la semana 7.
+
+Criterios de aceptacion:
+- Cada envio ejecuta revision de estilo, pruebas y construccion de imagen.
+- La rama principal no acepta cambios con el flujo en rojo.
+- El estado queda visible en la portada del repositorio.
+
+(3 puntos - responsable sugerido: Andrea)",2026-10-01,2026-10-04,0
+F2,,Feature,Sprint 2 - Capsulas de entrenamiento,"El kinesiologo pasa de asignar ejercicios sueltos a prescribir una secuencia completa, y su ficha de paciente queda utilizable.
+
+Objetivo del sprint. 8 historias, 28 puntos.",2026-10-05,2026-10-18,0
+HU-08,F2,Feature,HU-08: Componer una capsula de entrenamiento,"Como kinesiologo quiero componer una capsula con series, repeticiones y descansos para entregar una secuencia completa y no ejercicios sueltos.
+
+Consideraciones tecnicas: Es el concepto central del mandato del cliente y hoy no existe en el sistema. Modelo de datos: una tabla Capsulas con nombre, objetivo y duracion estimada, y una tabla CapsulaEjercicio con orden, series, repeticiones objetivo y segundos de descanso. Es la misma forma de la relacion de HU-01 pero con atributos propios en la relacion, asi que conviene resolverlo despues de esa historia y reutilizar el patron. La duracion estimada se calcula, no se pide: repeticiones por un tiempo medio por repeticion mas los descansos. Reordenar la secuencia antes de guardar se resuelve del lado del cliente y se persiste el orden final en una sola operacion, para no hacer una escritura por cada movimiento. Considerar la capsula como agregado: se guarda completa o no se guarda, en una transaccion.
+
+Criterios de aceptacion:
+- Cada ejercicio de la capsula define series, repeticiones objetivo y descanso.
+- La capsula tiene nombre, objetivo y duracion estimada calculada por el sistema.
+- La secuencia se puede reordenar antes de guardar.
+- Guardar una capsula incompleta no deja datos a medias en la base.
+
+(8 puntos - responsable sugerido: Juan)",2026-10-05,2026-10-12,0
+HU-09,F2,Feature,HU-09: Asignar una capsula a un paciente,"Como kinesiologo quiero asignar una capsula con vigencia y frecuencia para definir el programa de trabajo del paciente.
+
+Consideraciones tecnicas: Tabla de asignacion entre capsula y paciente con fecha de inicio, fecha de termino y frecuencia semanal. La frecuencia es el insumo del calculo de adherencia posterior: sesiones esperadas contra ejecutadas. Regla: un paciente tiene como maximo una capsula vigente a la vez, verificada por rango de fechas sin solapamiento. La consulta de capsula vigente para un paciente sera de las mas frecuentes del sistema, conviene indexarla desde ya.
+
+Criterios de aceptacion:
+- La asignacion fija fecha de inicio, termino y frecuencia semanal.
+- El paciente ve unicamente la capsula vigente.
+- No se permiten dos capsulas vigentes con fechas solapadas para el mismo paciente.
+
+(3 puntos - responsable sugerido: Juan)",2026-10-13,2026-10-15,0
+HU-10,F2,Feature,HU-10: Duplicar una capsula como plantilla,"Como kinesiologo quiero duplicar una capsula para no rearmarla para cada paciente con el mismo cuadro.
+
+Consideraciones tecnicas: Copia profunda del agregado: la capsula y todas sus filas de ejercicios con sus parametros, en una transaccion. La copia nace sin asignar. Es una defensa contra el abandono del sistema: si armar la segunda capsula cuesta lo mismo que la primera, el profesional vuelve al papel.
+
+Criterios de aceptacion:
+- Duplicar copia la secuencia completa con sus parametros.
+- La copia se puede editar sin afectar a la original.
+- La copia nace sin paciente asignado.
+
+(3 puntos - responsable sugerido: Juan)",2026-10-16,2026-10-18,0
+HU-05,F2,Feature,HU-05: Historial de sesiones en la ficha del paciente,"Como kinesiologo quiero ver el historial real de sesiones del paciente para saber que ha hecho.
+
+Consideraciones tecnicas: Consume lo que HU-04 empieza a guardar. Consulta paginada de registros por paciente ordenada por fecha descendente, con el ejercicio resuelto por union para no hacer una consulta por fila. Mostrar repeticiones, calidad y alertas de cada sesion. Indice por paciente y fecha.
+
+Criterios de aceptacion:
+- La ficha lista los registros reales ordenados por fecha, del mas reciente al mas antiguo.
+- Cada fila muestra ejercicio, repeticiones y alertas de calidad.
+- Un paciente sin sesiones muestra un mensaje claro, no una tabla vacia.
+
+(3 puntos - responsable sugerido: Andrea)",2026-10-05,2026-10-07,0
+HU-02,F2,Feature,HU-02: Editar y reordenar una rutina existente,"Como kinesiologo quiero editar y reordenar una rutina ya creada para ajustarla sin rehacerla.
+
+Consideraciones tecnicas: La ruta de edicion de rutina esta comentada en controllers.py desde el prototipo original. Reactivarla sobre la capa de repositorio nueva, no sobre el codigo viejo. El reordenamiento reutiliza el esquema de orden espaciado de HU-01.
+
+Criterios de aceptacion:
+- La ruta de edicion queda operativa y guarda los cambios.
+- El orden de los ejercicios se puede cambiar y se conserva.
+- Editar una rutina en uso no rompe las sesiones ya registradas.
+
+(3 puntos - responsable sugerido: Andrea)",2026-10-08,2026-10-10,0
+HU-07,F2,Feature,HU-07: Buscar y filtrar la biblioteca de ejercicios,"Como kinesiologo quiero buscar y filtrar ejercicios por categoria para componer capsulas mas rapido.
+
+Consideraciones tecnicas: Filtro por las cuatro categorias del dominio (movilidad, fortalecimiento, equilibrio, flexibilidad) y busqueda por texto sobre el nombre, insensible a mayusculas y acentos. Con el volumen de la biblioteca basta una busqueda por coincidencia parcial con indice; no se justifica indexacion de texto completo.
+
+Criterios de aceptacion:
+- Filtro por categoria y busqueda por texto sobre el nombre.
+- La busqueda ignora mayusculas y acentos.
+- Los filtros se combinan entre si.
+
+(3 puntos - responsable sugerido: Andrea)",2026-10-11,2026-10-13,0
+HU-06,F2,Feature,HU-06: Registrar la limitacion fisica real del paciente,"Como kinesiologo quiero registrar la limitacion fisica real para que el sistema pueda adaptarse a ella.
+
+Consideraciones tecnicas: Hoy el alta y la edicion de paciente guardan siempre el mismo valor fijo de limitacion, y la tabla modela las limitaciones como dos campos de si o no (silla de ruedas, sin brazos), lo que impide agregar una tercera sin migrar. Convertir a catalogo: tabla de limitaciones con nombre y descripcion, y clave foranea desde el paciente. Migrar los datos existentes. De paso se corrige el error de que guardar la edicion de un paciente redirige a una ruta que exige un parametro que no recibe, y termina en pantalla de error.
+
+Criterios de aceptacion:
+- El formulario permite elegir la limitacion desde un catalogo en alta y en edicion.
+- Deja de guardarse el valor fijo por defecto.
+- El catalogo se puede ampliar sin modificar el esquema.
+- Guardar la edicion de un paciente ya no termina en pantalla de error.
+
+(2 puntos - responsable sugerido: Andrea)",2026-10-14,2026-10-15,0
+HT-06,F2,Feature,HT-06: Poner al dia el modelo de datos,"Como equipo queremos un modelo de datos con auditoria e integridad para sostener el seguimiento clinico.
+
+Consideraciones tecnicas: Ninguna tabla guarda cuando se creo o modifico un registro. Agregar marcas de creacion y modificacion a las tablas clinicas, con valor por defecto en la base. Borrado logico en pacientes: eliminar una ficha no debe borrar su historial clinico, que es justamente el dato de valor. Revisar los indices que va a necesitar la vista de evolucion antes de que existan los datos, no despues.
+
+Criterios de aceptacion:
+- Las tablas clinicas registran cuando se creo y modifico cada fila.
+- Eliminar un paciente no borra su historial: se marca como inactivo.
+- Las consultas de progreso tienen indice de apoyo.
+
+(3 puntos - responsable sugerido: Andrea)",2026-10-16,2026-10-18,0
+F3,,Feature,Sprint 3 - Ejecucion autoguiada,"Que alguien que no es kinesiologo pueda ejecutar una capsula de principio a fin. Es el sprint que decide el proyecto.
+
+Objetivo del sprint. 6 historias, 28 puntos.",2026-10-19,2026-11-01,0
+HU-15,F3,Feature,HU-15: La capsula avanza sola,"Como persona mayor quiero que la capsula avance sola para no operar el computador mientras ejercito.
+
+Consideraciones tecnicas: Se necesita una maquina de estados en el cliente, distinta e independiente de la que ya existe en el motor: la del motor gobierna la deteccion dentro de un ejercicio (sin persona, validando postura, contando, persona perdida), y esta gobierna el recorrido de la capsula (presentando ejercicio, ejecutando, descansando, terminada). No mezclarlas. La transicion a descanso la dispara el conteo objetivo alcanzado, que llega del backend en el evento de cuadro procesado. El temporizador de descanso debe sobrevivir a que la pestana pierda el foco, asi que se calcula por marca de tiempo y no acumulando intervalos. Detener la capsula guarda lo realizado hasta ese punto reutilizando el mecanismo de HU-04.
+
+Criterios de aceptacion:
+- Al completar las repeticiones objetivo pasa al descanso y luego al ejercicio siguiente.
+- El descanso muestra cuenta regresiva y se puede extender.
+- Se puede detener en cualquier momento sin perder lo realizado.
+- El temporizador sigue siendo correcto si la ventana pierde el foco.
+
+(8 puntos - responsable sugerido: Juan)",2026-10-19,2026-10-25,0
+HU-16,F3,Feature,HU-16: Pantalla accesible para la persona mayor,"Como persona mayor quiero una pantalla con texto grande y pocos controles para usarla sin ayuda.
+
+Consideraciones tecnicas: Interfaz separada de la del profesional, no la misma con estilos distintos: son recorridos distintos. Criterios verificables y no opiniones: contraste suficiente para baja vision, texto legible a distancia de brazo extendido, maximo dos acciones visibles por pantalla, y el dato importante en el tamano mayor de la pantalla. Sin vocabulario tecnico ni codigos de error. Se valida con una persona mayor real, no entre nosotros.
+
+Criterios de aceptacion:
+- Tipografia y controles legibles a distancia de brazo extendido.
+- Maximo dos acciones visibles por pantalla en el recorrido del paciente.
+- Contraste suficiente para baja vision, verificado con herramienta.
+- Ningun mensaje usa vocabulario tecnico.
+
+(5 puntos - responsable sugerido: Juan)",2026-10-26,2026-10-29,0
+HU-14,F3,Feature,HU-14: Ver el video del ejercicio antes de empezar,"Como persona mayor quiero ver el video del ejercicio antes de empezar para entender como se hace.
+
+Consideraciones tecnicas: El campo de video ya existe en la tabla de ejercicios y nunca se usa en la ejecucion. Reproducir antes de iniciar la deteccion, con opcion de saltarlo. Depende de que el cliente entregue los videos demostrativos: mientras tanto se trabaja con los de ejemplo que ya estan en el repositorio.
+
+Criterios de aceptacion:
+- El video del ejercicio se reproduce antes de la ejecucion.
+- Se puede saltar el video.
+- Si el ejercicio no tiene video, el flujo continua sin error.
+
+(3 puntos - responsable sugerido: Juan)",2026-10-30,2026-11-01,0
+HU-12,F3,Feature,HU-12: Acceso de la persona mayor,"Como persona mayor quiero entrar de forma simple para llegar a mi ejercicio sin tramites.
+
+Consideraciones tecnicas: El esquema restringe hoy el rol a Administrador o Kinesiologo mediante una restriccion de valores: hay que ampliarla e incorporar el rol de paciente, con vinculo a su ficha. El acceso debe ser simple sin ser inseguro: la sesion del paciente solo alcanza sus propios datos, lo que se apoya en el control de acceso por fila de HU-30. Sin segundo factor para este rol, por decision registrada en el documento de requisitos.
+
+Criterios de aceptacion:
+- Existe el rol paciente con acceso restringido a sus propios datos.
+- El ingreso no exige recordar datos complejos.
+- Un paciente no puede alcanzar datos de otro paciente por URL.
+
+(5 puntos - responsable sugerido: Andrea)",2026-10-19,2026-10-24,0
+HU-13,F3,Feature,HU-13: Ver mi capsula y en cual voy,"Como persona mayor quiero ver los ejercicios de mi capsula y en cual voy para saber cuanto me falta.
+
+Consideraciones tecnicas: Consume la consulta de capsula vigente de HU-09. El avance se muestra en formato legible a distancia, sin barras de progreso finas ni porcentajes: numero de ejercicio sobre total.
+
+Criterios de aceptacion:
+- Muestra la secuencia completa y marca el ejercicio actual.
+- El avance se indica en formato legible a distancia.
+- Si no hay capsula vigente, lo dice con un mensaje claro.
+
+(5 puntos - responsable sugerido: Andrea)",2026-10-25,2026-10-30,0
+HT-07,F3,Feature,HT-07: Criterio de accesibilidad verificable,"Como equipo queremos un estandar de accesibilidad como criterio de aceptacion para no dejarlo a interpretacion.
+
+Consideraciones tecnicas: Adoptar un estandar reconocido como criterio verificable de todo el recorrido del paciente, con herramienta de verificacion en la automatizacion. Deja de ser una intencion y pasa a ser una condicion de aceptacion de las historias de E3 y E4.
+
+Criterios de aceptacion:
+- El estandar y su nivel quedan documentados como criterio de aceptacion.
+- Existe una verificacion automatizada de contraste y tamanos.
+- Las historias del recorrido del paciente lo incluyen en sus criterios.
+
+(2 puntos - responsable sugerido: Andrea)",2026-10-31,2026-11-01,0
+F4,,Feature,Sprint 4 - Acompanamiento y seguridad,"Convertir la evaluacion en acompanamiento: voz, correccion y refuerzo positivo. Y cerrar la seguridad de las cuentas.
+
+Objetivo del sprint. 9 historias, 29 puntos.",2026-11-02,2026-11-15,0
+HU-18,F4,Feature,HU-18: Guia por voz durante el ejercicio,"Como persona mayor quiero escuchar el conteo y las indicaciones para seguir el ejercicio sin mirar la pantalla.
+
+Consideraciones tecnicas: Sintesis de voz del propio navegador, sin servicio externo: no agrega dependencia de red ni costo, y funciona sin conexion una vez cargada la pagina. Configurar idioma espanol. El motor ya emite por cuadro el conteo y la direccion sugerida (subir o bajar): la voz consume esa senal, no la recalcula. Problema principal a resolver: la cadencia. A treinta cuadros por segundo no se puede hablar por cada cuadro; hace falta una cola con prioridad que descarte mensajes obsoletos y no encime locuciones, anunciando solo los cambios (una repeticion nueva, un cambio de direccion). Si la voz se atrasa respecto del movimiento, estorba en vez de ayudar.
+
+Criterios de aceptacion:
+- Anuncia por voz la repeticion contada y la direccion sugerida.
+- Las locuciones no se encavalgan ni se acumulan con atraso.
+- El idioma es espanol y la velocidad es adecuada para una persona mayor.
+- Si el navegador no soporta voz, el sistema sigue funcionando en modo visual.
+
+(5 puntos - responsable sugerido: Juan)",2026-11-02,2026-11-06,0
+HU-20,F4,Feature,HU-20: Correccion en lenguaje corriente,"Como persona mayor quiero entender que debo corregir para mejorar la postura durante el ejercicio.
+
+Consideraciones tecnicas: El motor ya detecta los errores de forma: inclinacion excesiva del tronco en sentadilla y perdida de alineacion del cuerpo en flexiones, con sus umbrales documentados. Lo que falta es la traduccion: convertir esas senales a una frase que una persona mayor entienda, y mostrar una sola correccion a la vez, la mas relevante, en vez de una lista. Evitar el efecto de correccion intermitente cuando el valor oscila alrededor del umbral: sostener el mensaje un minimo de tiempo antes de cambiarlo.
+
+Criterios de aceptacion:
+- Los errores que detecta el motor se expresan en lenguaje corriente.
+- Se muestra una correccion a la vez, no una lista.
+- El mensaje no parpadea cuando la medicion oscila alrededor del umbral.
+
+(5 puntos - responsable sugerido: Juan)",2026-11-07,2026-11-11,0
+HU-19,F4,Feature,HU-19: Refuerzo positivo,"Como persona mayor quiero que me feliciten al ejecutar bien para saber que voy bien y seguir viniendo.
+
+Consideraciones tecnicas: Es un pedido explicito del mandato del cliente: felicitar el ejercicio bien realizado e indicar mejoramiento. Criterio objetivo, no aleatorio: una repeticion sin ninguna de las alertas de calidad que ya calcula el motor (repeticion incompleta, movimiento brusco, asimetria) merece refuerzo. Al cerrar el ejercicio, comparar contra la sesion anterior del mismo paciente y mismo ejercicio, consultando los registros de HU-04. Variar las frases para que no se vuelva ruido, y no felicitar cuando hubo alertas: un refuerzo que se dispara siempre deja de significar algo.
+
+Criterios de aceptacion:
+- Una repeticion sin alertas de calidad genera refuerzo positivo.
+- Al completar un ejercicio se reconoce el logro comparado con la sesion anterior.
+- No se dispara refuerzo si la repeticion tuvo alertas.
+- Las frases varian para no volverse repetitivas.
+
+(3 puntos - responsable sugerido: Juan)",2026-11-12,2026-11-14,0
+HU-22,F4,Feature,HU-22: Activar o desactivar la voz,"Como kinesiologo quiero activar o desactivar la voz para adaptarla al paciente o al box.
+
+Consideraciones tecnicas: Mismo patron que el conmutador de filtro que ya existe en la sesion de camara: cambia en vivo, sin reiniciar la sesion ni perder el contador. La preferencia se recuerda para la proxima sesion.
+
+Criterios de aceptacion:
+- El control funciona durante la sesion sin reiniciarla ni perder el contador.
+- La preferencia se recuerda para la siguiente sesion.
+
+(2 puntos - responsable sugerido: Juan)",2026-11-15,2026-11-15,0
+HU-21,F4,Feature,HU-21: Resumen al terminar la capsula,"Como persona mayor quiero ver un resumen al terminar para saber como me fue.
+
+Consideraciones tecnicas: Cierra el recorrido del paciente. Debe ser comprensible tambien por un acompanante o familiar, que es uno de los actores que puede desalentar el uso del sistema si no entiende que hace. Sin metricas tecnicas: ejercicios completados, repeticiones y una comparacion simple con la vez anterior.
+
+Criterios de aceptacion:
+- Muestra ejercicios completados, repeticiones y mensaje de cierre.
+- Compara con la sesion anterior en lenguaje simple.
+- Es comprensible para un tercero que no uso el sistema.
+
+(3 puntos - responsable sugerido: Andrea)",2026-11-02,2026-11-04,0
+HU-17,F4,Feature,HU-17: Sesion supervisada desde la pantalla del kinesiologo,"Como kinesiologo quiero iniciar una sesion supervisada desde mi pantalla para acompanar al paciente en el box.
+
+Consideraciones tecnicas: Reutiliza la misma ejecucion de la capsula, cambiando quien la controla: los controles quedan del lado del profesional y se muestran datos tecnicos que al paciente no se le muestran (angulos, alertas detalladas). Es el modo que ya existe hoy, reordenado sobre la capsula.
+
+Criterios de aceptacion:
+- El modo supervisado reutiliza la misma ejecucion con controles del profesional.
+- El profesional ve el detalle tecnico que no se muestra al paciente.
+- La sesion queda registrada igual que en el modo autoguiado.
+
+(3 puntos - responsable sugerido: Andrea)",2026-11-05,2026-11-07,0
+HU-29,F4,Feature,HU-29: Contrasenas cifradas,"Como usuario quiero que mi contrasena se guarde cifrada para que no quede expuesta.
+
+Consideraciones tecnicas: Hoy el ingreso compara la contrasena en texto plano contra la columna de la tabla de usuarios, deuda heredada del prototipo de 2023. Usar una funcion de derivacion de clave con costo configurable, disenada para contrasenas, no un resumen criptografico rapido. Migrar las cuentas existentes: como no se conocen las contrasenas actuales en forma segura y son pocas, lo mas limpio es regenerarlas y comunicarlas al cliente.
+
+Criterios de aceptacion:
+- Se almacena un valor derivado verificable, nunca texto plano.
+- El ingreso sigue funcionando con las cuentas existentes migradas.
+- El costo de la funcion de derivacion queda configurado y documentado.
+
+(2 puntos - responsable sugerido: Andrea)",2026-11-08,2026-11-09,0
+HU-30,F4,Feature,HU-30: Control de acceso por fila,"Como responsable de los datos quiero que cada usuario acceda solo a lo suyo para proteger informacion de salud.
+
+Consideraciones tecnicas: La migracion actual deshabilita explicitamente el control de acceso por fila y concede permisos totales al rol anonimo, reproduciendo el comportamiento del prototipo: cualquiera con la llave publica lee toda la base. Con datos de salud accesibles desde internet esto deja de ser tolerable. Habilitar el control por fila y escribir politicas por rol: el paciente solo alcanza sus propias filas, el kinesiologo las de sus pacientes, el administrador la biblioteca y las cuentas. Retirar el permiso anonimo total. Es prerrequisito de la publicacion en internet de HU-31 y sostiene la restriccion de acceso de HU-12.
+
+Criterios de aceptacion:
+- El control de acceso por fila queda habilitado con politicas por rol.
+- Un paciente no puede leer datos de otro paciente.
+- Se retira el acceso total del rol anonimo.
+- Existen pruebas que verifican el aislamiento entre pacientes.
+
+(3 puntos - responsable sugerido: Andrea)",2026-11-10,2026-11-12,0
+HT-09,F4,Feature,HT-09: Endurecer el canal y el ingreso,"Como equipo queremos cerrar las puertas abiertas del canal de tiempo real y del ingreso antes de publicar.
+
+Consideraciones tecnicas: El canal de tiempo real esta configurado hoy para aceptar conexiones desde cualquier origen, lo que en una red local era irrelevante y en internet no lo es. Restringirlo al dominio propio. Ademas limitar los intentos de ingreso por usuario y por origen, para frenar la prueba sistematica de contrasenas. Revisar tambien que no queden credenciales en el repositorio.
+
+Criterios de aceptacion:
+- El canal de tiempo real solo acepta el dominio propio del sistema.
+- Los intentos de ingreso estan limitados por usuario y por origen.
+- No hay credenciales en el repositorio.
+
+(3 puntos - responsable sugerido: Andrea)",2026-11-13,2026-11-15,0
+F5,,Feature,Sprint 5 - Seguimiento y publicacion,"Cerrar el circulo del kinesiologo, sacar el sistema del computador del box y validar lo que hasta ahora solo estaba comprobado por codigo.
+
+Objetivo del sprint. 7 historias, 28 puntos.",2026-11-16,2026-11-29,0
+HU-28,F5,Feature,HU-28: Funcionar con la conexion del domicilio,"Como persona mayor quiero que el ejercicio funcione con la conexion de mi casa para entrenar sin ir al box.
+
+Consideraciones tecnicas: Se implementa la alternativa que haya recomendado la medicion del sprint 1, entre recorte de la region de interes, calidad adaptativa o transporte de video comprimido. Ninguna toca el motor de vision: el detector y la logica de conteo quedan intactos, cambia solo como llega la imagen hasta ellos. Si se opta por calidad adaptativa, el ajuste debe reaccionar a la conexion medida en vivo y degradar de forma ordenada antes que cortar.
+
+Criterios de aceptacion:
+- Se implementa la alternativa recomendada por la medicion, con su justificacion registrada.
+- La sesion se sostiene sin cortes en la conexion medida.
+- El conteo sigue siendo correcto en esas condiciones.
+- El motor de vision no fue modificado.
+
+(5 puntos - responsable sugerido: Juan)",2026-11-16,2026-11-20,0
+HU-31,F5,Feature,HU-31: Publicar el sistema sobre canal cifrado,"Como equipo queremos publicar el sistema con certificado para que la camara funcione fuera del box.
+
+Consideraciones tecnicas: La captura de camara del navegador solo opera en contextos seguros: con certificado o en el equipo local. Mientras el sistema corria en el computador del box esto era invisible; desde el domicilio, sin certificado no hay camara. Involucra tramite de dominio y emision de certificado, que ocurren en tiempo de calendario y no se aceleran: conviene iniciarlo en el sprint 4 aunque la historia cierre en el 5.
+
+Criterios de aceptacion:
+- El sistema queda accesible por dominio con certificado valido y renovacion automatica.
+- La camara opera desde un equipo externo a la red del box.
+- El canal de tiempo real funciona sobre el mismo dominio seguro.
+
+(3 puntos - responsable sugerido: Juan)",2026-11-21,2026-11-23,0
+HU-25,F5,Feature,HU-25: Observaciones y ajuste del plan de mejora,"Como kinesiologo quiero registrar observaciones y ajustar la capsula tras ver resultados para cerrar el ciclo del plan de mejora.
+
+Consideraciones tecnicas: Es el cierre del ciclo que pide el mandato del cliente. Observaciones fechadas asociadas al paciente, y acceso directo desde la vista de evolucion a modificar la capsula asignada. Al reasignar una capsula ajustada hay que preservar el historial anterior: la asignacion vieja se cierra por fecha, no se borra, o se pierde la trazabilidad de que hizo el paciente bajo que plan.
+
+Criterios de aceptacion:
+- Se pueden registrar observaciones fechadas sobre el paciente.
+- Desde la evolucion se accede a modificar la capsula asignada.
+- Ajustar el plan no borra el historial del plan anterior.
+
+(5 puntos - responsable sugerido: Juan)",2026-11-24,2026-11-29,0
+HU-23,F5,Feature,HU-23: Evolucion del paciente entre sesiones,"Como kinesiologo quiero ver la evolucion del paciente a traves de sus sesiones para ajustar el plan con evidencia.
+
+Consideraciones tecnicas: Serie temporal por ejercicio con repeticiones y proporcion de repeticiones sin alertas, construida sobre los registros de HU-04 agrupados por fecha. Requiere que HT-06 haya dejado los indices. Cuidado con la comparabilidad: solo tiene sentido comparar el mismo ejercicio del mismo paciente. Con pocas sesiones no se dibujan tendencias: mostrar los puntos y evitar sugerir una linea de tendencia sobre tres datos.
+
+Criterios de aceptacion:
+- Serie temporal de repeticiones y calidad por ejercicio.
+- Se distingue mejora de deterioro entre sesiones.
+- Con menos de tres sesiones se muestran los datos sin sugerir tendencia.
+
+(5 puntos - responsable sugerido: Andrea)",2026-11-16,2026-11-20,0
+HU-11,F5,Feature,HU-11: Advertir ejercicio no apto para la limitacion,"Como kinesiologo quiero que me advierta si incluyo un ejercicio no apto para no asignar algo inseguro.
+
+Consideraciones tecnicas: Requiere una relacion de compatibilidad entre ejercicio y limitacion, que hoy no existe como dato: el ejercicio tiene una unica limitacion asociada, lo que no alcanza. Modelar como tabla de compatibilidad y poblarla con criterio del cliente, no propio: es una definicion clinica, no tecnica. La advertencia informa pero no bloquea, porque la decision clinica es del profesional y el sistema no puede conocer el caso particular.
+
+Criterios de aceptacion:
+- Al agregar un ejercicio incompatible aparece una advertencia explicita.
+- La advertencia informa pero no impide guardar.
+- Las incompatibilidades las define el cliente, no el equipo.
+
+(5 puntos - responsable sugerido: Andrea)",2026-11-21,2026-11-25,0
+HU-33,F5,Feature,HU-33: Validar las alertas con repeticiones mal ejecutadas,"Como equipo queremos validar las alertas de calidad con repeticiones deliberadamente mal hechas para confirmar que avisan cuando corresponde.
+
+Consideraciones tecnicas: Deuda documentada desde la etapa de vision computacional: los umbrales de calidad y asimetria estan implementados y documentados pero nunca se probaron contra una repeticion real mal ejecutada, porque los unicos videos disponibles muestran ejecucion correcta. Grabar repeticiones deliberadamente incompletas, bruscas y asimetricas, confirmar que cada alerta dispara y ajustar umbrales si hace falta. Cualquier umbral que se ajuste queda documentado como heuristica propia salvo que cite literatura.
+
+Criterios de aceptacion:
+- Se graban repeticiones incompletas, bruscas y asimetricas.
+- Se confirma que cada alerta dispara cuando corresponde.
+- Los umbrales ajustados quedan documentados con su justificacion.
+
+(2 puntos - responsable sugerido: Andrea)",2026-11-26,2026-11-27,0
+HT-08,F5,Feature,HT-08: Documentacion tecnica del proyecto,"Como equipo queremos documentacion que permita a un tercero levantar y entender el sistema.
+
+Consideraciones tecnicas: La documentacion interna del proyecto es buena (bitacora de cambios, trabajo futuro, contexto de equipo), pero la portada del repositorio tiene una linea y no explica como levantar el sistema. Agregar puesta en marcha reproducible, documentacion de los eventos del canal de tiempo real (que envia el navegador y que devuelve el servidor) y registro de las decisiones de arquitectura con su justificacion, empezando por la de no modificar el motor de vision.
+
+Criterios de aceptacion:
+- Un tercero puede levantar el sistema siguiendo la portada del repositorio.
+- Los eventos del canal de tiempo real estan documentados.
+- Las decisiones de arquitectura quedan registradas con su porque.
+
+(3 puntos - responsable sugerido: Andrea)",2026-11-28,2026-11-29,0
+F6,,Feature,Sprint 6 - Validacion y entrega,"Probar con personas mayores reales, corregir lo que aparezca y cerrar formalmente con el cliente y con el ramo.
+
+Objetivo del sprint. 5 historias, 25 puntos.",2026-11-30,2026-12-14,0
+HU-32,F6,Feature,HU-32: Gestion de cuentas desde el sistema,"Como administrador quiero gestionar cuentas desde el sistema para no editar la base de datos a mano.
+
+Consideraciones tecnicas: La ruta de listado de usuarios devuelve hoy literalmente una cadena de prueba. Implementar alta, listado y baja con rol asignable, apoyado en el cifrado de contrasenas de HU-29 y en las politicas de acceso de HU-30. Va al ultimo sprint porque su impacto no acerca la meta comprometida: las cuentas se pueden crear a mano una vez.
+
+Criterios de aceptacion:
+- Alta, listado y baja de usuarios con rol asignable.
+- Se reemplaza el listado de prueba actual.
+- Solo el administrador accede a esta funcion.
+
+(5 puntos - responsable sugerido: Andrea)",2026-11-30,2026-12-04,0
+HU-24,F6,Feature,HU-24: Adherencia del paciente,"Como kinesiologo quiero ver la adherencia del paciente para detectar abandono a tiempo.
+
+Consideraciones tecnicas: Comparacion entre sesiones esperadas segun la frecuencia asignada en HU-09 y sesiones efectivamente ejecutadas segun los registros de HU-04. Marcar al paciente sin actividad reciente. El umbral de que se considera abandono lo define el cliente, no el equipo.
+
+Criterios de aceptacion:
+- Se comparan sesiones esperadas contra ejecutadas en el periodo.
+- Se marca visualmente al paciente sin actividad reciente.
+- El umbral de alerta lo define el cliente.
+
+(5 puntos - responsable sugerido: Andrea)",2026-12-05,2026-12-09,0
+HU-26,F6,Feature,HU-26: Exportar reporte de progreso,"Como kinesiologo quiero exportar un reporte de progreso para compartirlo con el equipo clinico.
+
+Consideraciones tecnicas: Reporte con historial de sesiones y metricas del paciente en formato que pueda adjuntarse a una ficha clinica. Contiene datos de salud: debe quedar claro en el documento a quien pertenece y cuando se genero, y su descarga queda restringida al profesional a cargo del paciente.
+
+Criterios de aceptacion:
+- Exporta historial de sesiones y metricas del paciente.
+- El documento identifica al paciente y la fecha de generacion.
+- Solo el profesional a cargo puede exportarlo.
+
+(5 puntos - responsable sugerido: Andrea)",2026-12-10,2026-12-14,0
+HU-34,F6,Feature,HU-34: Pruebas con el kinesiologo y personas mayores reales,"Como equipo queremos probar el sistema con usuarios reales para corregir lo que solo aparece en uso real.
+
+Consideraciones tecnicas: Es el experimento que valida los supuestos del mapa de impacto: que la pantalla accesible basta para que la persona use el sistema sola, y que el refuerzo positivo sostiene la adherencia. No se valida escribiendo codigo. Conviene adelantar una version reducida con una sola persona apenas cierre el sprint 3, para no descubrir en diciembre que el supuesto era falso. Depende de la disponibilidad del cliente: se agenda en la reunion de acuerdo, no cuando llegue la fecha.
+
+Criterios de aceptacion:
+- Al menos tres personas mayores completan una capsula, segun la meta comprometida.
+- Los hallazgos quedan documentados y los bloqueantes corregidos.
+- Se registra si los supuestos del mapa de impacto se cumplieron.
+
+(5 puntos - responsable sugerido: Juan y Andrea)",2026-11-30,2026-12-07,0
+HU-35,F6,Feature,HU-35: Manual de usuario e informe final,"Como equipo queremos entregar manual e informe final para cerrar con el cliente y con el ramo.
+
+Consideraciones tecnicas: Manual en dos versiones porque son dos usuarios distintos: el del kinesiologo cubre composicion de capsulas y seguimiento; el de la persona mayor debe ser legible por ella y por su acompanante, con lenguaje corriente y apoyo visual. El informe final incluye pruebas y analisis de resultados, y se apoya en la bitacora que se viene llevando desde el primer sprint.
+
+Criterios de aceptacion:
+- Manual del kinesiologo y manual de la persona mayor, con lenguaje adecuado a cada uno.
+- Informe final con pruebas y analisis de resultados.
+- Carta de aprobacion firmada por el cliente.
+
+(5 puntos - responsable sugerido: Juan y Andrea)",2026-12-08,2026-12-14,0
+H1,,Support,HITO - Firma del cliente aceptando los requisitos,Hito del calendario del ramo Proyecto IV 2026.,2026-09-13,2026-09-13,0
+H2,,Support,HITO - Informe plan de proyecto (avance 1),Hito del calendario del ramo Proyecto IV 2026.,2026-09-28,2026-09-28,0
+H3,,Support,HITO - Informe de avance 2 y rubrica,Hito del calendario del ramo Proyecto IV 2026.,2026-10-19,2026-10-19,0
+H4,,Support,HITO - Informe de avance 3,Hito del calendario del ramo Proyecto IV 2026.,2026-11-09,2026-11-09,0
+H5,,Support,HITO - Pruebas y presentacion del producto al cliente,Hito del calendario del ramo Proyecto IV 2026.,2026-11-23,2026-11-23,0
+H6,,Support,HITO - Entrega tecnica y carta de aprobacion del cliente,Hito del calendario del ramo Proyecto IV 2026.,2026-11-30,2026-11-30,0
+H7,,Support,HITO - Informe final,Hito del calendario del ramo Proyecto IV 2026.,2026-12-07,2026-12-07,0
+H8,,Support,HITO - Feria de proyecto,Hito del calendario del ramo Proyecto IV 2026.,2026-12-14,2026-12-14,0

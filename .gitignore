@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+
+# Nunca versionar credenciales ni códigos de recuperación
+paper/recovery-codes.txt
+*.token
+
+# Comprimidos e instaladores: no son fuente del proyecto
+*.7z
+*.zip
+*.tar.xz
+*.bak
