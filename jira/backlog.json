@@ -4,22 +4,60 @@
     "sitio": "adult-treiner.atlassian.net",
     "generado": "2026-09-08",
     "nota": "Backlog de Adult-Trainer para cargar en Jira. Sprints 1 y 2 al detalle exigido por la Definition of Ready (subtareas incluidas); sprints 3 a 6 con descripcion y criterios, sin subtareas: se detallan en el refinamiento de su propio sprint, que es como corresponde en Scrum. Detallar hoy lo de noviembre seria trabajo que se va a botar.",
-    "stack": "Flask 3.1.3 + Flask-SocketIO + Supabase/PostgreSQL + Docker. Motor de vision: MediaPipe 0.10.35 (BlazePose lite) + OpenCV 5.0.0 + filtro OneEuro propio. Versiones FIJADAS: no se actualizan sin revalidar el conteo."
+    "stack": "Flask 3.1.3 + Flask-SocketIO + Supabase/PostgreSQL + Docker. Motor de vision: MediaPipe 0.10.35 (BlazePose lite) + OpenCV 5.0.0 + filtro OneEuro propio. Versiones FIJADAS: no se actualizan sin revalidar el conteo.",
+    "requisitos_cubiertos_por_base": {
+      "RF-7": "Conteo de repeticiones, angulos, rango, velocidad y asimetria: implementado en la etapa de Vision Computacional (EjercicioSession en app/functions.py). HT-03 lo blinda con pruebas.",
+      "RF-8": "Deteccion de errores de forma: implementada en la misma etapa. HT-03 la blinda y HU-33 la valida con repeticiones mal ejecutadas a proposito.",
+      "RF-15": "Selector de camara: implementado en app/static/js/camara.js (enumerateDevices y deviceId) y en la vista cam.html.",
+      "RFN-4": "Portabilidad: el sistema es una aplicacion web servida desde contenedor; se ejecuta en el navegador sin dependencia de sistema operativo.",
+      "RFN-5": "Despliegue reproducible: resuelto en la Fase 0 (versiones fijadas, imagen base por digest y verificacion del modelo de pose por suma SHA-256). HT-04 lo comprueba en cada envio."
+    },
+    "trazabilidad": "Cada historia declara en 'requisitos' que requisitos del Documento de Requisitos cubre. Los habilitadores de arquitectura pueden no cubrir ninguno directamente. Los requisitos ya satisfechos por el sistema existente estan en 'requisitos_cubiertos_por_base'. paper/verificar_coherencia.py comprueba que no quede ningun requisito sin cubrir ni ninguna historia sin requisito."
   },
-
   "epicas": [
-    {"ref": "E1", "nombre": "Nucleo clinico de datos", "descripcion": "Cierra el ciclo de datos: hoy una sesion se ejecuta y se pierde. Sin esta epica no hay producto ni seguimiento posible. Toca app/controllers.py, el esquema Supabase y app/socket_events.py, sin modificar app/functions.py."},
-    {"ref": "E2", "nombre": "Capsulas de entrenamiento", "descripcion": "La unidad de trabajo que pide el cliente: secuencia ordenada de ejercicios con series, repeticiones y descansos. Introduce el modelo de datos de capsulas y su composicion."},
-    {"ref": "E3", "nombre": "Ejecucion autoguiada de la persona mayor", "descripcion": "Incorpora a la persona mayor como usuaria con rol propio e interfaz accesible. Todo el sistema actual esta construido para el kinesiologo."},
-    {"ref": "E4", "nombre": "Retroalimentacion correctiva y motivacional", "descripcion": "Convierte las senales que ya emite el motor de vision en guia audible y refuerzo positivo. No modifica el motor: consume su salida."},
-    {"ref": "E5", "nombre": "Seguimiento y plan de mejora", "descripcion": "El control kinesiologico del objetivo del cliente. Depende por completo de que E1 este cerrada: sin registros no hay evolucion."},
-    {"ref": "E6", "nombre": "Seguridad y despliegue domiciliario", "descripcion": "Abrir el sistema al domicilio convierte deudas heredadas en bloqueos: datos de salud en internet y camara que no arranca sin canal cifrado."},
-    {"ref": "E7", "nombre": "Validacion, entrega y cierre", "descripcion": "Pruebas con usuarios reales, manual e informe final. Cierra el compromiso con el cliente y con el ramo."}
+    {
+      "ref": "E1",
+      "nombre": "Nucleo clinico de datos",
+      "descripcion": "Cierra el ciclo de datos: hoy una sesion se ejecuta y se pierde. Sin esta epica no hay producto ni seguimiento posible. Toca app/controllers.py, el esquema Supabase y app/socket_events.py, sin modificar app/functions.py."
+    },
+    {
+      "ref": "E2",
+      "nombre": "Capsulas de entrenamiento",
+      "descripcion": "La unidad de trabajo que pide el cliente: secuencia ordenada de ejercicios con series, repeticiones y descansos. Introduce el modelo de datos de capsulas y su composicion."
+    },
+    {
+      "ref": "E3",
+      "nombre": "Ejecucion autoguiada de la persona mayor",
+      "descripcion": "Incorpora a la persona mayor como usuaria con rol propio e interfaz accesible. Todo el sistema actual esta construido para el kinesiologo."
+    },
+    {
+      "ref": "E4",
+      "nombre": "Retroalimentacion correctiva y motivacional",
+      "descripcion": "Convierte las senales que ya emite el motor de vision en guia audible y refuerzo positivo. No modifica el motor: consume su salida."
+    },
+    {
+      "ref": "E5",
+      "nombre": "Seguimiento y plan de mejora",
+      "descripcion": "El control kinesiologico del objetivo del cliente. Depende por completo de que E1 este cerrada: sin registros no hay evolucion."
+    },
+    {
+      "ref": "E6",
+      "nombre": "Seguridad y despliegue domiciliario",
+      "descripcion": "Abrir el sistema al domicilio convierte deudas heredadas en bloqueos: datos de salud en internet y camara que no arranca sin canal cifrado."
+    },
+    {
+      "ref": "E7",
+      "nombre": "Validacion, entrega y cierre",
+      "descripcion": "Pruebas con usuarios reales, manual e informe final. Cierra el compromiso con el cliente y con el ramo."
+    }
   ],
-
   "historias": [
     {
-      "ref": "HU-01", "epica": "E1", "sprint": 1, "puntos": 5, "responsable": "Andrea",
+      "ref": "HU-01",
+      "epica": "E1",
+      "sprint": 1,
+      "puntos": 5,
+      "responsable": "Andrea",
       "titulo": "HU-01: Asociar ejercicios a una rutina",
       "historia": "Como kinesiologo quiero asociar ejercicios concretos a una rutina para que el paciente sepa que debe ejecutar.",
       "tecnico": "Hoy no existe la relacion: la tabla Rutinas y la tabla Ejercicios no tienen nexo, por eso las rutinas se crean vacias. Se necesita una tabla intermedia (relacion muchos a muchos) RutinaEjercicio con las claves foraneas a ambas tablas mas una columna de orden entera, porque la secuencia importa. El orden se maneja con enteros espaciados (10, 20, 30) para poder insertar en el medio sin renumerar toda la lista. Migracion versionada en supabase/migrations con el mismo estilo de las existentes. En el codigo: introducir la capa de repositorio (patron Repository) para que el controlador no arme consultas directamente, que es el problema actual de app/controllers.py. Validacion del formulario con Flask-WTF, que ya es dependencia del proyecto pero no se usa. La ruta seleccionar_ejercicio en controllers.py hoy solo lista y no inserta: ahi va el POST.",
@@ -36,10 +74,17 @@
         "Formulario con validacion de servidor: ejercicio existente y no duplicado en la misma posicion.",
         "Actualizar la plantilla elegirEjercicio.html para mostrar los ejercicios ya asociados y permitir quitarlos.",
         "Pruebas: agregar, quitar, reordenar y verificar que el orden persiste."
+      ],
+      "requisitos": [
+        "RF-5"
       ]
     },
     {
-      "ref": "HU-03", "epica": "E1", "sprint": 1, "puntos": 3, "responsable": "Juan",
+      "ref": "HU-03",
+      "epica": "E1",
+      "sprint": 1,
+      "puntos": 3,
+      "responsable": "Juan",
       "titulo": "HU-03: La camara evalua el ejercicio de la rutina",
       "historia": "Como kinesiologo quiero que la pantalla de camara cargue el ejercicio real de la rutina para no medir siempre el mismo movimiento fijo.",
       "tecnico": "La ruta video_template en controllers.py renderiza cam.html sin ningun parametro, y el tipo de ejercicio queda fijo del lado del cliente. Hay que propagar paciente y ejercicio: ruta con parametros, contexto al template, y de ahi al evento iniciar_sesion del WebSocket, que ya recibe tipo_ejercicio y lo valida contra EJERCICIOS_VALIDOS en app/socket_events.py. IMPORTANTE: no se toca app/functions.py ni la clase EjercicioSession; el mecanismo de seleccion ya existe y esta probado, lo que falta es que la interfaz le pase el valor correcto en vez de uno fijo. Validar en el servidor que el ejercicio pertenezca a la rutina del paciente, para que no se pueda forzar otro por la URL. Los cuatro ejercicios validos hoy son squat, pushup, sit_to_stand y knee_extension.",
@@ -55,10 +100,17 @@
         "Validar en servidor que el ejercicio pertenezca a la rutina del paciente.",
         "Enlazar desde la ficha del paciente el boton que abre la evaluacion de cada ejercicio.",
         "Probar los cuatro ejercicios de punta a punta sin tocar el motor."
+      ],
+      "requisitos": [
+        "RF-6"
       ]
     },
     {
-      "ref": "HU-04", "epica": "E1", "sprint": 1, "puntos": 5, "responsable": "Juan",
+      "ref": "HU-04",
+      "epica": "E1",
+      "sprint": 1,
+      "puntos": 5,
+      "responsable": "Juan",
       "titulo": "HU-04: Guardar automaticamente el resultado de la sesion",
       "historia": "Como kinesiologo quiero que al terminar se guarden solos repeticiones y metricas para no perder la evaluacion al cerrar la pantalla.",
       "tecnico": "Es la brecha central del sistema: la tabla Registros existe en el esquema pero nadie inserta en ella. Hay que agregar un evento finalizar_sesion en app/socket_events.py que tome el estado acumulado de la instancia de EjercicioSession del cliente y lo persista. El manejador de disconnect ya existe y cierra la sesion: ahi tambien hay que guardar, porque cerrar la pestana es el caso mas frecuente de fin de sesion. Cuidado con la idempotencia: finalizar explicitamente y luego desconectarse no debe generar dos registros; usar una marca de sesion ya guardada. La tabla Registros necesita columnas de fecha y hora propias, que hoy no tiene, y son la base de toda la vista de evolucion posterior. Guardar tambien el detalle de calidad que ya calcula el motor: repeticiones incompletas, movimientos bruscos y alertas de asimetria. El guardado va en un repositorio, no en el manejador del socket.",
@@ -75,10 +127,19 @@
         "Guardar tambien desde el manejador de desconexion, con marca de idempotencia.",
         "Repositorio de registros con la operacion de insercion.",
         "Pruebas: fin normal, cierre de pestana y doble finalizacion."
+      ],
+      "requisitos": [
+        "RF-10",
+        "RFN-8"
       ]
     },
     {
-      "ref": "HU-27", "epica": "E6", "sprint": 1, "puntos": 2, "responsable": "Juan", "tipo": "habilitador",
+      "ref": "HT-27",
+      "epica": "E6",
+      "sprint": 1,
+      "puntos": 2,
+      "responsable": "Juan",
+      "tipo": "habilitador",
       "titulo": "HT-27: Medir el caudal real de una sesion",
       "historia": "Como equipo queremos medir cuanto ancho de banda exige una sesion para decidir con datos como funcionara desde un domicilio.",
       "tecnico": "El navegador envia cada cuadro como imagen independiente (JPEG con calidad 80, reducido a 640 de ancho en el servidor). Comprimir cuadros sueltos desperdicia la similitud entre imagenes consecutivas, que es justamente lo que aprovecha un codec de video. Medir: peso medio del cuadro, cuadros por segundo efectivos y caudal de subida sostenido, contrastado contra una conexion residencial real. El codigo ya trae instrumentacion: socket_events.py imprime tiempos de decodificacion, procesamiento y codificacion cada 20 cuadros, y camara.js mide el tiempo de ida y vuelta. La salida es una recomendacion escrita entre tres alternativas, todas sin tocar el motor: recortar la region de interes alrededor de la persona, calidad y cuadros por segundo adaptativos, o transporte de video comprimido en vez de imagenes sueltas.",
@@ -92,10 +153,19 @@
         "Medir en la red del box y en una conexion domiciliaria.",
         "Estimar el costo de cada alternativa de transporte.",
         "Escribir la recomendacion en la bitacora del proyecto."
+      ],
+      "requisitos": [
+        "RFN-3",
+        "RFN-10"
       ]
     },
     {
-      "ref": "HT-05", "epica": "E1", "sprint": 1, "puntos": 5, "responsable": "Andrea", "tipo": "habilitador",
+      "ref": "HT-05",
+      "epica": "E1",
+      "sprint": 1,
+      "puntos": 5,
+      "responsable": "Andrea",
+      "tipo": "habilitador",
       "titulo": "HT-05: Separacion en capas de la aplicacion",
       "historia": "Como equipo queremos separar rutas, servicios y repositorios para que el codigo nuevo no repita los problemas del actual.",
       "tecnico": "Hoy app/controllers.py mezcla en cada funcion la ruta web, las consultas a Supabase y las reglas de negocio, no tiene ni una captura de errores (una caida de la base devuelve un error generico al usuario) y no valida formularios pese a que Flask-WTF ya es dependencia. Se introduce el patron Repository para el acceso a datos y una capa de servicios para las reglas. Se aplica al codigo nuevo de este sprint y a lo que se toque, no como reescritura completa: refactorizar todo de una vez consumiria el sprint sin entregar nada al cliente. Ademas: reemplazar los print sueltos por registro de eventos con niveles, y capturar los errores de la base para devolver un mensaje que explique que paso y que hacer.",
@@ -110,10 +180,16 @@
         "Configurar el registro de eventos con niveles y formato.",
         "Manejador de errores de base de datos con mensajes utiles.",
         "Migrar a la nueva estructura las rutas que se tocan en este sprint."
-      ]
+      ],
+      "requisitos": []
     },
     {
-      "ref": "HT-04", "epica": "E6", "sprint": 1, "puntos": 3, "responsable": "Andrea", "tipo": "habilitador",
+      "ref": "HT-04",
+      "epica": "E6",
+      "sprint": 1,
+      "puntos": 3,
+      "responsable": "Andrea",
+      "tipo": "habilitador",
       "titulo": "HT-04: Integracion continua",
       "historia": "Como equipo queremos que cada envio de codigo se revise y se pruebe solo para no descubrir tarde que algo se rompio.",
       "tecnico": "No hay ninguna automatizacion en el repositorio. Se configura un flujo que en cada envio ejecute revision de estilo, la bateria de pruebas y la construccion de la imagen del contenedor. La rama principal queda protegida: nada entra sin que el flujo pase. Es especialmente necesario ahora que el ritmo de produccion sube: mas codigo por quincena sin red de seguridad solo adelanta el momento en que algo se rompe sin que nadie se entere. La planificacion del ramo exige ademas el proyecto en repositorio remoto desde la semana 7.",
@@ -126,10 +202,18 @@
         "Configurar el flujo de automatizacion con las tres etapas.",
         "Proteger la rama principal.",
         "Agregar el indicador de estado a la portada del repositorio."
+      ],
+      "requisitos": [
+        "RFN-7"
       ]
     },
     {
-      "ref": "HT-03", "epica": "E1", "sprint": 1, "puntos": 5, "responsable": "Juan", "tipo": "habilitador",
+      "ref": "HT-03",
+      "epica": "E1",
+      "sprint": 1,
+      "puntos": 5,
+      "responsable": "Juan",
+      "tipo": "habilitador",
       "titulo": "HT-03: Bateria de pruebas del motor de vision",
       "historia": "Como equipo queremos pruebas automatizadas del motor para blindar el trabajo de vision computacional sin modificarlo.",
       "tecnico": "El activo mas valioso del proyecto no tiene una sola prueba automatizada. Tres niveles: pruebas unitarias con secuencias de puntos anatomicos sinteticas, donde una serie de angulos conocida debe producir un numero de repeticiones conocido, interceptando la deteccion de pose para no depender de video; una prueba por cada alerta de calidad, comprobando que una repeticion corta dispara repeticion incompleta, una rapida dispara movimiento brusco y una desbalanceada dispara la alerta de asimetria; y una prueba de regresion sobre los videos ya versionados en el repositorio, que hoy se verifican a mano con los scripts de la carpeta scripts. Los valores de referencia conocidos son 8 repeticiones para el video de sentadilla y el comportamiento ya documentado para el de flexiones. Complementa la fijacion de versiones ya realizada: las versiones evitan que el detector cambie solo, las pruebas avisan si aun asi el conteo cambia.",
@@ -145,11 +229,18 @@
         "Pruebas de conteo y de cada alerta de calidad.",
         "Prueba de regresion sobre los videos versionados con los valores de referencia conocidos.",
         "Prueba de la maquina de estados: sin persona, validando, contando y persona perdida."
+      ],
+      "requisitos": [
+        "RF-7",
+        "RF-8"
       ]
     },
-
     {
-      "ref": "HU-08", "epica": "E2", "sprint": 2, "puntos": 8, "responsable": "Juan",
+      "ref": "HU-08",
+      "epica": "E2",
+      "sprint": 2,
+      "puntos": 8,
+      "responsable": "Juan",
       "titulo": "HU-08: Componer una capsula de entrenamiento",
       "historia": "Como kinesiologo quiero componer una capsula con series, repeticiones y descansos para entregar una secuencia completa y no ejercicios sueltos.",
       "tecnico": "Es el concepto central del mandato del cliente y hoy no existe en el sistema. Modelo de datos: una tabla Capsulas con nombre, objetivo y duracion estimada, y una tabla CapsulaEjercicio con orden, series, repeticiones objetivo y segundos de descanso. Es la misma forma de la relacion de HU-01 pero con atributos propios en la relacion, asi que conviene resolverlo despues de esa historia y reutilizar el patron. La duracion estimada se calcula, no se pide: repeticiones por un tiempo medio por repeticion mas los descansos. Reordenar la secuencia antes de guardar se resuelve del lado del cliente y se persiste el orden final en una sola operacion, para no hacer una escritura por cada movimiento. Considerar la capsula como agregado: se guarda completa o no se guarda, en una transaccion.",
@@ -165,10 +256,17 @@
         "Pantalla de composicion con reordenamiento y calculo de duracion estimada.",
         "Validacion de los parametros: series y repeticiones positivas, descanso razonable.",
         "Pruebas del calculo de duracion y del guardado transaccional."
+      ],
+      "requisitos": [
+        "RF-16"
       ]
     },
     {
-      "ref": "HU-09", "epica": "E2", "sprint": 2, "puntos": 3, "responsable": "Juan",
+      "ref": "HU-09",
+      "epica": "E2",
+      "sprint": 2,
+      "puntos": 3,
+      "responsable": "Juan",
       "titulo": "HU-09: Asignar una capsula a un paciente",
       "historia": "Como kinesiologo quiero asignar una capsula con vigencia y frecuencia para definir el programa de trabajo del paciente.",
       "tecnico": "Tabla de asignacion entre capsula y paciente con fecha de inicio, fecha de termino y frecuencia semanal. La frecuencia es el insumo del calculo de adherencia posterior: sesiones esperadas contra ejecutadas. Regla: un paciente tiene como maximo una capsula vigente a la vez, verificada por rango de fechas sin solapamiento. La consulta de capsula vigente para un paciente sera de las mas frecuentes del sistema, conviene indexarla desde ya.",
@@ -182,10 +280,17 @@
         "Regla de no solapamiento validada en el servicio.",
         "Pantalla de asignacion desde la ficha del paciente.",
         "Consulta de capsula vigente y su prueba."
+      ],
+      "requisitos": [
+        "RF-17"
       ]
     },
     {
-      "ref": "HU-10", "epica": "E2", "sprint": 2, "puntos": 3, "responsable": "Juan",
+      "ref": "HU-10",
+      "epica": "E2",
+      "sprint": 2,
+      "puntos": 3,
+      "responsable": "Juan",
       "titulo": "HU-10: Duplicar una capsula como plantilla",
       "historia": "Como kinesiologo quiero duplicar una capsula para no rearmarla para cada paciente con el mismo cuadro.",
       "tecnico": "Copia profunda del agregado: la capsula y todas sus filas de ejercicios con sus parametros, en una transaccion. La copia nace sin asignar. Es una defensa contra el abandono del sistema: si armar la segunda capsula cuesta lo mismo que la primera, el profesional vuelve al papel.",
@@ -198,10 +303,17 @@
         "Operacion de copia profunda transaccional en el servicio de capsulas.",
         "Accion de duplicar en la pantalla de capsulas.",
         "Prueba de que editar la copia no altera la original."
+      ],
+      "requisitos": [
+        "RF-17"
       ]
     },
     {
-      "ref": "HU-05", "epica": "E1", "sprint": 2, "puntos": 3, "responsable": "Andrea",
+      "ref": "HU-05",
+      "epica": "E1",
+      "sprint": 2,
+      "puntos": 3,
+      "responsable": "Andrea",
       "titulo": "HU-05: Historial de sesiones en la ficha del paciente",
       "historia": "Como kinesiologo quiero ver el historial real de sesiones del paciente para saber que ha hecho.",
       "tecnico": "Consume lo que HU-04 empieza a guardar. Consulta paginada de registros por paciente ordenada por fecha descendente, con el ejercicio resuelto por union para no hacer una consulta por fila. Mostrar repeticiones, calidad y alertas de cada sesion. Indice por paciente y fecha.",
@@ -215,10 +327,17 @@
         "Indice por paciente y fecha.",
         "Seccion de historial en la ficha del paciente.",
         "Estado vacio con mensaje util."
+      ],
+      "requisitos": [
+        "RF-11"
       ]
     },
     {
-      "ref": "HU-02", "epica": "E1", "sprint": 2, "puntos": 3, "responsable": "Andrea",
+      "ref": "HU-02",
+      "epica": "E1",
+      "sprint": 2,
+      "puntos": 3,
+      "responsable": "Andrea",
       "titulo": "HU-02: Editar y reordenar una rutina existente",
       "historia": "Como kinesiologo quiero editar y reordenar una rutina ya creada para ajustarla sin rehacerla.",
       "tecnico": "La ruta de edicion de rutina esta comentada en controllers.py desde el prototipo original. Reactivarla sobre la capa de repositorio nueva, no sobre el codigo viejo. El reordenamiento reutiliza el esquema de orden espaciado de HU-01.",
@@ -231,10 +350,17 @@
         "Reactivar la ruta de edicion sobre el repositorio nuevo.",
         "Reordenamiento de ejercicios dentro de la rutina.",
         "Prueba de que los registros historicos no se ven afectados."
+      ],
+      "requisitos": [
+        "RF-5"
       ]
     },
     {
-      "ref": "HU-07", "epica": "E1", "sprint": 2, "puntos": 3, "responsable": "Andrea",
+      "ref": "HU-07",
+      "epica": "E1",
+      "sprint": 2,
+      "puntos": 3,
+      "responsable": "Andrea",
       "titulo": "HU-07: Buscar y filtrar la biblioteca de ejercicios",
       "historia": "Como kinesiologo quiero buscar y filtrar ejercicios por categoria para componer capsulas mas rapido.",
       "tecnico": "Filtro por las cuatro categorias del dominio (movilidad, fortalecimiento, equilibrio, flexibilidad) y busqueda por texto sobre el nombre, insensible a mayusculas y acentos. Con el volumen de la biblioteca basta una busqueda por coincidencia parcial con indice; no se justifica indexacion de texto completo.",
@@ -247,10 +373,17 @@
         "Consulta de biblioteca con filtros combinables e indice de apoyo.",
         "Controles de filtro y busqueda en la pantalla de biblioteca.",
         "Prueba de busqueda con acentos y mayusculas."
+      ],
+      "requisitos": [
+        "RF-4"
       ]
     },
     {
-      "ref": "HU-06", "epica": "E1", "sprint": 2, "puntos": 2, "responsable": "Andrea",
+      "ref": "HU-06",
+      "epica": "E1",
+      "sprint": 2,
+      "puntos": 2,
+      "responsable": "Andrea",
       "titulo": "HU-06: Registrar la limitacion fisica real del paciente",
       "historia": "Como kinesiologo quiero registrar la limitacion fisica real para que el sistema pueda adaptarse a ella.",
       "tecnico": "Hoy el alta y la edicion de paciente guardan siempre el mismo valor fijo de limitacion, y la tabla modela las limitaciones como dos campos de si o no (silla de ruedas, sin brazos), lo que impide agregar una tercera sin migrar. Convertir a catalogo: tabla de limitaciones con nombre y descripcion, y clave foranea desde el paciente. Migrar los datos existentes. De paso se corrige el error de que guardar la edicion de un paciente redirige a una ruta que exige un parametro que no recibe, y termina en pantalla de error.",
@@ -265,10 +398,18 @@
         "Selector de limitacion en los formularios de alta y edicion.",
         "Corregir la redireccion rota al guardar la edicion.",
         "Prueba del traspaso de datos."
+      ],
+      "requisitos": [
+        "RF-3"
       ]
     },
     {
-      "ref": "HT-06", "epica": "E1", "sprint": 2, "puntos": 3, "responsable": "Andrea", "tipo": "habilitador",
+      "ref": "HT-06",
+      "epica": "E1",
+      "sprint": 2,
+      "puntos": 3,
+      "responsable": "Andrea",
+      "tipo": "habilitador",
       "titulo": "HT-06: Poner al dia el modelo de datos",
       "historia": "Como equipo queremos un modelo de datos con auditoria e integridad para sostener el seguimiento clinico.",
       "tecnico": "Ninguna tabla guarda cuando se creo o modifico un registro. Agregar marcas de creacion y modificacion a las tablas clinicas, con valor por defecto en la base. Borrado logico en pacientes: eliminar una ficha no debe borrar su historial clinico, que es justamente el dato de valor. Revisar los indices que va a necesitar la vista de evolucion antes de que existan los datos, no despues.",
@@ -281,11 +422,17 @@
         "Migracion de marcas de auditoria en las tablas clinicas.",
         "Borrado logico de pacientes y ajuste de las consultas que los listan.",
         "Indices para las consultas de historial y evolucion."
+      ],
+      "requisitos": [
+        "RFN-8"
       ]
     },
-
     {
-      "ref": "HU-15", "epica": "E3", "sprint": 3, "puntos": 8, "responsable": "Juan",
+      "ref": "HU-15",
+      "epica": "E3",
+      "sprint": 3,
+      "puntos": 8,
+      "responsable": "Juan",
       "titulo": "HU-15: La capsula avanza sola",
       "historia": "Como persona mayor quiero que la capsula avance sola para no operar el computador mientras ejercito.",
       "tecnico": "Se necesita una maquina de estados en el cliente, distinta e independiente de la que ya existe en el motor: la del motor gobierna la deteccion dentro de un ejercicio (sin persona, validando postura, contando, persona perdida), y esta gobierna el recorrido de la capsula (presentando ejercicio, ejecutando, descansando, terminada). No mezclarlas. La transicion a descanso la dispara el conteo objetivo alcanzado, que llega del backend en el evento de cuadro procesado. El temporizador de descanso debe sobrevivir a que la pestana pierda el foco, asi que se calcula por marca de tiempo y no acumulando intervalos. Detener la capsula guarda lo realizado hasta ese punto reutilizando el mecanismo de HU-04.",
@@ -294,10 +441,17 @@
         "El descanso muestra cuenta regresiva y se puede extender.",
         "Se puede detener en cualquier momento sin perder lo realizado.",
         "El temporizador sigue siendo correcto si la ventana pierde el foco."
+      ],
+      "requisitos": [
+        "RF-19"
       ]
     },
     {
-      "ref": "HU-16", "epica": "E3", "sprint": 3, "puntos": 5, "responsable": "Juan",
+      "ref": "HU-16",
+      "epica": "E3",
+      "sprint": 3,
+      "puntos": 5,
+      "responsable": "Juan",
       "titulo": "HU-16: Pantalla accesible para la persona mayor",
       "historia": "Como persona mayor quiero una pantalla con texto grande y pocos controles para usarla sin ayuda.",
       "tecnico": "Interfaz separada de la del profesional, no la misma con estilos distintos: son recorridos distintos. Criterios verificables y no opiniones: contraste suficiente para baja vision, texto legible a distancia de brazo extendido, maximo dos acciones visibles por pantalla, y el dato importante en el tamano mayor de la pantalla. Sin vocabulario tecnico ni codigos de error. Se valida con una persona mayor real, no entre nosotros.",
@@ -306,10 +460,18 @@
         "Maximo dos acciones visibles por pantalla en el recorrido del paciente.",
         "Contraste suficiente para baja vision, verificado con herramienta.",
         "Ningun mensaje usa vocabulario tecnico."
+      ],
+      "requisitos": [
+        "RFN-6",
+        "RFN-9"
       ]
     },
     {
-      "ref": "HU-12", "epica": "E3", "sprint": 3, "puntos": 5, "responsable": "Andrea",
+      "ref": "HU-12",
+      "epica": "E3",
+      "sprint": 3,
+      "puntos": 5,
+      "responsable": "Andrea",
       "titulo": "HU-12: Acceso de la persona mayor",
       "historia": "Como persona mayor quiero entrar de forma simple para llegar a mi ejercicio sin tramites.",
       "tecnico": "El esquema restringe hoy el rol a Administrador o Kinesiologo mediante una restriccion de valores: hay que ampliarla e incorporar el rol de paciente, con vinculo a su ficha. El acceso debe ser simple sin ser inseguro: la sesion del paciente solo alcanza sus propios datos, lo que se apoya en el control de acceso por fila de HU-30. Sin segundo factor para este rol, por decision registrada en el documento de requisitos.",
@@ -317,10 +479,18 @@
         "Existe el rol paciente con acceso restringido a sus propios datos.",
         "El ingreso no exige recordar datos complejos.",
         "Un paciente no puede alcanzar datos de otro paciente por URL."
+      ],
+      "requisitos": [
+        "RF-1",
+        "RF-18"
       ]
     },
     {
-      "ref": "HU-13", "epica": "E3", "sprint": 3, "puntos": 5, "responsable": "Andrea",
+      "ref": "HU-13",
+      "epica": "E3",
+      "sprint": 3,
+      "puntos": 5,
+      "responsable": "Andrea",
       "titulo": "HU-13: Ver mi capsula y en cual voy",
       "historia": "Como persona mayor quiero ver los ejercicios de mi capsula y en cual voy para saber cuanto me falta.",
       "tecnico": "Consume la consulta de capsula vigente de HU-09. El avance se muestra en formato legible a distancia, sin barras de progreso finas ni porcentajes: numero de ejercicio sobre total.",
@@ -328,10 +498,17 @@
         "Muestra la secuencia completa y marca el ejercicio actual.",
         "El avance se indica en formato legible a distancia.",
         "Si no hay capsula vigente, lo dice con un mensaje claro."
+      ],
+      "requisitos": [
+        "RF-18"
       ]
     },
     {
-      "ref": "HU-14", "epica": "E3", "sprint": 3, "puntos": 3, "responsable": "Juan",
+      "ref": "HU-14",
+      "epica": "E3",
+      "sprint": 3,
+      "puntos": 3,
+      "responsable": "Juan",
       "titulo": "HU-14: Ver el video del ejercicio antes de empezar",
       "historia": "Como persona mayor quiero ver el video del ejercicio antes de empezar para entender como se hace.",
       "tecnico": "El campo de video ya existe en la tabla de ejercicios y nunca se usa en la ejecucion. Reproducir antes de iniciar la deteccion, con opcion de saltarlo. Depende de que el cliente entregue los videos demostrativos: mientras tanto se trabaja con los de ejemplo que ya estan en el repositorio.",
@@ -339,10 +516,18 @@
         "El video del ejercicio se reproduce antes de la ejecucion.",
         "Se puede saltar el video.",
         "Si el ejercicio no tiene video, el flujo continua sin error."
+      ],
+      "requisitos": [
+        "RF-19"
       ]
     },
     {
-      "ref": "HT-07", "epica": "E3", "sprint": 3, "puntos": 2, "responsable": "Andrea", "tipo": "habilitador",
+      "ref": "HT-07",
+      "epica": "E3",
+      "sprint": 3,
+      "puntos": 2,
+      "responsable": "Andrea",
+      "tipo": "habilitador",
       "titulo": "HT-07: Criterio de accesibilidad verificable",
       "historia": "Como equipo queremos un estandar de accesibilidad como criterio de aceptacion para no dejarlo a interpretacion.",
       "tecnico": "Adoptar un estandar reconocido como criterio verificable de todo el recorrido del paciente, con herramienta de verificacion en la automatizacion. Deja de ser una intencion y pasa a ser una condicion de aceptacion de las historias de E3 y E4.",
@@ -350,11 +535,17 @@
         "El estandar y su nivel quedan documentados como criterio de aceptacion.",
         "Existe una verificacion automatizada de contraste y tamanos.",
         "Las historias del recorrido del paciente lo incluyen en sus criterios."
+      ],
+      "requisitos": [
+        "RFN-9"
       ]
     },
-
     {
-      "ref": "HU-18", "epica": "E4", "sprint": 4, "puntos": 5, "responsable": "Juan",
+      "ref": "HU-18",
+      "epica": "E4",
+      "sprint": 4,
+      "puntos": 5,
+      "responsable": "Juan",
       "titulo": "HU-18: Guia por voz durante el ejercicio",
       "historia": "Como persona mayor quiero escuchar el conteo y las indicaciones para seguir el ejercicio sin mirar la pantalla.",
       "tecnico": "Sintesis de voz del propio navegador, sin servicio externo: no agrega dependencia de red ni costo, y funciona sin conexion una vez cargada la pagina. Configurar idioma espanol. El motor ya emite por cuadro el conteo y la direccion sugerida (subir o bajar): la voz consume esa senal, no la recalcula. Problema principal a resolver: la cadencia. A treinta cuadros por segundo no se puede hablar por cada cuadro; hace falta una cola con prioridad que descarte mensajes obsoletos y no encime locuciones, anunciando solo los cambios (una repeticion nueva, un cambio de direccion). Si la voz se atrasa respecto del movimiento, estorba en vez de ayudar.",
@@ -363,10 +554,17 @@
         "Las locuciones no se encavalgan ni se acumulan con atraso.",
         "El idioma es espanol y la velocidad es adecuada para una persona mayor.",
         "Si el navegador no soporta voz, el sistema sigue funcionando en modo visual."
+      ],
+      "requisitos": [
+        "RF-9"
       ]
     },
     {
-      "ref": "HU-20", "epica": "E4", "sprint": 4, "puntos": 5, "responsable": "Juan",
+      "ref": "HU-20",
+      "epica": "E4",
+      "sprint": 4,
+      "puntos": 5,
+      "responsable": "Juan",
       "titulo": "HU-20: Correccion en lenguaje corriente",
       "historia": "Como persona mayor quiero entender que debo corregir para mejorar la postura durante el ejercicio.",
       "tecnico": "El motor ya detecta los errores de forma: inclinacion excesiva del tronco en sentadilla y perdida de alineacion del cuerpo en flexiones, con sus umbrales documentados. Lo que falta es la traduccion: convertir esas senales a una frase que una persona mayor entienda, y mostrar una sola correccion a la vez, la mas relevante, en vez de una lista. Evitar el efecto de correccion intermitente cuando el valor oscila alrededor del umbral: sostener el mensaje un minimo de tiempo antes de cambiarlo.",
@@ -374,10 +572,17 @@
         "Los errores que detecta el motor se expresan en lenguaje corriente.",
         "Se muestra una correccion a la vez, no una lista.",
         "El mensaje no parpadea cuando la medicion oscila alrededor del umbral."
+      ],
+      "requisitos": [
+        "RF-21"
       ]
     },
     {
-      "ref": "HU-19", "epica": "E4", "sprint": 4, "puntos": 3, "responsable": "Juan",
+      "ref": "HU-19",
+      "epica": "E4",
+      "sprint": 4,
+      "puntos": 3,
+      "responsable": "Juan",
       "titulo": "HU-19: Refuerzo positivo",
       "historia": "Como persona mayor quiero que me feliciten al ejecutar bien para saber que voy bien y seguir viniendo.",
       "tecnico": "Es un pedido explicito del mandato del cliente: felicitar el ejercicio bien realizado e indicar mejoramiento. Criterio objetivo, no aleatorio: una repeticion sin ninguna de las alertas de calidad que ya calcula el motor (repeticion incompleta, movimiento brusco, asimetria) merece refuerzo. Al cerrar el ejercicio, comparar contra la sesion anterior del mismo paciente y mismo ejercicio, consultando los registros de HU-04. Variar las frases para que no se vuelva ruido, y no felicitar cuando hubo alertas: un refuerzo que se dispara siempre deja de significar algo.",
@@ -386,20 +591,34 @@
         "Al completar un ejercicio se reconoce el logro comparado con la sesion anterior.",
         "No se dispara refuerzo si la repeticion tuvo alertas.",
         "Las frases varian para no volverse repetitivas."
+      ],
+      "requisitos": [
+        "RF-20"
       ]
     },
     {
-      "ref": "HU-22", "epica": "E4", "sprint": 4, "puntos": 2, "responsable": "Juan",
+      "ref": "HU-22",
+      "epica": "E4",
+      "sprint": 4,
+      "puntos": 2,
+      "responsable": "Juan",
       "titulo": "HU-22: Activar o desactivar la voz",
       "historia": "Como kinesiologo quiero activar o desactivar la voz para adaptarla al paciente o al box.",
       "tecnico": "Mismo patron que el conmutador de filtro que ya existe en la sesion de camara: cambia en vivo, sin reiniciar la sesion ni perder el contador. La preferencia se recuerda para la proxima sesion.",
       "criterios": [
         "El control funciona durante la sesion sin reiniciarla ni perder el contador.",
         "La preferencia se recuerda para la siguiente sesion."
+      ],
+      "requisitos": [
+        "RF-9"
       ]
     },
     {
-      "ref": "HU-21", "epica": "E4", "sprint": 4, "puntos": 3, "responsable": "Andrea",
+      "ref": "HU-21",
+      "epica": "E4",
+      "sprint": 4,
+      "puntos": 3,
+      "responsable": "Andrea",
       "titulo": "HU-21: Resumen al terminar la capsula",
       "historia": "Como persona mayor quiero ver un resumen al terminar para saber como me fue.",
       "tecnico": "Cierra el recorrido del paciente. Debe ser comprensible tambien por un acompanante o familiar, que es uno de los actores que puede desalentar el uso del sistema si no entiende que hace. Sin metricas tecnicas: ejercicios completados, repeticiones y una comparacion simple con la vez anterior.",
@@ -407,10 +626,17 @@
         "Muestra ejercicios completados, repeticiones y mensaje de cierre.",
         "Compara con la sesion anterior en lenguaje simple.",
         "Es comprensible para un tercero que no uso el sistema."
+      ],
+      "requisitos": [
+        "RF-19"
       ]
     },
     {
-      "ref": "HU-17", "epica": "E3", "sprint": 4, "puntos": 3, "responsable": "Andrea",
+      "ref": "HU-17",
+      "epica": "E3",
+      "sprint": 3,
+      "puntos": 3,
+      "responsable": "Andrea",
       "titulo": "HU-17: Sesion supervisada desde la pantalla del kinesiologo",
       "historia": "Como kinesiologo quiero iniciar una sesion supervisada desde mi pantalla para acompanar al paciente en el box.",
       "tecnico": "Reutiliza la misma ejecucion de la capsula, cambiando quien la controla: los controles quedan del lado del profesional y se muestran datos tecnicos que al paciente no se le muestran (angulos, alertas detalladas). Es el modo que ya existe hoy, reordenado sobre la capsula.",
@@ -418,10 +644,17 @@
         "El modo supervisado reutiliza la misma ejecucion con controles del profesional.",
         "El profesional ve el detalle tecnico que no se muestra al paciente.",
         "La sesion queda registrada igual que en el modo autoguiado."
+      ],
+      "requisitos": [
+        "RF-6"
       ]
     },
     {
-      "ref": "HU-29", "epica": "E6", "sprint": 4, "puntos": 2, "responsable": "Andrea",
+      "ref": "HU-29",
+      "epica": "E6",
+      "sprint": 4,
+      "puntos": 2,
+      "responsable": "Andrea",
       "titulo": "HU-29: Contrasenas cifradas",
       "historia": "Como usuario quiero que mi contrasena se guarde cifrada para que no quede expuesta.",
       "tecnico": "Hoy el ingreso compara la contrasena en texto plano contra la columna de la tabla de usuarios, deuda heredada del prototipo de 2023. Usar una funcion de derivacion de clave con costo configurable, disenada para contrasenas, no un resumen criptografico rapido. Migrar las cuentas existentes: como no se conocen las contrasenas actuales en forma segura y son pocas, lo mas limpio es regenerarlas y comunicarlas al cliente.",
@@ -429,10 +662,17 @@
         "Se almacena un valor derivado verificable, nunca texto plano.",
         "El ingreso sigue funcionando con las cuentas existentes migradas.",
         "El costo de la funcion de derivacion queda configurado y documentado."
+      ],
+      "requisitos": [
+        "RFN-1"
       ]
     },
     {
-      "ref": "HU-30", "epica": "E6", "sprint": 4, "puntos": 3, "responsable": "Andrea",
+      "ref": "HU-30",
+      "epica": "E6",
+      "sprint": 4,
+      "puntos": 3,
+      "responsable": "Andrea",
       "titulo": "HU-30: Control de acceso por fila",
       "historia": "Como responsable de los datos quiero que cada usuario acceda solo a lo suyo para proteger informacion de salud.",
       "tecnico": "La migracion actual deshabilita explicitamente el control de acceso por fila y concede permisos totales al rol anonimo, reproduciendo el comportamiento del prototipo: cualquiera con la llave publica lee toda la base. Con datos de salud accesibles desde internet esto deja de ser tolerable. Habilitar el control por fila y escribir politicas por rol: el paciente solo alcanza sus propias filas, el kinesiologo las de sus pacientes, el administrador la biblioteca y las cuentas. Retirar el permiso anonimo total. Es prerrequisito de la publicacion en internet de HU-31 y sostiene la restriccion de acceso de HU-12.",
@@ -441,10 +681,18 @@
         "Un paciente no puede leer datos de otro paciente.",
         "Se retira el acceso total del rol anonimo.",
         "Existen pruebas que verifican el aislamiento entre pacientes."
+      ],
+      "requisitos": [
+        "RF-1"
       ]
     },
     {
-      "ref": "HT-09", "epica": "E6", "sprint": 4, "puntos": 3, "responsable": "Andrea", "tipo": "habilitador",
+      "ref": "HT-09",
+      "epica": "E6",
+      "sprint": 4,
+      "puntos": 3,
+      "responsable": "Andrea",
+      "tipo": "habilitador",
       "titulo": "HT-09: Endurecer el canal y el ingreso",
       "historia": "Como equipo queremos cerrar las puertas abiertas del canal de tiempo real y del ingreso antes de publicar.",
       "tecnico": "El canal de tiempo real esta configurado hoy para aceptar conexiones desde cualquier origen, lo que en una red local era irrelevante y en internet no lo es. Restringirlo al dominio propio. Ademas limitar los intentos de ingreso por usuario y por origen, para frenar la prueba sistematica de contrasenas. Revisar tambien que no queden credenciales en el repositorio.",
@@ -452,11 +700,17 @@
         "El canal de tiempo real solo acepta el dominio propio del sistema.",
         "Los intentos de ingreso estan limitados por usuario y por origen.",
         "No hay credenciales en el repositorio."
+      ],
+      "requisitos": [
+        "RFN-10"
       ]
     },
-
     {
-      "ref": "HU-28", "epica": "E6", "sprint": 5, "puntos": 5, "responsable": "Juan",
+      "ref": "HU-28",
+      "epica": "E6",
+      "sprint": 5,
+      "puntos": 5,
+      "responsable": "Juan",
       "titulo": "HU-28: Funcionar con la conexion del domicilio",
       "historia": "Como persona mayor quiero que el ejercicio funcione con la conexion de mi casa para entrenar sin ir al box.",
       "tecnico": "Se implementa la alternativa que haya recomendado la medicion del sprint 1, entre recorte de la region de interes, calidad adaptativa o transporte de video comprimido. Ninguna toca el motor de vision: el detector y la logica de conteo quedan intactos, cambia solo como llega la imagen hasta ellos. Si se opta por calidad adaptativa, el ajuste debe reaccionar a la conexion medida en vivo y degradar de forma ordenada antes que cortar.",
@@ -465,10 +719,18 @@
         "La sesion se sostiene sin cortes en la conexion medida.",
         "El conteo sigue siendo correcto en esas condiciones.",
         "El motor de vision no fue modificado."
+      ],
+      "requisitos": [
+        "RFN-3",
+        "RFN-10"
       ]
     },
     {
-      "ref": "HU-31", "epica": "E6", "sprint": 5, "puntos": 3, "responsable": "Juan",
+      "ref": "HU-31",
+      "epica": "E6",
+      "sprint": 5,
+      "puntos": 3,
+      "responsable": "Juan",
       "titulo": "HU-31: Publicar el sistema sobre canal cifrado",
       "historia": "Como equipo queremos publicar el sistema con certificado para que la camara funcione fuera del box.",
       "tecnico": "La captura de camara del navegador solo opera en contextos seguros: con certificado o en el equipo local. Mientras el sistema corria en el computador del box esto era invisible; desde el domicilio, sin certificado no hay camara. Involucra tramite de dominio y emision de certificado, que ocurren en tiempo de calendario y no se aceleran: conviene iniciarlo en el sprint 4 aunque la historia cierre en el 5.",
@@ -476,10 +738,17 @@
         "El sistema queda accesible por dominio con certificado valido y renovacion automatica.",
         "La camara opera desde un equipo externo a la red del box.",
         "El canal de tiempo real funciona sobre el mismo dominio seguro."
+      ],
+      "requisitos": [
+        "RFN-10"
       ]
     },
     {
-      "ref": "HU-25", "epica": "E5", "sprint": 5, "puntos": 5, "responsable": "Juan",
+      "ref": "HU-25",
+      "epica": "E5",
+      "sprint": 5,
+      "puntos": 5,
+      "responsable": "Juan",
       "titulo": "HU-25: Observaciones y ajuste del plan de mejora",
       "historia": "Como kinesiologo quiero registrar observaciones y ajustar la capsula tras ver resultados para cerrar el ciclo del plan de mejora.",
       "tecnico": "Es el cierre del ciclo que pide el mandato del cliente. Observaciones fechadas asociadas al paciente, y acceso directo desde la vista de evolucion a modificar la capsula asignada. Al reasignar una capsula ajustada hay que preservar el historial anterior: la asignacion vieja se cierra por fecha, no se borra, o se pierde la trazabilidad de que hizo el paciente bajo que plan.",
@@ -487,10 +756,17 @@
         "Se pueden registrar observaciones fechadas sobre el paciente.",
         "Desde la evolucion se accede a modificar la capsula asignada.",
         "Ajustar el plan no borra el historial del plan anterior."
+      ],
+      "requisitos": [
+        "RF-22"
       ]
     },
     {
-      "ref": "HU-23", "epica": "E5", "sprint": 5, "puntos": 5, "responsable": "Andrea",
+      "ref": "HU-23",
+      "epica": "E5",
+      "sprint": 5,
+      "puntos": 5,
+      "responsable": "Andrea",
       "titulo": "HU-23: Evolucion del paciente entre sesiones",
       "historia": "Como kinesiologo quiero ver la evolucion del paciente a traves de sus sesiones para ajustar el plan con evidencia.",
       "tecnico": "Serie temporal por ejercicio con repeticiones y proporcion de repeticiones sin alertas, construida sobre los registros de HU-04 agrupados por fecha. Requiere que HT-06 haya dejado los indices. Cuidado con la comparabilidad: solo tiene sentido comparar el mismo ejercicio del mismo paciente. Con pocas sesiones no se dibujan tendencias: mostrar los puntos y evitar sugerir una linea de tendencia sobre tres datos.",
@@ -498,10 +774,17 @@
         "Serie temporal de repeticiones y calidad por ejercicio.",
         "Se distingue mejora de deterioro entre sesiones.",
         "Con menos de tres sesiones se muestran los datos sin sugerir tendencia."
+      ],
+      "requisitos": [
+        "RF-11"
       ]
     },
     {
-      "ref": "HU-11", "epica": "E2", "sprint": 5, "puntos": 5, "responsable": "Andrea",
+      "ref": "HU-11",
+      "epica": "E2",
+      "sprint": 5,
+      "puntos": 5,
+      "responsable": "Andrea",
       "titulo": "HU-11: Advertir ejercicio no apto para la limitacion",
       "historia": "Como kinesiologo quiero que me advierta si incluyo un ejercicio no apto para no asignar algo inseguro.",
       "tecnico": "Requiere una relacion de compatibilidad entre ejercicio y limitacion, que hoy no existe como dato: el ejercicio tiene una unica limitacion asociada, lo que no alcanza. Modelar como tabla de compatibilidad y poblarla con criterio del cliente, no propio: es una definicion clinica, no tecnica. La advertencia informa pero no bloquea, porque la decision clinica es del profesional y el sistema no puede conocer el caso particular.",
@@ -509,10 +792,17 @@
         "Al agregar un ejercicio incompatible aparece una advertencia explicita.",
         "La advertencia informa pero no impide guardar.",
         "Las incompatibilidades las define el cliente, no el equipo."
+      ],
+      "requisitos": [
+        "RF-14"
       ]
     },
     {
-      "ref": "HU-33", "epica": "E7", "sprint": 5, "puntos": 2, "responsable": "Andrea",
+      "ref": "HU-33",
+      "epica": "E7",
+      "sprint": 5,
+      "puntos": 2,
+      "responsable": "Andrea",
       "titulo": "HU-33: Validar las alertas con repeticiones mal ejecutadas",
       "historia": "Como equipo queremos validar las alertas de calidad con repeticiones deliberadamente mal hechas para confirmar que avisan cuando corresponde.",
       "tecnico": "Deuda documentada desde la etapa de vision computacional: los umbrales de calidad y asimetria estan implementados y documentados pero nunca se probaron contra una repeticion real mal ejecutada, porque los unicos videos disponibles muestran ejecucion correcta. Grabar repeticiones deliberadamente incompletas, bruscas y asimetricas, confirmar que cada alerta dispara y ajustar umbrales si hace falta. Cualquier umbral que se ajuste queda documentado como heuristica propia salvo que cite literatura.",
@@ -520,10 +810,18 @@
         "Se graban repeticiones incompletas, bruscas y asimetricas.",
         "Se confirma que cada alerta dispara cuando corresponde.",
         "Los umbrales ajustados quedan documentados con su justificacion."
+      ],
+      "requisitos": [
+        "RF-8"
       ]
     },
     {
-      "ref": "HT-08", "epica": "E7", "sprint": 5, "puntos": 3, "responsable": "Andrea", "tipo": "habilitador",
+      "ref": "HT-08",
+      "epica": "E7",
+      "sprint": 5,
+      "puntos": 3,
+      "responsable": "Andrea",
+      "tipo": "habilitador",
       "titulo": "HT-08: Documentacion tecnica del proyecto",
       "historia": "Como equipo queremos documentacion que permita a un tercero levantar y entender el sistema.",
       "tecnico": "La documentacion interna del proyecto es buena (bitacora de cambios, trabajo futuro, contexto de equipo), pero la portada del repositorio tiene una linea y no explica como levantar el sistema. Agregar puesta en marcha reproducible, documentacion de los eventos del canal de tiempo real (que envia el navegador y que devuelve el servidor) y registro de las decisiones de arquitectura con su justificacion, empezando por la de no modificar el motor de vision.",
@@ -531,11 +829,17 @@
         "Un tercero puede levantar el sistema siguiendo la portada del repositorio.",
         "Los eventos del canal de tiempo real estan documentados.",
         "Las decisiones de arquitectura quedan registradas con su porque."
+      ],
+      "requisitos": [
+        "RFN-7"
       ]
     },
-
     {
-      "ref": "HU-34", "epica": "E7", "sprint": 6, "puntos": 5, "responsable": "Juan y Andrea",
+      "ref": "HU-34",
+      "epica": "E7",
+      "sprint": 6,
+      "puntos": 5,
+      "responsable": "Juan y Andrea",
       "titulo": "HU-34: Pruebas con el kinesiologo y personas mayores reales",
       "historia": "Como equipo queremos probar el sistema con usuarios reales para corregir lo que solo aparece en uso real.",
       "tecnico": "Es el experimento que valida los supuestos del mapa de impacto: que la pantalla accesible basta para que la persona use el sistema sola, y que el refuerzo positivo sostiene la adherencia. No se valida escribiendo codigo. Conviene adelantar una version reducida con una sola persona apenas cierre el sprint 3, para no descubrir en diciembre que el supuesto era falso. Depende de la disponibilidad del cliente: se agenda en la reunion de acuerdo, no cuando llegue la fecha.",
@@ -543,10 +847,17 @@
         "Al menos tres personas mayores completan una capsula, segun la meta comprometida.",
         "Los hallazgos quedan documentados y los bloqueantes corregidos.",
         "Se registra si los supuestos del mapa de impacto se cumplieron."
+      ],
+      "requisitos": [
+        "RFN-6"
       ]
     },
     {
-      "ref": "HU-35", "epica": "E7", "sprint": 6, "puntos": 5, "responsable": "Juan y Andrea",
+      "ref": "HU-35",
+      "epica": "E7",
+      "sprint": 6,
+      "puntos": 5,
+      "responsable": "Juan y Andrea",
       "titulo": "HU-35: Manual de usuario e informe final",
       "historia": "Como equipo queremos entregar manual e informe final para cerrar con el cliente y con el ramo.",
       "tecnico": "Manual en dos versiones porque son dos usuarios distintos: el del kinesiologo cubre composicion de capsulas y seguimiento; el de la persona mayor debe ser legible por ella y por su acompanante, con lenguaje corriente y apoyo visual. El informe final incluye pruebas y analisis de resultados, y se apoya en la bitacora que se viene llevando desde el primer sprint.",
@@ -554,10 +865,17 @@
         "Manual del kinesiologo y manual de la persona mayor, con lenguaje adecuado a cada uno.",
         "Informe final con pruebas y analisis de resultados.",
         "Carta de aprobacion firmada por el cliente."
+      ],
+      "requisitos": [
+        "RFN-7"
       ]
     },
     {
-      "ref": "HU-32", "epica": "E6", "sprint": 6, "puntos": 5, "responsable": "Andrea",
+      "ref": "HU-32",
+      "epica": "E6",
+      "sprint": 6,
+      "puntos": 5,
+      "responsable": "Andrea",
       "titulo": "HU-32: Gestion de cuentas desde el sistema",
       "historia": "Como administrador quiero gestionar cuentas desde el sistema para no editar la base de datos a mano.",
       "tecnico": "La ruta de listado de usuarios devuelve hoy literalmente una cadena de prueba. Implementar alta, listado y baja con rol asignable, apoyado en el cifrado de contrasenas de HU-29 y en las politicas de acceso de HU-30. Va al ultimo sprint porque su impacto no acerca la meta comprometida: las cuentas se pueden crear a mano una vez.",
@@ -565,10 +883,17 @@
         "Alta, listado y baja de usuarios con rol asignable.",
         "Se reemplaza el listado de prueba actual.",
         "Solo el administrador accede a esta funcion."
+      ],
+      "requisitos": [
+        "RF-13"
       ]
     },
     {
-      "ref": "HU-24", "epica": "E5", "sprint": 6, "puntos": 5, "responsable": "Andrea",
+      "ref": "HU-24",
+      "epica": "E5",
+      "sprint": 6,
+      "puntos": 5,
+      "responsable": "Andrea",
       "titulo": "HU-24: Adherencia del paciente",
       "historia": "Como kinesiologo quiero ver la adherencia del paciente para detectar abandono a tiempo.",
       "tecnico": "Comparacion entre sesiones esperadas segun la frecuencia asignada en HU-09 y sesiones efectivamente ejecutadas segun los registros de HU-04. Marcar al paciente sin actividad reciente. El umbral de que se considera abandono lo define el cliente, no el equipo.",
@@ -576,10 +901,18 @@
         "Se comparan sesiones esperadas contra ejecutadas en el periodo.",
         "Se marca visualmente al paciente sin actividad reciente.",
         "El umbral de alerta lo define el cliente."
+      ],
+      "requisitos": [
+        "RF-11",
+        "RF-22"
       ]
     },
     {
-      "ref": "HU-26", "epica": "E5", "sprint": 6, "puntos": 5, "responsable": "Andrea",
+      "ref": "HU-26",
+      "epica": "E5",
+      "sprint": 6,
+      "puntos": 5,
+      "responsable": "Andrea",
       "titulo": "HU-26: Exportar reporte de progreso",
       "historia": "Como kinesiologo quiero exportar un reporte de progreso para compartirlo con el equipo clinico.",
       "tecnico": "Reporte con historial de sesiones y metricas del paciente en formato que pueda adjuntarse a una ficha clinica. Contiene datos de salud: debe quedar claro en el documento a quien pertenece y cuando se genero, y su descarga queda restringida al profesional a cargo del paciente.",
@@ -587,6 +920,57 @@
         "Exporta historial de sesiones y metricas del paciente.",
         "El documento identifica al paciente y la fecha de generacion.",
         "Solo el profesional a cargo puede exportarlo."
+      ],
+      "requisitos": [
+        "RF-12"
+      ]
+    },
+    {
+      "ref": "HU-36",
+      "epica": "E6",
+      "sprint": 4,
+      "puntos": 5,
+      "responsable": "Juan",
+      "titulo": "HU-36: Segundo factor para las cuentas clinicas",
+      "historia": "Como kinesiologo quiero que mi cuenta pida un segundo factor al ingresar para que el acceso a los datos de mis pacientes no dependa solo de una contrasena.",
+      "tecnico": "RFN-2 exige segundo factor en las cuentas con alcance clinico (kinesiologo y administrador), que acceden a datos de multiples pacientes; la cuenta de la persona mayor queda excluida por decision registrada en el documento de requisitos, y HU-12 ya la construye sin el. Usar contrasena de un solo uso basada en tiempo (TOTP, RFC 6238), que funciona con cualquier aplicacion de autenticacion estandar y no obliga a contratar envio de SMS. El secreto se genera por usuario, se entrega una sola vez como codigo QR en el alta y se guarda cifrado, nunca en claro junto al hash de la contrasena de HU-29. Prever codigos de recuperacion de un solo uso: sin ellos, perder el telefono deja al kinesiologo fuera del sistema y obliga a intervenir la base a mano. Aceptar un desfase de reloj de una ventana hacia atras y una hacia adelante. El segundo paso se pide despues de validar la contrasena y antes de crear la sesion, y se aplica tambien a las cuentas creadas desde HU-32.",
+      "criterios": [
+        "Una cuenta de kinesiologo o administrador no completa el ingreso sin el segundo factor.",
+        "La cuenta de la persona mayor ingresa sin segundo factor.",
+        "El alta entrega el secreto una sola vez y codigos de recuperacion de un solo uso.",
+        "Un codigo ya usado o vencido es rechazado.",
+        "El secreto no queda legible en la base de datos."
+      ],
+      "requisitos": [
+        "RFN-2"
+      ]
+    },
+    {
+      "ref": "HU-37",
+      "epica": "E1",
+      "sprint": 2,
+      "puntos": 3,
+      "responsable": "Andrea",
+      "titulo": "HU-37: Alta de pacientes y de ejercicios",
+      "historia": "Como kinesiologo quiero dar de alta pacientes y ejercicios desde el sistema para no depender de que alguien los cargue a mano en la base de datos.",
+      "tecnico": "La revision de rutas de app/controllers.py confirma que existen listar, editar y eliminar tanto para paciente como para ejercicio, pero no existe ninguna ruta de alta: las fichas y la biblioteca solo se pueden poblar interviniendo la base directamente. RF-2 y RF-4 comprometen el ciclo completo. Implementar el alta sobre la capa de servicios y el patron Repository de HT-05, con validacion de formulario mediante Flask-WTF, que ya es dependencia declarada y no se estaba usando. Al crear un paciente hay que exigir su limitacion fisica del catalogo de HU-06, no el valor fijo que hoy escribe el codigo. Al crear un ejercicio, exigir categoria y, cuando corresponda, el tipo del motor de vision (squat, pushup, sit_to_stand o knee_extension), para que HU-03 pueda enlazarlo; un ejercicio sin tipo de motor es valido pero no evaluable por camara, y debe quedar marcado como tal.",
+      "criterios": [
+        "El kinesiologo puede crear una ficha de paciente con su limitacion fisica real.",
+        "El administrador puede crear un ejercicio con categoria e instrucciones.",
+        "Un ejercicio evaluable declara a cual de los cuatro tipos del motor corresponde.",
+        "Los formularios rechazan datos incompletos con un mensaje comprensible.",
+        "El alta queda registrada con autor y fecha, segun el modelo de HT-06."
+      ],
+      "requisitos": [
+        "RF-2",
+        "RF-4"
+      ],
+      "subtareas": [
+        "Formulario y ruta de alta de paciente, con la limitacion del catalogo de HU-06.",
+        "Formulario y ruta de alta de ejercicio, con categoria y tipo del motor de vision.",
+        "Validacion de ambos formularios con Flask-WTF y mensajes comprensibles.",
+        "Marcar el ejercicio sin tipo de motor como no evaluable por camara.",
+        "Pruebas de alta valida e invalida para paciente y para ejercicio."
       ]
     }
   ]

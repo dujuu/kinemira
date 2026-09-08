@@ -24,6 +24,9 @@ Es un documento para ENVIAR ANTES de la reunión de firma con el cliente
 Salida: Acta_Acuerdo_AdultTrainer.pdf
 """
 
+import json
+from pathlib import Path
+
 from reportlab.lib import colors
 from reportlab.lib.enums import TA_JUSTIFY, TA_LEFT, TA_CENTER
 from reportlab.lib.pagesizes import A4
@@ -40,7 +43,15 @@ from contenido_requisitos import (
     FASE_CERO, PLAN_SPRINTS, HITOS_RAMO,
 )
 
-SALIDA = "Acta_Acuerdo_AdultTrainer.pdf"
+# El anexo de trazabilidad se arma con el backlog real, no con una copia: si una
+# historia cambia de requisito, el anexo cambia solo la próxima vez que se genera.
+BACKLOG = json.loads(
+    (Path(__file__).resolve().parent.parent / "jira" / "backlog.json")
+    .read_text(encoding="utf-8")
+)
+
+# Junto al script, no en el directorio desde el que se invoque.
+SALIDA = str(Path(__file__).resolve().parent / "Acta_Acuerdo_AdultTrainer.pdf")
 
 # ---------------------------------------------------------------- paleta
 PINO      = colors.HexColor("#0F5C4A")
@@ -294,6 +305,40 @@ def construir():
 
     F.append(Paragraph("Requisitos no funcionales", h2))
     F.append(tabla_requisitos(NO_FUNCIONALES))
+
+    # ================================================== ANEXO: TRAZABILIDAD
+    F.append(PageBreak())
+    F.append(Paragraph("Anexo — Trazabilidad de los requisitos", h1))
+    F.append(Paragraph(
+        "Cada requisito de este documento está asociado al trabajo que lo construye. "
+        "La tabla se genera desde el backlog del proyecto, de modo que refleja el "
+        "estado real del plan y no una lista escrita aparte. Los requisitos marcados "
+        "como <i>ya implementado</i> están satisfechos por el sistema existente y por "
+        "la etapa de Visión Computacional cerrada en julio de 2026.",
+        cuerpo))
+
+    por_requisito = {}
+    for historia in BACKLOG["historias"]:
+        for requisito in historia.get("requisitos", []):
+            por_requisito.setdefault(requisito, []).append(
+                (historia["ref"], historia["sprint"]))
+    ya_cubiertos = BACKLOG["_meta"].get("requisitos_cubiertos_por_base", {})
+
+    filas = [[Paragraph("REQUISITO", celda_encab), Paragraph("LO CONSTRUYE", celda_encab),
+              Paragraph("SPRINT", celda_encab)]]
+    for ident, nombre, _descripcion in list(FUNCIONALES) + list(NO_FUNCIONALES):
+        trabajo = por_requisito.get(ident, [])
+        if trabajo:
+            quien = ", ".join(ref for ref, _s in trabajo)
+            cuando = ", ".join(str(n) for n in sorted({s for _r, s in trabajo}))
+        else:
+            quien = "Ya implementado"
+            cuando = "—"
+        if ident in ya_cubiertos and trabajo:
+            quien += " (base ya implementada)"
+        filas.append([Paragraph(f"<b>{ident}</b> {nombre}", celda),
+                      Paragraph(quien, celda), Paragraph(cuando, celda)])
+    F.append(tabla(filas, [7.4 * cm, 6.2 * cm, 2.0 * cm]))
 
     # ================================================== III. ACTA
     F.append(PageBreak())

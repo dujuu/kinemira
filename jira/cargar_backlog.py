@@ -62,6 +62,9 @@ class Jira:
     def post(self, ruta, cuerpo):
         return self._pedir("POST", ruta, cuerpo)
 
+    def put(self, ruta, cuerpo):
+        return self._pedir("PUT", ruta, cuerpo)
+
 
 # ---------------------------------------------------------------------------
 # Formato de descripción (Atlassian Document Format)
@@ -98,6 +101,10 @@ def descripcion_historia(h):
     if h.get("criterios"):
         contenido.append(encabezado("Criterios de aceptación"))
         contenido.append(lista(h["criterios"]))
+    if h.get("requisitos"):
+        contenido.append(encabezado("Requisitos que cubre"))
+        contenido.append(parrafo(", ".join(h["requisitos"]) +
+                                 " — Documento de Requisitos de Adult-Trainer"))
     meta = f"Épica {h['epica']} · Sprint {h['sprint']} · {h['puntos']} pts · {h['responsable']}"
     contenido.append(parrafo(meta))
     return {"type": "doc", "version": 1, "content": contenido}
@@ -163,6 +170,9 @@ def buscar_por_titulo(j, titulo):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--dry-run", action="store_true", help="no escribe, solo muestra")
+    ap.add_argument("--actualizar", action="store_true",
+                    help="reescribe la descripción de las historias que ya existen "
+                         "(por ejemplo, para propagar la trazabilidad de requisitos)")
     args = ap.parse_args()
 
     email = os.environ.get("JIRA_EMAIL")
@@ -215,7 +225,18 @@ def main():
     for h in historias:
         existente = buscar_por_titulo(j, h["titulo"])
         if existente:
-            print(f"  = {h['titulo']} (ya existía: {existente})")
+            if args.actualizar:
+                campos_nuevos = {"description": descripcion_historia(h)}
+                if ids.get("puntos"):
+                    campos_nuevos[ids["puntos"]] = h["puntos"]
+                campos_nuevos["labels"] = [
+                    f"sprint-{h['sprint']}", f"epica-{h['epica'].lower()}",
+                    "habilitador" if h.get("tipo") == "habilitador" else "historia",
+                ]
+                j.put(f"/rest/api/3/issue/{existente}", {"fields": campos_nuevos})
+                print(f"  ~ {existente}  {h['titulo']}  (descripción al día)")
+            else:
+                print(f"  = {h['titulo']} (ya existía: {existente})")
             continue
         campos = {
             "project": {"key": PROYECTO},

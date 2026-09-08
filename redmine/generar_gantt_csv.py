@@ -95,6 +95,8 @@ for n, (nombre, ini, fin, meta) in SPRINTS.items():
                 desc += "\n\nConsideraciones tecnicas: " + h["tecnico"]
             if h.get("criterios"):
                 desc += "\n\nCriterios de aceptacion:\n- " + "\n- ".join(h["criterios"])
+            if h.get("requisitos"):
+                desc += "\n\nRequisitos que cubre: " + ", ".join(h["requisitos"])
             desc += f"\n\n({h['puntos']} puntos - responsable sugerido: {h['responsable']})"
             fila(h["ref"], uid, "Feature", h["titulo"], desc, i, f)
 
@@ -103,10 +105,31 @@ for i, (nombre, cuando) in enumerate(HITOS, 1):
     fila(f"H{i}", "", "Support", nombre,
          "Hito del calendario del ramo Proyecto IV 2026.", cuando, cuando)
 
-with SALIDA.open("w", newline="", encoding="utf-8") as fh:
-    w = csv.DictWriter(fh, fieldnames=["Id","Tarea padre","Tipo","Asunto","Descripcion",
-                                       "Fecha de inicio","Fecha fin","Realizado"])
-    w.writeheader(); w.writerows(filas)
+COLUMNAS = ["Id","Tarea padre","Tipo","Asunto","Descripcion",
+            "Fecha de inicio","Fecha fin","Realizado"]
+
+def escribir(ruta, filas):
+    with ruta.open("w", newline="\n", encoding="utf-8") as fh:
+        w = csv.DictWriter(fh, fieldnames=COLUMNAS, lineterminator="\n")
+        w.writeheader(); w.writerows(filas)
+
+escribir(SALIDA, filas)
+
+# Los dos cortes que se importan, en orden. El importador de Redmine no resuelve
+# referencias internas para la jerarquia: la segunda pasada necesita el id real
+# que devolvio la primera, por eso ID_FASE se completa despues de importarla.
+ID_FASE = {"F0": 6189, "F1": 6190, "F2": 6191, "F3": 6192,
+           "F4": 6193, "F5": 6194, "F6": 6195}
+contenedores = [f for f in filas if not f["Tarea padre"]]
+historias_csv = []
+for f in filas:
+    if f["Tarea padre"]:
+        f = dict(f)
+        f["Tarea padre"] = str(ID_FASE.get(f["Tarea padre"], f["Tarea padre"]))
+        historias_csv.append(f)
+escribir(SALIDA.with_name("paso1_fases_hitos.csv"), contenedores)
+escribir(SALIDA.with_name("paso2_historias.csv"), historias_csv)
 
 print(f"{SALIDA}  ->  {len(filas)} peticiones")
+print(f"  paso1_fases_hitos.csv: {len(contenedores)}   paso2_historias.csv: {len(historias_csv)}")
 print(f"  fases: {1+len(SPRINTS)}   historias: {len(filas)-1-len(SPRINTS)-len(HITOS)}   hitos: {len(HITOS)}")

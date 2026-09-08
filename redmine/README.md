@@ -15,7 +15,11 @@ Gantt: `/projects/trainer-senior-citizens-3rd-age/issues/gantt`
 | #6189 | Fase 0 — Análisis y planificación (17/08 → 20/09, 100 %) |
 | #6190 – #6195 | Sprints 1 a 6 (21/09 → 14/12) |
 | #6196 – #6203 | Los 8 hitos del ramo |
-| #6204 – #6245 | Las 42 historias, cada una como subtarea de su sprint |
+| #6204 – #6247 | Las 44 historias, cada una como subtarea de su sprint |
+
+Cada historia lleva en su descripción los requisitos que cubre. La
+correspondencia sale de `jira/backlog.json` y la comprueba
+`paper/verificar_coherencia.py`.
 
 ## Cómo regenerarlo
 
@@ -23,9 +27,11 @@ Gantt: `/projects/trainer-senior-citizens-3rd-age/issues/gantt`
 python3 redmine/generar_gantt_csv.py      # lee jira/backlog.json
 ```
 
-Produce `gantt_adult_trainer.csv` con las 57 filas. Los archivos
-`paso1_fases_hitos.csv` y `paso2_historias.csv` son los dos cortes que se
-importan, en ese orden.
+Produce las 59 filas en `gantt_adult_trainer.csv` y, ya separadas, los dos
+cortes que se importan: `paso1_fases_hitos.csv` y `paso2_historias.csv`, en ese
+orden. Los id reales de las fases están en el diccionario `ID_FASE` del
+generador; si alguna vez se rehace la importación desde cero, hay que
+actualizarlos con los que devuelva la primera pasada.
 
 ## Cómo importarlo (dos pasadas)
 
