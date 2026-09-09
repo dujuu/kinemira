@@ -14,6 +14,9 @@ Comprueba tres cosas:
   3. Sentido inverso: ninguna historia cita un requisito que no existe, y
      ninguna historia queda sin requisito (salvo los habilitadores de
      arquitectura, que sostienen el sistema sin cubrir un requisito concreto).
+  4. Frases caducas: que ningún generador de documentos siga prometiendo un
+     plan a seis meses, hablando de 2027 o expandiendo "HdC" como Hospital del
+     Carmen. Son los tres errores concretos que ya se colaron una vez.
 
 USO:  python3 paper/verificar_coherencia.py     # sale 1 si algo diverge
 """
@@ -92,6 +95,30 @@ def main():
                        key=lambda x: (x.startswith("RFN"), int(x.split("-")[1])))
     for r in huerfanos:
         fallos.append(f"{r} no tiene ninguna historia que lo cubra")
+
+    # -------------------------------------------------------- 4. frases caducas
+    CADUCAS = {
+        "seis meses": "el plan ya no es a seis meses: son 17 semanas hasta el 14/12/2026",
+        "6 meses": "el plan ya no es a seis meses: son 17 semanas hasta el 14/12/2026",
+        "2027": "el proyecto cierra en diciembre de 2026",
+        "Hospital del Carmen": "HdC es Hogar de Cristo",
+    }
+    # Los documentos ya entregados de la etapa de Visión Computacional (julio de
+    # 2026) hablan del encargo tal como era entonces. Corregirlos sería reescribir
+    # algo que el cliente ya recibió, así que quedan fuera del barrido.
+    ENTREGADOS = {"generar_informe_senama.py", "generar_paper.py",
+                  "generar_ppt_cierre.py", "generar_ppt_cierre_v2.py",
+                  "generar_pauta.py"}
+    for guion in sorted((RAIZ / "paper").glob("generar_*.py")):
+        if guion.name in ENTREGADOS:
+            continue
+        texto = guion.read_text(encoding="utf-8")
+        # El propio docstring de cada generador explica qué se corrigió: esas
+        # menciones son deliberadas y van entre comillas de cita.
+        cuerpo = texto.split('"""', 2)[-1] if texto.count('"""') >= 2 else texto
+        for frase, porque in CADUCAS.items():
+            if frase.lower() in cuerpo.lower():
+                fallos.append(f"{guion.name} dice «{frase}»: {porque}")
 
     # ---------------------------------------------------------------- salida
     print(f"sprints: {len(C.PLAN_SPRINTS)} · hitos: {len(C.HITOS_RAMO)} · "

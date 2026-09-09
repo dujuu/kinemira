@@ -192,7 +192,7 @@ def story():
 
     s.append(p("3 · Implementar la ayuda de voz.", S_H2))
     s.append(p("Comprometida en el informe de 2023 y nunca entregada — "
-               "SENAMA la vio funcionando en la demo original. Para alguien "
+               "el cliente la vio funcionando en la demo original. Para alguien "
                "de setenta años agachándose frente a una cámara, la "
                "corrección tiene que escucharse mientras ejercita, no "
                "leerse en una pantalla que no está mirando."))
@@ -200,13 +200,15 @@ def story():
     s.append(p("4 · Sanear la base técnica.", S_H2))
     s.append(p("Hoy el sistema no corre fuera de Windows y guarda "
                "contraseñas de profesionales en texto plano. Con datos de "
-               "pacientes reales de por medio (SENAMA, seis meses, cliente "
-               "real), esto deja de ser deuda técnica interna y pasa a ser "
+               "pacientes reales de por medio y un cliente que firma —Hogar "
+               "de Cristo, con el kinesiólogo Rodrigo Romo como contraparte—, "
+               "esto deja de ser deuda técnica interna y pasa a ser "
                "un impedimento para operar el sistema con responsabilidad."))
 
     s.append(panel(
         "Dónde está el riesgo del proyecto",
-        "Con seis meses por delante y un cliente real, el riesgo ya no es "
+        "Con el semestre por delante —cierre el 14 de diciembre de 2026— y "
+        "un cliente real, el riesgo ya no es "
         "técnico: el motor de visión está cerrado, medido y documentado. "
         "El riesgo es repetir la historia de 2023 — <b>entregar otra vez "
         "algo que se ve bien en la demostración y no deja registro</b> del "

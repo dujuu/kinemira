@@ -441,9 +441,11 @@ def story_a():
                "construir lo correcto para el problema equivocado. Van dirigidas al "
                "cliente en la próxima reunión."))
     s.extend(bullets([
-        "<b>La institución.</b> La carta escribe «Sename», pero el programa citado y la "
-        "población objetivo corresponden a SENAMA (Servicio Nacional del Adulto Mayor). "
-        "Confirmar cuál es, porque define el marco normativo del proyecto.",
+        "<b>El marco normativo.</b> Resuelto: el cliente es <b>Hogar de Cristo</b> y la "
+        "contraparte que valida y firma es <b>Rodrigo Romo, kinesiólogo</b>, en el "
+        "contexto del Programa Más Adultos Mayores Autovalentes. La carta escribía "
+        "«Sename» y el prototipo de 2023 se hizo para SENAMA, que ya no participa. "
+        "Queda por confirmar qué exige Hogar de Cristo sobre custodia de datos de salud.",
         "<b>Qué ejercicios.</b> La carta no lista el protocolo. Necesitamos saber qué "
         "prescribe efectivamente el programa, para no implementar ejercicios elegidos "
         "por conveniencia de programación.",
@@ -490,7 +492,8 @@ def story_b():
 
     s.append(h1("01", "¿Cuál es el problema?"))
     s.append(p("El problema no es que la aplicación no exista. Existe: Adult-Trainer, "
-               "entregada en 2023 por un equipo previo para SENAMA. El problema es que "
+               "entregada en 2023 por un equipo previo para SENAMA, que ya no participa "
+               "en el proyecto. El problema es que "
                "lo entregado es un <b>prototipo demostrativo</b> — el módulo de visión "
                "funciona aislado, pero el ciclo clínico completo nunca se cierra.", S_LEAD))
     s.append(p("El ciclo que el proyecto promete es: el kinesiólogo prescribe una rutina, "
@@ -700,7 +703,8 @@ def story_b():
     ]))
     s.append(panel(
         "Dónde está el riesgo del proyecto",
-        "Con seis meses por delante y un cliente real, el riesgo ya no es técnico: el "
+        "Con el semestre por delante —cierre el 14 de diciembre de 2026— y un cliente "
+        "real, el riesgo ya no es técnico: el "
         "motor de visión está cerrado, medido y documentado. El riesgo es repetir la "
         "historia de 2023 — <b>entregar otra vez algo que se ve bien en la demostración "
         "y no deja registro</b> del que el kinesiólogo pueda tomar una decisión."))
