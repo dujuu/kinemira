@@ -423,7 +423,7 @@ Bibliotecas existentes, sin código propio para lo que ya resuelven:
   inyectado fue bloqueado; el 5.º intento de login recibió 429.
 - Tests: 432 pasan (+7 que requieren Supabase local).
 - Aviso: `seed.sql` trae `admin/admin123` y `kine/kine123`; no usar fuera de desarrollo.
-- Pendiente: auditoría de accesos a fichas.
+- Pendiente: nada de este bloque (la auditoría de accesos se hizo; ver la entrada siguiente).
 
 ## 2026-10-21 — HT-03 (pruebas del motor de visión) y HT-04 (integración continua)
 
@@ -501,3 +501,50 @@ ninguna directiva admite orígenes externos (`default-src 'self'`).
   plantillas ni CSS, bibliotecas servidas localmente).
 - Contrapartida: `pip-audit` no audita estas bibliotecas; actualizarlas a mano y
   revisar sus avisos de seguridad (queda anotado en `static/vendor/README.md`).
+
+## 2026-10-21 — Auditoría de accesos
+
+Permite responder «¿quién abrió la ficha de este paciente y cuándo?» y ver intentos
+de acceso indebidos. No es una declaración de cumplimiento legal: es una herramienta
+que ayuda a demostrarlo (datos de salud, Ley 19.628 y Ley 21.719).
+
+- **Se registra en un solo punto** (`app/auditoria.py`, `before/after_request`): toda
+  petición a los blueprints `auth`, `perfil`, `usuarios`, `pacientes`, `sesiones`,
+  `rutinas`, `ejercicios` y `auditoria`. Una ruta nueva en esos blueprints queda
+  auditada sin que nadie lo recuerde. Las sesiones y rutinas se asocian al paciente
+  dueño (también cuando el acceso es denegado).
+- **Qué guarda:** fecha, usuario (id, nombre y rol), acción, método, ruta **sin query**,
+  paciente, código HTTP, resultado (`ok`, `fallido`, `denegado`, `bloqueado`, `error`),
+  IP y agente. En un login fallido, el usuario que se intentó (nunca la contraseña).
+- **Qué NO guarda:** contraseñas, cuerpos de formularios ni textos de búsqueda.
+- **Tabla `Auditoria` de solo agregar** (`20261021120000_auditoria_accesos.sql`): RLS
+  sin políticas; a `service_role` solo `select`/`insert`; trigger que rechaza
+  `UPDATE`, `DELETE` y `TRUNCATE` aun para el superusuario. Verificado en Supabase local:
+  `anon` 401, `UPDATE`/`DELETE` con la clave de servicio 403, `DELETE`/`TRUNCATE` como
+  `postgres` bloqueados por el trigger.
+- **Pantalla `/auditoria`** (solo Administrador, en el menú): filtros por usuario,
+  paciente, resultado y fechas, paginada, del más reciente al más antiguo. Consultarla
+  también queda auditado, y el intento de un kinesiólogo queda como `denegado`.
+- Si escribir el registro falla, la petición del usuario no falla (queda en el log).
+  Además cada evento sale por el logger `auditoria` a la salida estándar.
+- Tests: `tests/test_auditoria.py` (26) y 3 de integración de la tabla en
+  `tests/test_seguridad.py` (requieren `SUPABASE_TEST_SERVICE_KEY`, que el CI entrega).
+  El test de CSRF ahora excluye la tabla `Auditoria`: un POST rechazado no cambia datos
+  de negocio pero sí deja su registro.
+
+**Límites y decisiones que quedan abiertas**
+- **Retención:** la IP y el nombre de usuario son datos personales. Hay que definir con
+  el cliente cuánto tiempo se conservan y quién purga; la aplicación no puede borrar.
+  Purgar es una operación administrativa (deshabilitar el trigger).
+- **No es a prueba de un administrador de base de datos:** quien tenga acceso de
+  superusuario puede quitar el trigger. Para una garantía mayor hay que enviar el logger
+  `auditoria` a un almacén externo de solo escritura.
+- Registra la *acción* y su resultado HTTP, no el contenido de los cambios (qué campo
+  cambió de qué a qué). Para eso haría falta guardar el valor anterior de la ficha.
+- El `resultado` refleja la respuesta HTTP; un POST que vuelve a mostrar el formulario
+  con errores de validación (200) figura como `ok`, salvo en el login.
+- No audita el canal WebSocket de la cámara (no maneja datos de pacientes) ni las
+  redirecciones de rutas antiguas.
+- La escritura es síncrona (una inserción por petición auditada).
+- La base local de desarrollo conserva dos filas de prueba que ya no se pueden borrar
+  (efecto buscado de la tabla de solo agregar).

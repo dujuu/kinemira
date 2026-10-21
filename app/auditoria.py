@@ -1,0 +1,148 @@
+"""Auditoría de accesos: quién hizo qué, sobre qué paciente y cuándo.
+
+Se engancha una sola vez a la aplicación (``before_request``/``after_request``)
+en lugar de llamarse desde cada vista: una ruta nueva en un blueprint auditado
+queda registrada sin que nadie se acuerde de hacerlo. Protege datos de salud
+(Ley 19.628 y Ley 21.719): permite responder «¿quién abrió la ficha de este
+paciente?» y detectar accesos indebidos.
+
+Qué NO se guarda: contraseñas, cuerpos de formularios ni parámetros de la URL
+(una búsqueda por nombre es un dato personal). Se guarda la ruta sin query.
+Si escribir el registro falla, la petición del usuario no falla: se deja el
+error en el log del servidor.
+"""
+
+import logging
+
+from flask import g, request
+from flask_login import current_user
+
+log = logging.getLogger("auditoria")
+
+BLUEPRINTS_AUDITADOS = frozenset(
+    {"auth", "perfil", "usuarios", "pacientes", "sesiones", "rutinas", "ejercicios", "auditoria"}
+)
+_METODOS_IGNORADOS = frozenset({"HEAD", "OPTIONS"})
+_MAX_USERNAME, _MAX_AGENTE = 100, 200
+
+ETIQUETAS = {
+    "auth.login": "Intento de inicio de sesión",
+    "auth.logout": "Cierre de sesión",
+    "perfil.ver": "Mi perfil",
+    "perfil.cambiar_password": "Cambio de contraseña propia",
+    "pacientes.listar": "Lista de pacientes",
+    "pacientes.nuevo": "Crear paciente",
+    "pacientes.ficha": "Ver ficha de paciente",
+    "pacientes.editar": "Editar paciente",
+    "pacientes.eliminar": "Eliminar paciente",
+    "sesiones.nueva": "Registrar sesión",
+    "sesiones.editar": "Editar sesión",
+    "sesiones.eliminar": "Eliminar sesión",
+    "rutinas.nueva": "Crear rutina",
+    "rutinas.eliminar": "Eliminar rutina",
+    "rutinas.seleccionar_ejercicio": "Ver rutina y ejercicios",
+    "usuarios.listar": "Lista de usuarios",
+    "usuarios.nuevo": "Crear usuario",
+    "usuarios.editar": "Editar usuario",
+    "usuarios.desactivar": "Desactivar usuario",
+    "usuarios.reactivar": "Reactivar usuario",
+    "usuarios.restablecer": "Restablecer contraseña de usuario",
+    "ejercicios.listar": "Biblioteca de ejercicios",
+    "ejercicios.editar": "Editar ejercicio",
+    "ejercicios.eliminar": "Eliminar ejercicio",
+    "auditoria.listar": "Consultar la auditoría",
+}
+RESULTADOS = {"ok": "Correcto", "fallido": "Fallido", "denegado": "Denegado",
+              "bloqueado": "Bloqueado", "error": "Error"}
+
+
+def etiqueta(accion):
+    return ETIQUETAS.get(accion, accion)
+
+
+def marcar_paciente(id_paciente):
+    """Las vistas que resuelven el paciente desde otro id (sesión, rutina) lo anotan aquí."""
+    if id_paciente is not None:
+        g.auditoria_paciente_id = id_paciente
+
+
+def _auditable():
+    if request.method in _METODOS_IGNORADOS or request.blueprint not in BLUEPRINTS_AUDITADOS:
+        return False
+    # Entrar a la pantalla de login no es un acceso; sí lo es intentar ingresar.
+    return not (request.endpoint == "auth.login" and request.method == "GET")
+
+
+def _actor():
+    if not current_user.is_authenticated:
+        return None
+    return {"usuario_id": getattr(current_user, "id", None),
+            "username": getattr(current_user, "username", None),
+            "rol": getattr(current_user, "rol", None)}
+
+
+def _resultado(estado, es_login):
+    if estado == 429:
+        return "bloqueado"
+    if estado in (401, 403):
+        return "denegado"
+    if estado >= 500:
+        return "error"
+    if estado >= 400:
+        return "fallido"
+    # El login que vuelve a mostrar el formulario (200) es un ingreso fallido.
+    if es_login and estado == 200 and not current_user.is_authenticated:
+        return "fallido"
+    return "ok"
+
+
+def construir_evento(respuesta):
+    es_login = request.endpoint == "auth.login"
+    actor = g.get("auditoria_actor") or _actor() or {}
+    username = actor.get("username")
+    if es_login and not username:
+        username = (request.form.get("nombreUsuario") or "").strip()[:_MAX_USERNAME] or None
+    paciente = g.get("auditoria_paciente_id")
+    if paciente is None:
+        paciente = (request.view_args or {}).get("id_paciente")
+    return {
+        "usuario_id": actor.get("usuario_id"),
+        "username": username,
+        "rol": actor.get("rol"),
+        "accion": request.endpoint,
+        "metodo": request.method,
+        "ruta": request.path,
+        "paciente_id": paciente,
+        "estado_http": respuesta.status_code,
+        "resultado": _resultado(respuesta.status_code, es_login),
+        "ip": request.remote_addr,
+        "agente": (request.user_agent.string or "")[:_MAX_AGENTE] or None,
+    }
+
+
+def registrar(evento):
+    from app.repositories import get_repo
+    log.info("accion=%s usuario=%s paciente=%s resultado=%s estado=%s ip=%s",
+             evento["accion"], evento["username"], evento["paciente_id"],
+             evento["resultado"], evento["estado_http"], evento["ip"])
+    get_repo().registrar_auditoria(evento)
+
+
+def register_auditoria(app):
+    @app.before_request
+    def _recordar_actor():
+        # Antes de la vista: en el logout el usuario ya no existe al terminar.
+        try:
+            if _auditable():
+                g.auditoria_actor = _actor()
+        except Exception:
+            log.exception("No se pudo identificar al actor de la auditoría")
+
+    @app.after_request
+    def _auditar(respuesta):
+        try:
+            if _auditable():
+                registrar(construir_evento(respuesta))
+        except Exception:
+            log.exception("No se pudo registrar la auditoría de %s", request.endpoint)
+        return respuesta

@@ -9,7 +9,7 @@ import httpx
 import pytest
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-TABLAS = ["Usuarios", "Pacientes", "Ejercicios", "Sesiones", "Rutinas", "Registros", "Limitaciones"]
+TABLAS = ["Usuarios", "Pacientes", "Ejercicios", "Sesiones", "Rutinas", "Registros", "Limitaciones", "Auditoria"]
 
 
 def test_config_con_clave_en_codigo_no_existe():
@@ -75,17 +75,6 @@ def test_anon_key_no_lee_ni_escribe_datos(tabla):
 
 
 # ----------------------------------------------------------------- Limiter
-@pytest.fixture
-def con_limite(app):
-    """Activa Flask-Limiter (apagado en el resto de los tests) y limpia contadores."""
-    from app.extensions import limiter
-    limiter.enabled = True
-    limiter.reset()
-    yield app
-    limiter.reset()
-    limiter.enabled = False
-
-
 def _intentar(client, usuario="kinea", clave="mala-clave1", **cab):
     return client.post("/login", data={"nombreUsuario": usuario, "password": clave}, **cab)
 
@@ -251,3 +240,41 @@ def test_bibliotecas_de_terceros_se_sirven_localmente(client):
         assert ruta in html
         assert client.get(f"/static/{ruta}").status_code == 200
     assert client.get("/static/vendor/fontawesome/webfonts/fa-solid-900.woff2").status_code == 200
+
+
+# ------------------------------------------- Auditoria: tabla de solo agregar
+def _clave_servicio():
+    return os.environ.get("SUPABASE_TEST_SERVICE_KEY")
+
+
+@pytest.fixture
+def api_servicio():
+    """Cliente HTTP con la clave de servicio REAL (la de tests/conftest.py es ficticia)."""
+    base, clave = _supabase_local(), _clave_servicio()
+    if base is None or not clave:
+        pytest.skip("Supabase local no disponible (definir SUPABASE_ANON_KEY y SUPABASE_TEST_SERVICE_KEY)")
+    url = f"{base[0]}/rest/v1/Auditoria"
+    cab = {"apikey": clave, "Authorization": f"Bearer {clave}", "Content-Type": "application/json"}
+    return url, cab
+
+
+def test_auditoria_acepta_insertar_y_leer(api_servicio):
+    url, cab = api_servicio
+    r = httpx.post(url, headers=cab, json={"accion": "prueba.integracion", "resultado": "ok"})
+    assert r.status_code == 201, r.text
+    assert httpx.get(f"{url}?accion=eq.prueba.integracion&limit=1", headers=cab).status_code == 200
+
+
+def test_auditoria_no_se_puede_modificar_ni_borrar_ni_con_la_clave_de_servicio(api_servicio):
+    url, cab = api_servicio
+    httpx.post(url, headers=cab, json={"accion": "prueba.inmutable", "resultado": "ok"})
+    cambio = httpx.patch(f"{url}?accion=eq.prueba.inmutable", headers=cab, json={"username": "alterado"})
+    borrado = httpx.delete(f"{url}?accion=eq.prueba.inmutable", headers=cab)
+    assert cambio.status_code in (401, 403), cambio.text
+    assert borrado.status_code in (401, 403), borrado.text
+
+
+def test_auditoria_rechaza_resultados_fuera_del_catalogo(api_servicio):
+    url, cab = api_servicio
+    r = httpx.post(url, headers=cab, json={"accion": "x", "resultado": "inventado"})
+    assert r.status_code == 400, r.text

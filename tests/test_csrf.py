@@ -84,19 +84,26 @@ def con_sesion(client):
     return client.get("/perfil").status_code == 200
 
 
+def sin_auditoria(db):
+    """La auditoria registra hasta los intentos rechazados; los datos de negocio no deben cambiar."""
+    return {tabla: filas for tabla, filas in db.items() if tabla != "Auditoria"}
+
+
 # ------------------------------------------------------------ (a) sin token -> 400
 @pytest.mark.parametrize("endpoint,kwargs,usuario,datos", CASOS, ids=[c[0] for c in CASOS])
 def test_post_sin_token_da_400_y_no_cambia_nada(app_csrf, client_csrf, fake_db, endpoint, kwargs, usuario, datos):
     if usuario:
         entrar(app_csrf, client_csrf, usuario)
     url = url_de(app_csrf, endpoint, kwargs)
-    antes = copy.deepcopy(fake_db.db)
+    antes = copy.deepcopy(sin_auditoria(fake_db.db))
 
     r = client_csrf.post(url, data=datos)
 
     assert r.status_code == 400, (endpoint, r.status_code)
     assert "La página caducó" in texto(r)
-    assert fake_db.db == antes
+    assert sin_auditoria(fake_db.db) == antes
+    auditados = [e for e in fake_db.db.get("Auditoria", []) if e["accion"] == endpoint and e["estado_http"] == 400]
+    assert not auditados or auditados[-1]["resultado"] == "fallido"
     assert con_sesion(client_csrf) is bool(usuario)
 
 
@@ -106,11 +113,11 @@ def test_todas_las_rutas_con_post_estan_cubiertas(app_csrf):
 
 
 def test_token_invalido_da_400(app_csrf, client_csrf, fake_db):
-    antes = copy.deepcopy(fake_db.db)
+    antes = copy.deepcopy(sin_auditoria(fake_db.db))
     r = client_csrf.post("/login", data={"nombreUsuario": "admin", "password": CLAVES["admin"],
                                          "csrf_token": "token-falso"})
     assert r.status_code == 400 and "La página caducó" in texto(r)
-    assert fake_db.db == antes
+    assert sin_auditoria(fake_db.db) == antes
 
 
 def test_pagina_400_sin_sesion_enlaza_al_login(client_csrf):

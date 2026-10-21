@@ -61,6 +61,8 @@ NAV_ITEMS = {
          "destino": "usuarios.listar", "activo_en": ("usuarios",)},
         {"etiqueta": "Ejercicios", "icono": "fa-solid fa-dumbbell",
          "destino": "ejercicios.listar", "activo_en": ("ejercicios",)},
+        {"etiqueta": "Auditoría", "icono": "fa-solid fa-clipboard-list",
+         "destino": "auditoria.listar", "activo_en": ("auditoria",)},
     ],
 }
 

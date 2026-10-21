@@ -30,6 +30,9 @@ def create_app() -> Flask:
     from app.context import register_context
     register_context(aplicacion)
 
+    from app.auditoria import register_auditoria
+    register_auditoria(aplicacion)
+
     from app.blueprints import register_blueprints
     register_blueprints(aplicacion)
 

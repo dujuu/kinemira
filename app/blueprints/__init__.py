@@ -1,9 +1,9 @@
 """Blueprints de la aplicacion, uno por area funcional."""
 
-from app.blueprints import (admin, auth, ejercicios, errores, kine, legacy, pacientes, perfil, rutinas,
+from app.blueprints import (admin, auditoria, auth, ejercicios, errores, kine, legacy, pacientes, perfil, rutinas,
                             sesiones, usuarios, vision)
 
-BLUEPRINTS = (auth, perfil, errores, admin, usuarios, ejercicios, kine, pacientes, sesiones, rutinas,
+BLUEPRINTS = (auth, perfil, errores, admin, auditoria, usuarios, ejercicios, kine, pacientes, sesiones, rutinas,
               vision, legacy)
 
 

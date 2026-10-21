@@ -4,6 +4,7 @@ import logging
 
 from flask import abort, flash, render_template, url_for
 
+from app.auditoria import marcar_paciente
 from app.auth import puede_acceder_rutina, puede_acceder_sesion
 from app.constants import EVALUACIONES, GENEROS, MSG_CARGA_ERROR, OBJETIVOS_RUTINA
 from app.repositories import get_repo
@@ -33,6 +34,7 @@ def sesion_autorizada(id_sesion):
     sesion = get_repo().get_sesion(id_sesion)
     if sesion is None:
         abort(404)
+    marcar_paciente(sesion.get("fk_id_paciente"))
     if not puede_acceder_sesion(id_sesion):
         abort(403)
     return sesion
@@ -42,6 +44,7 @@ def rutina_autorizada(id_rutina):
     rutina = get_repo().get_rutina(id_rutina)
     if rutina is None:
         abort(404)
+    marcar_paciente(rutina.get("fk_id_paciente"))
     if not puede_acceder_rutina(id_rutina):
         abort(403)
     return rutina

@@ -7,6 +7,7 @@ todo lo que toca (configuracion, repositorio inyectado ).
 
 import os
 import sys
+from datetime import datetime, timezone
 from types import SimpleNamespace
 
 import pytest
@@ -48,9 +49,22 @@ class _Consulta:
     def __init__(self, db, tabla):
         self.db, self.tabla = db, tabla
         self.filtros, self.op, self.payload = [], "select", None
+        self.rangos, self.ventana, self.contar, self.orden = [], None, False, []
 
-    def select(self, *_):
-        self.op = "select"
+    def select(self, *_, count=None):
+        self.op, self.contar = "select", count == "exact"
+        return self
+
+    def gte(self, k, v):
+        self.rangos.append((k, "gte", v))
+        return self
+
+    def lt(self, k, v):
+        self.rangos.append((k, "lt", v))
+        return self
+
+    def range(self, desde, hasta):
+        self.ventana = (desde, hasta)
         return self
 
     def eq(self, k, v):
@@ -66,10 +80,11 @@ class _Consulta:
     def limit(self, _n):
         return self
 
-    def order(self, _k, **_kw):
+    def order(self, k, desc=False, **_kw):
+        self.orden.append((k, desc))
         return self
 
-    def insert(self, fila):
+    def insert(self, fila, **_kw):
         self.op, self.payload = "insert", fila
         return self
 
@@ -93,6 +108,8 @@ class _Consulta:
                 nueva.setdefault("debe_cambiar_password", False)
                 nueva.setdefault("creado_en", "2026-10-03T12:00:00+00:00")
                 nueva.setdefault("ultimo_acceso", None)
+            if self.tabla == "Auditoria":  # default now() de la columna
+                nueva.setdefault("ocurrido_en", datetime.now(timezone.utc).isoformat())
             filas.append(nueva)
             return SimpleNamespace(data=[dict(nueva)])
         if self.op == "update":
@@ -106,7 +123,15 @@ class _Consulta:
                     for hija in ("Sesiones", "Rutinas"):
                         self.db[hija] = [h for h in self.db.get(hija, []) if h.get("fk_id_paciente") != f[pk]]
             return SimpleNamespace(data=[dict(f) for f in sel])
-        return SimpleNamespace(data=[dict(f) for f in sel])
+        for k, op, v in self.rangos:
+            sel = [f for f in sel if (str(f.get(k)) >= str(v) if op == "gte" else str(f.get(k)) < str(v))]
+        total = len(sel)
+        if self.tabla == "Auditoria":
+            for k, desc in reversed(self.orden):
+                sel = sorted(sel, key=lambda f: f.get(k) or 0, reverse=desc)
+        if self.ventana:
+            sel = sel[self.ventana[0]:self.ventana[1] + 1]
+        return SimpleNamespace(data=[dict(f) for f in sel], count=total if self.contar else None)
 
 
 class FakeSupabase:
@@ -267,3 +292,14 @@ def admin(login_as):
 
 def texto(respuesta):
     return respuesta.get_data(as_text=True)
+
+
+@pytest.fixture
+def con_limite(app):
+    """Activa Flask-Limiter (apagado en el resto de los tests) y limpia contadores."""
+    from app.extensions import limiter
+    limiter.enabled = True
+    limiter.reset()
+    yield app
+    limiter.reset()
+    limiter.enabled = False
