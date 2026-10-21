@@ -40,4 +40,4 @@ class NumeroField(FloatField):
             super().process_formdata([v.strip().replace(",", ".") for v in valuelist])
         except ValueError:
             self.data = None
-            raise ValueError(self.msg_invalido)
+            raise ValueError(self.msg_invalido) from None
