@@ -613,3 +613,12 @@ anterior (Bootstrap suelto, fondo animado, varios `h1`, alertas propias). Ahora 
   horizontal a 360 px ni a 768 px (páginas de ejercicios, edición, cámara, auditoría,
   usuarios e inicio de administrador). **No se probó con una cámara real** (pide permiso
   del navegador): la parte en vivo solo se comprobó a nivel de estructura y ids.
+
+## 2026-10-21 — Rama renombrada: `proyecto4-senama` → `proyecto4-hogar-de-cristo`
+
+SENAMA fue el cliente del proyecto de 2023, no el de Proyecto 4 (Hogar de Cristo). Se
+renombró con la función de GitHub (`branches/.../rename`), que conserva el historial y
+redirige las URL de la rama vieja; el commit no cambió (`6da656a`). No había PR abiertos
+ni protección de rama, y el CI (`proyecto4-*`) sigue disparándose con el nombre nuevo.
+Quien tenga el repo clonado debe actualizar su copia:
+`git fetch --prune && git branch -m proyecto4-senama proyecto4-hogar-de-cristo && git branch -u origin/proyecto4-hogar-de-cristo`.

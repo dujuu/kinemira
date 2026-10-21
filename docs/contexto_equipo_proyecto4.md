@@ -30,7 +30,8 @@ Nacional del Adulto Mayor de Chile). Juan lo retomó como base de curso:
 **Ubicación del código:**
 `GerontoApp-Modular/GerontoApp-Modular/` (repo git propio, independiente de
 la carpeta raíz `proyectoVision/`, que no está bajo git). Rama actual:
-`proyecto4-senama` (creada desde `feature/mejoras-cv-y-registro`, que ya
+`proyecto4-hogar-de-cristo` (antes `proyecto4-senama`; renombrada el 2026-10-21 porque
+SENAMA ya no es el cliente. Creada desde `feature/mejoras-cv-y-registro`, que ya
 incluye todo el cierre de CV). Historial real: un solo commit grande
 (`c623dec`) junta todo el trabajo de CV — no se separó en commits finos
 porque el diff ya estaba aplanado al comitear.
@@ -183,7 +184,7 @@ Se redactó un documento formal (PDF, 4 páginas) con este contenido:
 **Por qué importa para el trabajo de ahora**: el plan de 4 meses define el
 orden real de las próximas tareas técnicas (mes 1 = persistencia de
 evaluaciones + seguridad de cuentas es lo próximo, no CV nuevo). Si se
-retoma la rama `proyecto4-senama`, el criterio de tono para cualquier
+retoma la rama `proyecto4-hogar-de-cristo`, el criterio de tono para cualquier
 documento dirigido a SENAMA o al profesor es el mismo que se usó acá: sin
 autoría personal, sin defenderse, citando siempre biblioteca/protocolo/
 paper en vez de reclamar mérito individual.
