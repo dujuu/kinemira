@@ -1,6 +1,7 @@
 """Regresiones de seguridad de configuracion y de acceso a datos."""
 
 import os
+import re
 import subprocess
 import sys
 
@@ -196,3 +197,57 @@ def test_settings_exige_la_clave_de_servicio(monkeypatch):
 def test_settings_no_expone_secretos_en_repr():
     from app.settings import get_settings
     assert get_settings().flask_secret_key.get_secret_value() not in repr(get_settings())
+
+
+# --------------------------------------------- CSP estricta (sin estilos en linea)
+def _archivos(base, extensiones):
+    for carpeta, _, nombres in os.walk(os.path.join(RAIZ, "app", base)):
+        if os.sep + "vendor" in carpeta:
+            continue
+        for nombre in nombres:
+            if nombre.endswith(extensiones):
+                yield os.path.join(carpeta, nombre)
+
+
+def test_csp_no_permite_estilos_en_linea_ni_origenes_externos(client):
+    csp = client.get("/login").headers["Content-Security-Policy"]
+    assert "'unsafe-inline'" not in csp and "'unsafe-eval'" not in csp
+    assert "http" not in csp  # ningun CDN: todo sale de 'self'
+
+
+def test_plantillas_sin_atributos_style_ni_bloques_style():
+    infractores = []
+    for ruta in _archivos("templates", (".html",)):
+        texto = open(ruta, encoding="utf-8").read()
+        if re.search(r"\sstyle\s*=", texto) or "<style" in texto:
+            infractores.append(os.path.relpath(ruta, RAIZ))
+    assert not infractores, f"Estilos en linea (los bloquea la CSP): {infractores}"
+
+
+def test_javascript_no_escribe_estilos_que_la_csp_bloquea():
+    infractores = []
+    for ruta in _archivos("static/js", (".js",)):
+        if ruta.endswith(".min.js"):
+            continue
+        texto = open(ruta, encoding="utf-8").read()
+        if re.search(r"setAttribute\(\s*['\"]style|\.style\.cssText|style\s*=\s*['\"]", texto):
+            infractores.append(os.path.relpath(ruta, RAIZ))
+    assert not infractores, infractores
+
+
+def test_plantillas_y_css_no_cargan_recursos_externos():
+    externos = []
+    patron = re.compile(r"(?:src|href)=\"https?://|url\(\s*['\"]?https?://|@import\s+url\(\s*['\"]?https?://")
+    for ruta in [*_archivos("templates", (".html",)), *_archivos("static/css", (".css",))]:
+        if patron.search(open(ruta, encoding="utf-8").read()):
+            externos.append(os.path.relpath(ruta, RAIZ))
+    assert not externos, externos
+
+
+def test_bibliotecas_de_terceros_se_sirven_localmente(client):
+    html = client.get("/login").get_data(as_text=True)
+    for ruta in ("vendor/bootstrap/bootstrap.min.css", "vendor/fontawesome/css/all.min.css",
+                 "vendor/bootstrap/bootstrap.bundle.min.js"):
+        assert ruta in html
+        assert client.get(f"/static/{ruta}").status_code == 200
+    assert client.get("/static/vendor/fontawesome/webfonts/fa-solid-900.woff2").status_code == 200

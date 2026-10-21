@@ -2,104 +2,13 @@
 
 {% block title %}Retroalimentación en tiempo real{% endblock %}
 
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/camara.css') }}">
+{% endblock %}
+
 {% block body %}
-<style>
-  /*
-    MEJORA VISUAL: el video, el overlay del esqueleto y el HUD (marcador,
-    estado, ángulo) se apilan como capas absolutas dentro de un mismo
-    "escenario" de proporción fija, para que no salte el layout cuando
-    todavía no hay imagen y para poder pasar todo el bloque a pantalla
-    completa de una sola vez (modo paciente).
-  */
-  .escenario {
-    position: relative;
-    width: 100%;
-    max-width: 960px;
-    aspect-ratio: 4 / 3;
-    background: #10141a;
-    border-radius: 1rem;
-    overflow: hidden;
-    box-shadow: 0 10px 30px rgba(0, 0, 0, .25);
-  }
-  .escenario-capa {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    /* `contain` deja bandas si la cámara no es 4:3; el overlay replica esta
-       misma geometría por JS para que el esqueleto calce con el video. */
-    object-fit: contain;
-  }
-  #canvasOverlay { pointer-events: none; }
-
-  .hud {
-    position: absolute;
-    left: 0; right: 0;
-    display: flex;
-    align-items: center;
-    gap: .75rem;
-    padding: .75rem 1rem;
-    pointer-events: none;   /* el HUD no debe bloquear clics sobre el video */
-  }
-  .hud-arriba { top: 0; }
-  .hud-abajo { bottom: 0; flex-direction: column; align-items: stretch; gap: .3rem; }
-  .hud button { pointer-events: auto; }
-
-  .marcador {
-    background: rgba(0, 0, 0, .6);
-    color: #fff;
-    border-radius: .75rem;
-    padding: .25rem .9rem;
-    display: flex;
-    align-items: baseline;
-    gap: .4rem;
-  }
-  .marcador-num {
-    font-size: 2.6rem;
-    font-weight: 700;
-    line-height: 1;
-    /* Cifras de ancho fijo: sin esto el marcador "salta" al pasar de 9 a 10. */
-    font-variant-numeric: tabular-nums;
-  }
-  .marcador-lbl { font-size: .85rem; opacity: .8; text-transform: uppercase; letter-spacing: .05em; }
-  .marcador.pulso { animation: pulso .45s ease; }
-  @keyframes pulso { 0% { transform: scale(1); } 40% { transform: scale(1.18); } 100% { transform: scale(1); } }
-
-  .estado-pill {
-    flex: 1;
-    background: rgba(0, 0, 0, .6);
-    color: #fff;
-    border-radius: 2rem;
-    padding: .4rem 1rem;
-    display: flex;
-    align-items: center;
-    gap: .5rem;
-    font-size: 1.05rem;
-  }
-  .semaforo { width: .9rem; height: .9rem; border-radius: 50%; flex: 0 0 auto; transition: background-color .2s; }
-  .semaforo.gris { background: #adb5bd; }
-  .semaforo.rojo { background: #dc3545; }
-  .semaforo.amarillo { background: #ffc107; }
-  .semaforo.verde { background: #28a745; }
-
-  .gauge { height: .6rem; background: rgba(255, 255, 255, .25); border-radius: 1rem; overflow: hidden; }
-  .gauge-barra { height: 100%; width: 0%; background: linear-gradient(90deg, #28a745, #ffc107); transition: width .12s linear; }
-  .gauge-txt { color: #fff; font-size: 1rem; text-align: right; text-shadow: 0 1px 3px rgba(0, 0, 0, .9); }
-
-  .flash-rep { position: absolute; inset: 0; background: #28a745; opacity: 0; pointer-events: none; }
-  .flash-rep.on { animation: flash .45s ease; }
-  @keyframes flash { 0% { opacity: .35; } 100% { opacity: 0; } }
-
-  /* Modo paciente: en pantalla completa todo el texto crece para que sea
-     legible a la distancia a la que se para el adulto mayor. */
-  .escenario:fullscreen { border-radius: 0; max-width: none; height: 100%; aspect-ratio: auto; }
-  .escenario:fullscreen .marcador-num { font-size: 5rem; }
-  .escenario:fullscreen .marcador-lbl { font-size: 1.2rem; }
-  .escenario:fullscreen .estado-pill { font-size: 1.8rem; }
-  .escenario:fullscreen .gauge-txt { font-size: 1.5rem; }
-</style>
 <div class="container fondo">
-  <nav class="m-1" style="--bs-breadcrumb-divider: '>';">
+  <nav class="m-1 breadcrumb-flecha">
     <ol class="breadcrumb">
         <li class="breadcrumb-item"><a href="{{ url_for('kine.inicio') }}"><i class="fa-solid fa-home"></i></a></li>
         <li class="breadcrumb-item active">Retroalimentación en tiempo real</li>
@@ -121,7 +30,7 @@
         (ver informe de Requisitos, sección 4). El video de tutorial
         cambia según el ejercicio elegido en el selector.
       -->
-      <select id="selectorEjercicio" class="form-select form-select-lg mb-2" style="max-width: 320px;">
+      <select id="selectorEjercicio" class="form-select form-select-lg mb-2 selector-ancho">
         <option value="squat">Sentadilla</option>
         <option value="pushup">Flexión de brazos</option>
         <option value="sit_to_stand">Sentarse y pararse (sit-to-stand)</option>
@@ -138,7 +47,7 @@
         al menos una vez, por eso el botón "Detectar cámaras".
       -->
       <div class="d-flex align-items-center gap-2 mb-2 flex-wrap">
-        <select id="selectorCamara" class="form-select form-select-lg" style="max-width: 320px;">
+        <select id="selectorCamara" class="form-select form-select-lg selector-ancho">
           <option value="">Cámara predeterminada</option>
         </select>
         <button id="botonActualizarCamaras" class="btn btn-outline-secondary" type="button">
@@ -176,7 +85,7 @@
         </div>
       </div>
 
-      <div id="RTR" style="display: none">
+      <div id="RTR" hidden>
         <h1 class="fw-bold fs-2" id="tituloEjercicio">Sentadilla</h1>
 
         <!--
@@ -185,7 +94,7 @@
           `canvasEntrada` sigue oculto: es solo el buffer del que se saca el
           JPEG que se manda al servidor, no algo que el usuario deba ver.
         -->
-        <canvas id="canvasEntrada" style="display:none;"></canvas>
+        <canvas id="canvasEntrada" hidden></canvas>
 
         <!--
           ESCENARIO: tres capas superpuestas del mismo tamaño.
@@ -201,7 +110,7 @@
         <div id="escenarioVideo" class="escenario mx-auto">
           <video id="camaraLocal" autoplay playsinline muted class="escenario-capa"></video>
           <canvas id="canvasOverlay" class="escenario-capa"></canvas>
-          <img id="imagenProcesada" class="escenario-capa" alt="Retroalimentación de cámara" style="display:none;">
+          <img id="imagenProcesada" class="escenario-capa" alt="Retroalimentación de cámara" hidden>
 
           <div class="hud hud-arriba">
             <div class="marcador" id="marcador">
@@ -266,7 +175,7 @@
 
       <div id="videoTutorial">
         <h1>Video tutorial</h1>
-        <video id="videoTutorialPlayer" controls width="800" height="600" style="display: block; max-width: 100%;">
+        <video id="videoTutorialPlayer" controls width="800" height="600" class="video-tutorial">
             <source id="videoTutorialSource" src="{{ url_for('static', filename='videos/squat2.mp4') }}" type="video/mp4">
         </video>
         <!--
@@ -275,7 +184,7 @@
           app/static/videos/) — se muestra este aviso en vez de un video
           equivocado o roto.
         -->
-        <p id="videoTutorialAviso" class="text-muted" style="display:none;">
+        <p id="videoTutorialAviso" class="text-muted" hidden>
           Video tutorial pendiente de grabar para este ejercicio.
         </p>
       </div>
@@ -327,19 +236,19 @@
     if (src) {
       videoTutorialSource.src = src;
       videoTutorialPlayer.load();
-      videoTutorialPlayer.style.display = 'block';
-      videoTutorialAviso.style.display = 'none';
+      videoTutorialPlayer.hidden = false;
+      videoTutorialAviso.hidden = true;
     } else {
       videoTutorialPlayer.pause();
-      videoTutorialPlayer.style.display = 'none';
-      videoTutorialAviso.style.display = 'block';
+      videoTutorialPlayer.hidden = true;
+      videoTutorialAviso.hidden = false;
     }
   }
 
   toggleButton.addEventListener('click', function () {
-    const mostrandoEnVivo = vistaEnVivo.style.display !== 'none';
-    vistaEnVivo.style.display = mostrandoEnVivo ? 'none' : 'block';
-    vistaTutorial.style.display = mostrandoEnVivo ? 'block' : 'none';
+    const mostrandoEnVivo = !vistaEnVivo.hidden;
+    vistaEnVivo.hidden = mostrandoEnVivo;
+    vistaTutorial.hidden = !mostrandoEnVivo;
     toggleButton.textContent = mostrandoEnVivo ? 'Ver retroalimentación en vivo' : 'Ver video tutorial';
   });
 

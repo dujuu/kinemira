@@ -469,9 +469,9 @@
     // <video> local y se dibuja encima; sin overlay se muestra el <img> con
     // el frame anotado que manda el servidor.
     modoOverlayActivo = !checkboxOverlay || checkboxOverlay.checked;
-    video.style.display = modoOverlayActivo ? "" : "none";
-    canvasOverlay.style.display = modoOverlayActivo ? "" : "none";
-    imagenSalida.style.display = modoOverlayActivo ? "none" : "";
+    video.hidden = !modoOverlayActivo;
+    canvasOverlay.hidden = !modoOverlayActivo;
+    imagenSalida.hidden = modoOverlayActivo;
 
     // OPTIMIZACIÓN DE FLUIDEZ: valores "ideal" (no "exact"/"max") para que
     // cualquier cámara (webcam integrada, Obsbot, etc.) pueda elegir el modo

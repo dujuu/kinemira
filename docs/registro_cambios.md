@@ -409,8 +409,8 @@ Bibliotecas existentes, sin código propio para lo que ya resuelven:
 - **Flask-Talisman 1.1.0**: CSP (scripts solo de `self`, jsDelivr, kit de Font
   Awesome o con nonce; sin `unsafe-inline` en scripts; `object-src 'none'`,
   `frame-ancestors 'none'`), X-Frame-Options, Referrer-Policy y
-  Permissions-Policy (cámara solo propia). `style-src` conserva `'unsafe-inline'`
-  porque las plantillas usan atributos `style=`: deuda conocida.
+  Permissions-Policy (cámara solo propia). (`style-src` conservó `'unsafe-inline'`
+  hasta la entrada «CSP estricta» de más abajo.)
   `FORZAR_HTTPS=true` activa redirección, HSTS y cookies Secure.
 - Cookies de sesión HttpOnly + SameSite=Lax; `session_protection="strong"`;
   sesión de 8 h; páginas con sesión con `Cache-Control: no-store`.
@@ -423,8 +423,7 @@ Bibliotecas existentes, sin código propio para lo que ya resuelven:
   inyectado fue bloqueado; el 5.º intento de login recibió 429.
 - Tests: 432 pasan (+7 que requieren Supabase local).
 - Aviso: `seed.sql` trae `admin/admin123` y `kine/kine123`; no usar fuera de desarrollo.
-- Pendiente: auditoría de accesos a fichas, bandit y pip-audit en el CI (HT-04),
-  quitar `style=` de las plantillas para endurecer `style-src`.
+- Pendiente: auditoría de accesos a fichas.
 
 ## 2026-10-21 — HT-03 (pruebas del motor de visión) y HT-04 (integración continua)
 
@@ -477,3 +476,28 @@ la sintaxis y se simuló localmente cada paso sin `.env`.
   de la exigencia de privacidad de 2023: es texto legal y no se modifica sin el
   cliente. `docs/Adult-Trainer_Contexto_Equipo.pdf` es la versión PDF del documento
   de contexto y sigue con el texto anterior hasta regenerarla.
+
+## 2026-10-21 — CSP estricta: sin estilos en línea ni recursos externos
+
+Se pagó la deuda de los `style=`: `style-src` ya no admite `'unsafe-inline'` y
+ninguna directiva admite orígenes externos (`default-src 'self'`).
+
+- Los 10 atributos `style=` y el bloque `<style>` de `cam.html` pasaron a CSS
+  (`static/css/camara.css`, clases `breadcrumb-flecha`, `selector-ancho`,
+  `video-tutorial`). El mostrar/ocultar de la cámara usa el atributo estándar
+  `hidden` en vez de `style.display`; el medidor de ángulo sigue con la API CSSOM
+  (`el.style.width = …`), que la CSP permite.
+- **Bootstrap 5.3.2 y Font Awesome Free 6.7.2 se sirven desde `static/vendor/`**
+  (ver su `README.md`): el kit de Font Awesome inyecta `<style>` desde JS y
+  obligaba a mantener `'unsafe-inline'`. Los archivos de Bootstrap se verificaron
+  contra los hashes SRI que ya declaraba la plantilla. Efecto adicional: la app
+  funciona sin internet, que importa para un despliegue local.
+- Se eliminó la regla `.four_zero_four_bg` (imagen de dribbble.com, sin uso).
+- Verificado en Chrome: 0 recursos externos, 0 atributos `style`, íconos y menús
+  funcionan, el botón de alternar vistas y el selector de ejercicio también; el
+  navegador bloquea un `style=` y un `<style>` inyectados y permite la API CSSOM.
+- Tests: bloque «CSP estricta» en `tests/test_seguridad.py` (plantillas sin
+  `style=`/`<style>`, JS sin escritura de estilos, sin URL externas en
+  plantillas ni CSS, bibliotecas servidas localmente).
+- Contrapartida: `pip-audit` no audita estas bibliotecas; actualizarlas a mano y
+  revisar sus avisos de seguridad (queda anotado en `static/vendor/README.md`).

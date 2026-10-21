@@ -13,20 +13,18 @@ from werkzeug.middleware.proxy_fix import ProxyFix
 from app.extensions import limiter, login_manager, talisman
 from app.settings import Settings
 
-_CDN = "https://cdn.jsdelivr.net"
-_FONT_AWESOME = ["https://kit.fontawesome.com", "https://ka-f.fontawesome.com"]
-
-# style-src admite 'unsafe-inline' porque las plantillas usan atributos style=
-# (un nonce no los cubre). Los scripts, en cambio, solo corren si vienen de
-# 'self', del CDN de Bootstrap/Font Awesome, o llevan el nonce de la peticion.
+# Todo se sirve desde el propio servidor (Bootstrap y Font Awesome en
+# static/vendor): no se permite ningun origen externo. Ni scripts ni estilos en
+# linea: los scripts en linea solo corren con el nonce de la peticion y los
+# estilos van en archivos CSS (los atributos style= no estan permitidos).
 CSP = {
     "default-src": "'self'",
-    "script-src": ["'self'", _CDN, _FONT_AWESOME[0]],
-    "style-src": ["'self'", "'unsafe-inline'", _CDN, _FONT_AWESOME[1]],
-    "font-src": ["'self'", "data:", _FONT_AWESOME[1]],
-    "img-src": ["'self'", "data:", "blob:", "https://cdn.dribbble.com"],
-    "media-src": ["'self'", "blob:", "https:"],
-    "connect-src": ["'self'", _FONT_AWESOME[1]],
+    "script-src": "'self'",
+    "style-src": "'self'",
+    "font-src": "'self'",
+    "img-src": ["'self'", "data:", "blob:"],
+    "media-src": ["'self'", "blob:"],
+    "connect-src": "'self'",
     "object-src": "'none'",
     "base-uri": "'self'",
     "form-action": "'self'",
