@@ -2,12 +2,13 @@
 
 import logging
 
-from flask import Blueprint, flash, redirect, render_template, request, session, url_for
+from flask import Blueprint, current_app, flash, redirect, render_template, request, session, url_for
 from flask_login import current_user, login_required, logout_user
 
 from app import forms
 from app.auth import MAX_LARGO_PASSWORD, MSG_PASSWORD_LARGA, hash_password, validate_password_policy, verify_and_upgrade
 from app.constants import MSG_GUARDADO_ERROR, MSG_PASSWORD_TEMPORAL, MSG_REVISA
+from app.extensions import limiter
 from app.forms.usuarios import PerfilForm
 from app.repositories import get_repo
 
@@ -68,6 +69,7 @@ def _errores_cambio_password(fila, actual, nueva, repite):
 
 @bp.route("/perfil/contrasena", methods=["POST"])
 @login_required
+@limiter.limit(lambda: current_app.config["LIMITE_CAMBIO_PASSWORD"])
 def cambiar_password():
     repo = get_repo()
     fila = repo.get_usuario(current_user.id)

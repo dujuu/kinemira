@@ -21,11 +21,13 @@ def test_socketio_no_acepta_cualquier_origen():
 
 
 def test_origenes_extra_se_leen_del_entorno(monkeypatch):
-    from app.extensions import origenes_permitidos
+    from app.settings import Settings
+    base = {"_env_file": None, "flask_secret_key": "x" * 40, "supabase_url": "http://x",
+            "supabase_service_role_key": "k"}
     monkeypatch.delenv("ALLOWED_ORIGINS", raising=False)
-    assert origenes_permitidos() is None
+    assert Settings(**base).allowed_origins == []
     monkeypatch.setenv("ALLOWED_ORIGINS", "https://a.cl, https://b.cl")
-    assert origenes_permitidos() == ["https://a.cl", "https://b.cl"]
+    assert Settings(**base).allowed_origins == ["https://a.cl", "https://b.cl"]
 
 
 def test_punto_de_entrada_no_activa_depurador_por_defecto():
@@ -69,3 +71,128 @@ def test_anon_key_no_lee_ni_escribe_datos(tabla):
     escritura = httpx.post(f"{url}/rest/v1/{tabla}", headers=cab, json={})
     assert lectura.status_code in (401, 403), lectura.text
     assert escritura.status_code in (401, 403), escritura.text
+
+
+# ----------------------------------------------------------------- Limiter
+@pytest.fixture
+def con_limite(app):
+    """Activa Flask-Limiter (apagado en el resto de los tests) y limpia contadores."""
+    from app.extensions import limiter
+    limiter.enabled = True
+    limiter.reset()
+    yield app
+    limiter.reset()
+    limiter.enabled = False
+
+
+def _intentar(client, usuario="kinea", clave="mala-clave1", **cab):
+    return client.post("/login", data={"nombreUsuario": usuario, "password": clave}, **cab)
+
+
+def test_login_se_bloquea_tras_demasiados_intentos_por_ip(con_limite, client):
+    codigos = [_intentar(client).status_code for _ in range(7)]
+    assert codigos[:5] == [200] * 5
+    assert codigos[5] == 429
+
+
+def test_login_bloqueado_incluso_con_la_clave_correcta(con_limite, client):
+    for _ in range(6):
+        _intentar(client)
+    assert _intentar(client, clave="kinea12345").status_code == 429
+
+
+def test_bloqueo_responde_con_retry_after_y_pagina_en_espanol(con_limite, client):
+    for _ in range(5):
+        _intentar(client)
+    r = _intentar(client)
+    assert r.status_code == 429
+    assert int(r.headers["Retry-After"]) > 0
+    assert "Demasiados intentos" in r.get_data(as_text=True)
+
+
+def test_limite_por_usuario_frena_ataque_desde_varias_ips(con_limite, client):
+    for i in range(20):
+        r = _intentar(client, environ_overrides={"REMOTE_ADDR": f"10.0.{i // 250}.{i % 250 + 1}"})
+        assert r.status_code == 200
+    r = _intentar(client, environ_overrides={"REMOTE_ADDR": "10.9.9.9"})
+    assert r.status_code == 429
+
+
+def test_usuarios_distintos_no_se_bloquean_entre_si(con_limite, client):
+    for _ in range(5):
+        _intentar(client, "kinea")
+    assert _intentar(client, "kineb", environ_overrides={"REMOTE_ADDR": "10.1.1.1"}).status_code == 200
+
+
+def test_archivos_estaticos_no_cuentan_para_el_limite(con_limite, client):
+    for _ in range(5):
+        _intentar(client)
+    assert client.get("/static/css/styles.css").status_code == 200
+
+
+# ---------------------------------------------------------------- Talisman
+def test_cabeceras_de_seguridad_en_el_login(client):
+    r = client.get("/login")
+    h = r.headers
+    assert h["X-Frame-Options"] == "DENY"
+    assert h["X-Content-Type-Options"] == "nosniff"
+    assert h["Referrer-Policy"] == "strict-origin-when-cross-origin"
+    assert "camera=(self)" in h["Permissions-Policy"]
+    assert "microphone=()" in h["Permissions-Policy"]
+    assert "Strict-Transport-Security" not in h  # solo con FORZAR_HTTPS
+
+
+def test_csp_restringe_scripts_y_prohibe_embeber(client):
+    csp = client.get("/login").headers["Content-Security-Policy"]
+    assert "object-src 'none'" in csp
+    assert "frame-ancestors 'none'" in csp
+    assert "base-uri 'self'" in csp
+    script = next(d for d in csp.split(";") if d.strip().startswith("script-src"))
+    assert "'unsafe-inline'" not in script and "'unsafe-eval'" not in script
+    assert "'nonce-" in script
+
+
+def test_script_en_linea_de_la_camara_lleva_nonce(login_as):
+    from flask import url_for
+
+    from app import app as flask_app
+    with flask_app.test_request_context():
+        url = url_for("vision.camara")
+    r = login_as("kinea").get(url)
+    html = r.get_data(as_text=True)
+    nonce = r.headers["Content-Security-Policy"].split("'nonce-")[1].split("'")[0]
+    assert f'<script nonce="{nonce}">' in html
+
+
+def test_paginas_con_sesion_no_se_guardan_en_cache(login_as):
+    r = login_as("kinea").get("/perfil")
+    assert r.headers["Cache-Control"] == "no-store"
+
+
+def test_cookie_de_sesion_httponly_samesite(client):
+    r = client.post("/login", data={"nombreUsuario": "kinea", "password": "kinea12345"})
+    cookie = next(c for c in r.headers.getlist("Set-Cookie") if c.startswith("session="))
+    assert "HttpOnly" in cookie and "SameSite=Lax" in cookie
+
+
+# ---------------------------------------------------------------- Settings
+def test_settings_rechaza_clave_secreta_corta():
+    from pydantic import ValidationError
+
+    from app.settings import Settings
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None, flask_secret_key="corta", supabase_url="http://x", supabase_service_role_key="k")
+
+
+def test_settings_exige_la_clave_de_servicio(monkeypatch):
+    monkeypatch.delenv("SUPABASE_SERVICE_ROLE_KEY")
+    from pydantic import ValidationError
+
+    from app.settings import Settings
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None, flask_secret_key="x" * 40, supabase_url="http://x")
+
+
+def test_settings_no_expone_secretos_en_repr():
+    from app.settings import get_settings
+    assert get_settings().flask_secret_key.get_secret_value() not in repr(get_settings())

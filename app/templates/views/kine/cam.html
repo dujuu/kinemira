@@ -290,7 +290,7 @@
 
 <script src="{{ url_for('static', filename='js/socket.io.min.js') }}"></script>
 <script src="{{ url_for('static', filename='js/camara.js') }}"></script>
-<script>
+<script nonce="{{ csp_nonce() }}">
   // Restaurado del original: alternar entre el video tutorial y la
   // retroalimentación en vivo con el mismo botón toggle.
   const toggleButton = document.getElementById('toggleButton');

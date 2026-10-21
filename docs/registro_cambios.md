@@ -389,12 +389,39 @@ datos; ahora 401.
 - La app usa `SUPABASE_SERVICE_ROLE_KEY` (solo servidor; reemplaza a
   `SUPABASE_KEY`). Actualizar el `.env` de cada equipo: `supabase status`.
 - `app.py`: sin depurador de Werkzeug ni bind a `0.0.0.0` por defecto
-  (`FLASK_DEBUG=1`, `APP_HOST`). Se eliminó `config.py` (clave secreta en el código).
+  (`FLASK_DEBUG=true`, `APP_HOST`). Se eliminó `config.py` (clave secreta en el código).
 - Contenedor servido con gunicorn (`gthread`, 1 worker: las sesiones de cámara
   viven en memoria) y puerto publicado solo en 127.0.0.1.
 - Socket.IO acepta solo el mismo origen (`ALLOWED_ORIGINS` para ampliar).
   Verificado: origen ajeno → 400.
 - `tests/test_seguridad.py`: 11 pruebas; las de integración se saltan si no hay
   Supabase local (`SUPABASE_ANON_KEY` en el entorno).
-- Pendiente de este bloque: Flask-Limiter, Flask-Talisman (cabeceras y cookies),
-  pydantic-settings, auditoría de accesos, bandit y pip-audit en el CI.
+
+## 2026-10-21 — Seguridad (2): límite de intentos, cabeceras y configuración validada
+
+Bibliotecas existentes, sin código propio para lo que ya resuelven:
+
+- **Flask-Limiter 4.1.1**: `/login` limita por IP (5/min, 30/h) y por nombre de
+  usuario (20/h, frena el ataque repartido en varias IP sin bloquear la cuenta
+  tras pocos errores); cambio de contraseña 10/h; global 300/min; estáticos
+  exentos. Responde 429 con `Retry-After` y página propia. Almacenamiento en
+  memoria (1 worker); con más de uno, `RATELIMIT_STORAGE_URI=redis://…`.
+- **Flask-Talisman 1.1.0**: CSP (scripts solo de `self`, jsDelivr, kit de Font
+  Awesome o con nonce; sin `unsafe-inline` en scripts; `object-src 'none'`,
+  `frame-ancestors 'none'`), X-Frame-Options, Referrer-Policy y
+  Permissions-Policy (cámara solo propia). `style-src` conserva `'unsafe-inline'`
+  porque las plantillas usan atributos `style=`: deuda conocida.
+  `FORZAR_HTTPS=true` activa redirección, HSTS y cookies Secure.
+- Cookies de sesión HttpOnly + SameSite=Lax; `session_protection="strong"`;
+  sesión de 8 h; páginas con sesión con `Cache-Control: no-store`.
+- **pydantic-settings 2.16.1** (`app/settings.py`): configuración tipada que
+  valida al arrancar (clave secreta ≥ 32 caracteres, claves obligatorias,
+  secretos como `SecretStr`). Los tests fijan su propia configuración en
+  `conftest.py` y ya no leen el `.env`.
+- Verificado en navegador real (Chrome, app con gunicorn): login, Bootstrap, Font
+  Awesome, página de cámara y WebSocket sin violaciones de CSP; un `<script>`
+  inyectado fue bloqueado; el 5.º intento de login recibió 429.
+- Tests: 432 pasan (+7 que requieren Supabase local).
+- Aviso: `seed.sql` trae `admin/admin123` y `kine/kine123`; no usar fuera de desarrollo.
+- Pendiente: auditoría de accesos a fichas, bandit y pip-audit en el CI (HT-04),
+  quitar `style=` de las plantillas para endurecer `style-src`.

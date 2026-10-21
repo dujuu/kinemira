@@ -2,12 +2,13 @@
 
 import logging
 
-from flask import Blueprint, flash, redirect, render_template, request, url_for
+from flask import Blueprint, current_app, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_user, logout_user
 
 from app.auth import MAX_LARGO_PASSWORD, check_password, hash_password, safe_next_url, verify_and_upgrade
 from app.constants import (MSG_CREDENCIALES, MSG_CUENTA_DESACTIVADA, MSG_LOGIN_ERROR, MSG_ROL_INVALIDO,
                            ROLES)
+from app.extensions import limiter
 from app.models import usuario_desde_fila
 from app.repositories import get_repo
 from app.utils.web import home_url
@@ -52,7 +53,16 @@ def _credenciales_validas(repo, username, password):
     return None, None
 
 
+def _clave_usuario():
+    return "usuario:" + (request.form.get("nombreUsuario") or "").strip().lower()[:100]
+
+
+# Dos frenos a la fuerza bruta: por IP (rapido) y por nombre de usuario (frena
+# el ataque repartido en muchas IPs sin dejar fuera a la cuenta tras unos pocos
+# errores). Los limites vienen de la configuracion.
 @bp.route("/login", methods=["GET", "POST"])
+@limiter.limit(lambda: current_app.config["LIMITE_LOGIN_IP"], methods=["POST"])
+@limiter.limit(lambda: current_app.config["LIMITE_LOGIN_USUARIO"], methods=["POST"], key_func=_clave_usuario)
 def login():
     if current_user.is_authenticated:
         return redirect(home_url(getattr(current_user, "rol", None)))

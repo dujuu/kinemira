@@ -45,3 +45,9 @@ def method_not_allowed(e):
 @bp.app_errorhandler(500)
 def server_error(e):
     return _pagina("500", 500)
+
+
+@bp.app_errorhandler(429)
+def too_many_requests(e):
+    cuerpo, codigo = _pagina("429", 429)
+    return cuerpo, codigo, {"Retry-After": str(getattr(e, "retry_after", None) or 60)}

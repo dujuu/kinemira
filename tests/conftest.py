@@ -16,8 +16,17 @@ RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if RAIZ not in sys.path:
     sys.path.insert(0, RAIZ)
 
+# Configuracion de prueba: los tests no leen el .env real ni tocan Supabase.
+os.environ.setdefault("FLASK_SECRET_KEY", "clave-de-prueba-no-usar-en-produccion-0123456789")
+os.environ.setdefault("SUPABASE_URL", "http://127.0.0.1:54321")
+os.environ.setdefault(
+    "SUPABASE_SERVICE_ROLE_KEY",
+    "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoic2VydmljZV9yb2xlIn0.prueba",
+)
+
 from app import app as flask_app  # noqa: E402
 from app.auth import hash_password  # noqa: E402
+from app.extensions import limiter  # noqa: E402
 from app.repositories import Repositorio, set_repo  # noqa: E402
 
 # Ids y credenciales de los datos de prueba.
@@ -198,6 +207,7 @@ def _configurar_app(fake_db, monkeypatch, csrf):
     anterior = {k: flask_app.config.get(k) for k in ("TESTING", "WTF_CSRF_ENABLED", "PROPAGATE_EXCEPTIONS")}
     secreto = flask_app.secret_key
     flask_app.config.update(TESTING=True, WTF_CSRF_ENABLED=csrf)
+    limiter.enabled = False
     flask_app.secret_key = "clave-de-prueba-no-usar-en-produccion"
     set_repo(Repositorio(fake_db))
     try:

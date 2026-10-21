@@ -5,26 +5,34 @@ necesitan (modelos, eventos de WebSocket, repositorio) no dependen del objeto
 ``app`` ni crean importaciones circulares.
 """
 
-import os
-
+from flask import request
+from flask_limiter import Limiter
+from flask_limiter.util import get_remote_address
 from flask_login import LoginManager
 from flask_socketio import SocketIO
+from flask_talisman import Talisman
 from flask_wtf.csrf import CSRFProtect
 
 from supabase import Client, create_client
 
+from app.settings import get_settings
+
 csrf = CSRFProtect()
 login_manager = LoginManager()
+talisman = Talisman()
+limiter = Limiter(key_func=get_remote_address)
+
+
+@limiter.request_filter
+def _omitir_estaticos():
+    return request.endpoint == "static"
+
+
 # La camara la captura el navegador (getUserMedia) y envia los frames por
 # WebSocket; el backend nunca abre la camara (ver app/socket_events.py).
 # Sin cors_allowed_origins solo se aceptan conexiones del mismo origen; para
 # otros origenes (p. ej. un front separado) listarlos en ALLOWED_ORIGINS.
-def origenes_permitidos():
-    crudo = os.environ.get("ALLOWED_ORIGINS", "")
-    return [o.strip() for o in crudo.split(",") if o.strip()] or None
-
-
-socketio = SocketIO(async_mode="threading", cors_allowed_origins=origenes_permitidos())
+socketio = SocketIO(async_mode="threading", cors_allowed_origins=get_settings().allowed_origins or None)
 
 
 def crear_cliente_supabase() -> Client:
@@ -34,4 +42,5 @@ def crear_cliente_supabase() -> Client:
     la anon key publica no puede leer ni escribir nada (ver migracion
     20261021000000_seguridad_rls.sql). Esta clave nunca debe llegar al navegador.
     """
-    return create_client(os.environ["SUPABASE_URL"], os.environ["SUPABASE_SERVICE_ROLE_KEY"])
+    cfg = get_settings()
+    return create_client(cfg.supabase_url, cfg.supabase_service_role_key.get_secret_value())

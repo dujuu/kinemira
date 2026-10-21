@@ -1,17 +1,14 @@
 """Aplicacion Adult-Trainer: fabrica de la app Flask y registro de modulos.
 
-Las credenciales de Supabase y la clave secreta se leen de variables de entorno
-(.env, no versionado; ver .env.example).
+La configuracion se valida al arrancar (app/settings.py) desde variables de
+entorno o .env (no versionado; ver .env.example).
 """
 
-import os
-
-from dotenv import load_dotenv
 from flask import Flask
 
 from app.extensions import crear_cliente_supabase, csrf, login_manager, socketio
-
-load_dotenv()
+from app.seguridad import configurar_seguridad
+from app.settings import get_settings
 
 # Cliente compartido (lo usa el repositorio; los tests lo reemplazan con set_repo).
 supabase = crear_cliente_supabase()
@@ -19,7 +16,9 @@ supabase = crear_cliente_supabase()
 
 def create_app() -> Flask:
     aplicacion = Flask(__name__)
-    aplicacion.secret_key = os.environ["FLASK_SECRET_KEY"]
+    ajustes = get_settings()
+    aplicacion.secret_key = ajustes.flask_secret_key.get_secret_value()
+    configurar_seguridad(aplicacion, ajustes)
 
     csrf.init_app(aplicacion)
     login_manager.init_app(aplicacion)
