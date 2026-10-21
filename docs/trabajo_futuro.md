@@ -68,8 +68,8 @@ el Aporte B completo (equilibrio) quedan documentados aquí como propuesta de
 trabajo futuro, con la arquitectura ya diseñada para no partir de cero.
 
 ## Sensibilidad del conteo de flexión al detector y al umbral
-Reprocesando `push1.mp4` hoy el motor cuenta 6 y no las 4 repeticiones reales de la
-ablación: dos inmersiones poco profundas del codo quedan justo en el umbral de 90°
+`push1.mp4` tiene 4 repeticiones reales; el motor cuenta 4 en la ablación documentada,
+6 en el equipo de desarrollo y 7 en el CI. Es un defecto del motor, no del entorno: dos inmersiones poco profundas del codo quedan justo en el umbral de 90°
 (~96–100° con un entorno, ~85–92° con otro). Hace falta calibrar con más videos de
 distintos sujetos y evaluar un criterio con histéresis o un rango mínimo de
 movimiento exigido para contar. Ver `tests/vision/test_conteo_en_video.py`.
