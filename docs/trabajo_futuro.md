@@ -67,9 +67,15 @@ videos existentes del repo)**. La validación de L2/L3 con reps defectuosas y
 el Aporte B completo (equilibrio) quedan documentados aquí como propuesta de
 trabajo futuro, con la arquitectura ya diseñada para no partir de cero.
 
-## Sensibilidad del conteo de flexión al detector y al umbral
-`push1.mp4` tiene 4 repeticiones reales; el motor cuenta 4 en la ablación documentada,
-6 en el equipo de desarrollo y 7 en el CI. Es un defecto del motor, no del entorno: dos inmersiones poco profundas del codo quedan justo en el umbral de 90°
-(~96–100° con un entorno, ~85–92° con otro). Hace falta calibrar con más videos de
-distintos sujetos y evaluar un criterio con histéresis o un rango mínimo de
-movimiento exigido para contar. Ver `tests/vision/test_conteo_en_video.py`.
+## Criterio de conteo de flexiones (extensión completa) y su referencia
+`push1.mp4` no tiene «4 repeticiones reales»: es un compilado de variantes con más de
+14 flexiones (ver `docs/ablacion/push1_hoja_de_contacto.jpg`). El motor solo cuenta las
+de recorrido completo (codo ≤ 90° y de vuelta a ≥ 150°); el resultado depende del
+entorno (4, 6 o 7) porque varias flexiones bajan cerca de los 90°. No hay falsos
+positivos, pero sí repeticiones válidas sin contar cuando la persona no extiende del todo.
+
+Falta: (1) decidir con el cliente si se exige extensión completa; (2) un video propio,
+grabado a una persona, con el conteo hecho a mano por dos personas antes de calibrar;
+(3) si se afloja la regla, evaluar umbrales de histéresis sobre ese video. Referencia
+útil para el diseño: contar por prominencia de picos/valles de la señal (la lógica de
+`scipy.signal.find_peaks`) en lugar de umbrales fijos.

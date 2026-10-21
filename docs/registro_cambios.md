@@ -433,15 +433,11 @@ Bibliotecas existentes, sin código propio para lo que ya resuelven:
   y la máquina de estados de sesión con detector simulado: 36 pruebas rápidas.
 - Conteo sobre los videos reales, en la misma ruta que la app (frames a 640 px,
   timestamps de video, estados de sesión activos): `squat2.mp4` debe dar 8 exactas.
-- **Hallazgo, `push1.mp4`:** la ablación documentada da 4, pero reprocesado hoy el
-  motor da 6. Los ángulos del detector difieren de los del CSV de la ablación (media
-  3,8°, máx. 13°) y dos inmersiones poco profundas del codo (~96–100° entonces,
-  ~85–92° ahora) cruzan el umbral duro de 90°. Corriendo el propio script de ablación
-  (`scripts/ablacion_filtro.py`) también da 6. En el runner de CI de GitHub (Ubuntu,
-  Python 3.12, CPU) da **7**: son tres valores según el entorno (4, 6 y 7). Es un
-  defecto real del motor, no del entorno: sobrecuenta flexiones. El test exacto
-  (`== 4`) queda como `xfail` documentado; el test que sí se exige acota entre 4 y 8
-  (no pierde reales ni vuelve el desborde de 14 sin filtro). Ver `docs/trabajo_futuro.md`.
+- **Hallazgo, `push1.mp4`:** el conteo varía con el entorno (4 en la ablación
+  documentada, 6 en el equipo de desarrollo y en Docker, 7 en el runner de CI) porque
+  varias flexiones bajan justo cerca del umbral de 90°. *(La primera versión de esta
+  entrada lo llamaba «defecto de sobreconteo»; era un diagnóstico equivocado, corregido
+  en la entrada «push1.mp4: la referencia de 4 repeticiones no era válida».)*
 - **Hallazgo, sentadilla sin filtro:** da 7, no 8. Sin OneEuro el ángulo de cadera
   oscila, la postura inicial se valida en el frame ~49 y la primera repetición
   (frame ~42) ya pasó. Con filtro se arma en el frame ~8. Está cubierto por un test.
@@ -450,8 +446,8 @@ Bibliotecas existentes, sin código propio para lo que ya resuelven:
 `calidad` (ruff, bandit severidad media+, pip-audit), `pruebas` (cobertura; 69 %),
 `vision` (videos reales) y `base-de-datos` (Supabase local: la anon key no debe
 leer ni escribir). Permisos mínimos (`contents: read`). `ruff.toml` selecciona solo
-reglas de corrección. El workflow **no se ha ejecutado aún en GitHub**; se validó
-la sintaxis y se simuló localmente cada paso sin `.env`.
+reglas de corrección. Se validó la sintaxis, se simuló cada paso sin `.env` y el
+workflow ya corre y pasa en GitHub.
 - **pip-audit encontró vulnerabilidades en las versiones fijadas** y se actualizaron:
   Werkzeug 3.1.9, PyJWT 2.15.0, Pillow 13.0.0, cryptography 50.0.0, idna 3.15,
   certifi 2026.10.19, anyio 4.14.2, h2 4.4.1, multidict 6.9.1. Sin tocar OpenCV,
@@ -548,3 +544,38 @@ que ayuda a demostrarlo (datos de salud, Ley 19.628 y Ley 21.719).
 - La escritura es síncrona (una inserción por petición auditada).
 - La base local de desarrollo conserva dos filas de prueba que ya no se pueden borrar
   (efecto buscado de la tabla de solo agregar).
+
+## 2026-10-21 — push1.mp4: la referencia de «4 repeticiones» no era válida
+
+Se investigó el supuesto «sobreconteo de flexiones» del CI. **Resultó ser lo contrario:
+el motor subcuenta, y el valor de referencia de 4 estaba mal.** No se modificó el motor.
+
+- **Qué hay en el video** (hoja de contacto cada 0,5 s, `docs/ablacion/push1_hoja_de_contacto.jpg`):
+  es un compilado de variantes (carteles «Narrow», «Staggered», «Archer», «Hand Release
+  Push Ups»). Los primeros ~185 cuadros son la persona arrodillada hablando a cámara.
+  Después hay **más de 14 flexiones** (fondos visibles en los cuadros ~210, 240, 270, 315,
+  345, 390, 575, 615, 654, 696, 767, 870, 885, 930, 945, 975, 990, 1005).
+- **Precisión del motor: ninguna repetición contada es falsa.** Cada uno de los 6 ciclos
+  que cuenta contiene al menos un fondo real (13 en total). Los dos «extra» de este
+  entorno (cuadros 654 y 696/767) son flexiones reales, de ~86° de codo.
+- **El motor subcuenta por diseño:** cierra una repetición solo si el codo vuelve a
+  ≥ 150° (extensión completa). La persona encadena flexiones sin extender del todo (picos
+  de 117–147° entre una y otra), así que varias flexiones válidas quedan fuera: en los
+  cuadros 190–403 hay ~6 flexiones y se cuenta 1; en 850–1010 hay ~8 y se cuentan 2.
+- **Por qué la referencia de 4 era engañosa:** `scripts/verificar_conteo.py` arma el
+  montaje solo con los fondos que el propio motor detectó, así que comprueba que lo
+  detectado sea real (precisión), no que no falte nada (cobertura). «4 flexiones reales»
+  nunca se contó sobre el video.
+- **Lo que sigue siendo válido:** la reducción de jitter del filtro (19–50 %) y que sin
+  filtro el conteo se infla con falsos positivos (14); y el 8 de `squat2.mp4`, que sí se
+  verificó a mano (8 sentadillas profundas con extensión completa; `squat2_hoja_de_contacto.jpg`).
+- **Decisión pendiente (clínica, no técnica):** ¿una flexión sin extensión completa del
+  codo cuenta? Exigirla es defendible en rehabilitación (rango completo); aflojarla
+  (p. ej. subir la tolerancia a ~120–130°) cuenta más flexiones pero acepta repeticiones
+  parciales. Cualquiera de las dos exige calibrar con más sujetos y que el cliente la defina.
+- Tests: se retiró el `xfail` que afirmaba un sobreconteo inexistente. Ahora se exige
+  que el conteo quede entre 4 y 8, que no se cuente nada en la introducción arrodillado
+  y que las flexiones de mayor recorrido sigan contándose.
+- **Documentos que repiten la cifra y conviene revisar:** `docs/ablacion/resultados.md`,
+  `docs/ablacion/analisis_l2_l3.md` (con nota de corrección) y, fuera de este repositorio,
+  los generadores del paper y de las presentaciones de cierre en `proyectoVision/paper/`.

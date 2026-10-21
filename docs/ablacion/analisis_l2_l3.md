@@ -28,6 +28,11 @@ sensibilidad real).
 
 ## push1.mp4 — 4 repeticiones reales
 
+> **Corrección (2026-10-21).** El video contiene más de 14 flexiones; las 4 de esta tabla
+> son las que el motor contó con extensión completa, y todas son reales. La calibración
+> de L2/L3 que sigue es válida *sobre esas 4*, pero no sobre «todas las flexiones del
+> video». Ver `push1_hoja_de_contacto.jpg` y `docs/registro_cambios.md`.
+
 | rep | rango (°) | vel. máx (°/s) | asimetría máx (°) | resultado |
 |---|---|---|---|---|
 | 1 | 138.6 | 319.7 | 129.5 | MOVIMIENTO BRUSCO, ASIMETRÍA |

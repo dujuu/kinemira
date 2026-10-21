@@ -5,15 +5,20 @@ maquina de estados de sesion -> contador. Son la red de seguridad de la
 congelacion de versiones (docs/registro_cambios.md): si actualizar OpenCV,
 MediaPipe o el modelo cambia el conteo, fallan.
 
-Valores de referencia (conteo visual, docs/ablacion/resultados.md):
-  squat2.mp4 -> 8 sentadillas     push1.mp4 -> 4 flexiones
+Referencias, verificadas viendo el video cuadro a cuadro (hojas de contacto en
+docs/ablacion/*_hoja_de_contacto.jpg), no a partir de lo que el motor detecta:
+
+  squat2.mp4 -> 8 sentadillas profundas, con extension completa entre una y otra.
+  push1.mp4  -> NO tiene un conteo unico: es un compilado de variantes ("Narrow",
+                "Staggered", "Archer", "Hand Release") con mas de 14 flexiones, la
+                persona encadena repeticiones sin extender del todo el codo y los
+                primeros ~185 cuadros son una introduccion arrodillado. Ver abajo.
 """
 
-import pytest
 
 
 SENTADILLAS_REALES = 8
-FLEXIONES_REALES = 4
+FLEXIONES_COMPLETAS_MINIMAS = 4  # cota inferior estable entre entornos, no el total del video
 
 
 # ------------------------------------------------------------- squat2.mp4
@@ -42,28 +47,31 @@ def test_sentadilla_sin_filtro_puede_perder_la_primera_repeticion_pero_no_invent
 
 
 # -------------------------------------------------------------- push1.mp4
-@pytest.mark.xfail(
-    reason="Defecto conocido: sobrecuenta flexiones. push1.mp4 da 4 en la ablacion documentada, 6 en el "
-           "equipo de desarrollo y 7 en el runner de CI (Ubuntu, Python 3.12). Dos o tres inmersiones poco "
-           "profundas del codo cruzan el umbral duro de 90 grados segun el ruido del detector; el conteo "
-           "depende del entorno. Ver docs/trabajo_futuro.md.",
-    strict=False,
-)
-def test_flexion_cuenta_exactamente_las_4_reales(flexion):
-    assert flexion.cuenta_final == FLEXIONES_REALES
+def test_flexion_solo_cuenta_recorrido_completo_y_no_inventa_repeticiones(flexion):
+    """El motor cuenta una flexion cuando el codo baja a <= 90 y vuelve a >= 150
+    grados (recorrido completo). En push1.mp4 eso da entre 4 y 7 segun el entorno
+    (4 en la ablacion documentada, 6 en el equipo de desarrollo, 7 en el CI),
+    porque varias flexiones bajan justo cerca de 90 grados.
 
-
-def test_flexion_no_pierde_las_reales_ni_se_desborda(flexion):
-    """Cota que si debe cumplirse en cualquier entorno: ninguna repeticion real
-    se pierde (>= 4) y no vuelve el desborde del conteo sin filtro (14)."""
+    NO es un sobreconteo: cada repeticion contada contiene al menos un fondo real
+    de flexion (verificado a mano). Al contrario, el video tiene mas de 14 y el
+    motor cuenta pocas porque la persona encadena repeticiones sin extender el codo
+    hasta 150 grados (picos de 117-147): son flexiones validas que no cumplen la
+    regla de extension completa. Cambiar esa regla es una decision clinica, no un
+    arreglo de errores; ver docs/trabajo_futuro.md."""
     assert flexion.frames == 1016
-    assert FLEXIONES_REALES <= flexion.cuenta_final <= 8
+    assert 4 <= flexion.cuenta_final <= 8
+
+
+def test_flexion_no_cuenta_nada_durante_la_introduccion_arrodillado(flexion):
+    """Los primeros ~185 cuadros son la persona arrodillada hablando a camara."""
+    assert all(frame > 185 for frame, _, _ in flexion.repeticiones)
 
 
 def test_flexion_las_repeticiones_profundas_no_se_pierden(flexion):
-    """Las 4 reales tienen rango de codo >= ~90 grados; ninguna debe faltar."""
+    """Las de mayor recorrido (rango de codo >= ~85 grados) deben seguir contandose."""
     profundas = [r for _, _, r in flexion.repeticiones if r is not None and r >= 85]
-    assert len(profundas) >= FLEXIONES_REALES
+    assert len(profundas) >= FLEXIONES_COMPLETAS_MINIMAS
 
 
 def test_flexion_el_conteo_arranca_solo_con_la_postura_validada(flexion):

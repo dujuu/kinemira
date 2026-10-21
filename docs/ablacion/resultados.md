@@ -54,7 +54,14 @@ ortogonal a este experimento). CSV por frame en esta misma carpeta.
     (#101) es la fase de preparación (persona arrodillada acomodándose) —
     que en la app real **L6 excluiría** porque la sesión no estaría armada;
     en este harness se contó solo porque se fuerza CONTANDO para aislar L1.
-  - Conclusión: **el número real de flexiones es 4** y el filtro lo recupera
+  > **Corrección (2026-10-21).** La verificación visual de arriba revisó solo los fondos
+  > que el motor había detectado, así que prueba que lo detectado es real, no cuántas
+  > flexiones hay. Viendo el video completo (`push1_hoja_de_contacto.jpg`) hay más de 14
+  > flexiones: el motor cuenta pocas porque exige extensión completa del codo y la persona
+  > encadena repeticiones sin extender. «El número real es 4» no es correcto; lo que sí se
+  > sostiene es que el filtro elimina el inflado por jitter (14 → 4 en ese entorno) sin
+  > introducir repeticiones falsas. Detalle en `docs/registro_cambios.md`.
+  - Conclusión (original, ver la corrección anterior): **el número real de flexiones es 4** y el filtro lo recupera
     eliminando ~10-12 falsos positivos por jitter. La figura
     `push1_crudo_vs_filtrado.png` muestra esos picos espurios de la señal
     cruda que el filtro suprime.
