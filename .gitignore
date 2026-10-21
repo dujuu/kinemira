@@ -3,3 +3,6 @@ __pycache__/
 venv/
 .env
 app/models/*.task
+.coverage
+.pytest_cache/
+.ruff_cache/
