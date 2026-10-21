@@ -425,3 +425,35 @@ Bibliotecas existentes, sin código propio para lo que ya resuelven:
 - Aviso: `seed.sql` trae `admin/admin123` y `kine/kine123`; no usar fuera de desarrollo.
 - Pendiente: auditoría de accesos a fichas, bandit y pip-audit en el CI (HT-04),
   quitar `style=` de las plantillas para endurecer `style-src`.
+
+## 2026-10-21 — HT-03 (pruebas del motor de visión) y HT-04 (integración continua)
+
+**HT-03.** `tests/vision/` (pytest, marcador `vision` para lo lento):
+- Filtro OneEuro y suavizado de landmarks, ley de cosenos (incluidos los casos que
+  antes rompían `on_frame`), calidad de repetición (L2), selección de persona (L5),
+  y la máquina de estados de sesión con detector simulado: 36 pruebas rápidas.
+- Conteo sobre los videos reales, en la misma ruta que la app (frames a 640 px,
+  timestamps de video, estados de sesión activos): `squat2.mp4` debe dar 8 exactas.
+- **Hallazgo, `push1.mp4`:** la ablación documentada da 4, pero reprocesado hoy el
+  motor da 6. Los ángulos del detector difieren de los del CSV de la ablación (media
+  3,8°, máx. 13°) y dos inmersiones poco profundas del codo (~96–100° entonces,
+  ~85–92° ahora) cruzan el umbral duro de 90°. Corriendo el propio script de ablación
+  (`scripts/ablacion_filtro.py`) también da 6. El test acepta 4–6 y lo explica; no se
+  fijó 4 porque hoy no se reproduce. El conteo de flexión es sensible al detector y
+  al umbral: revisar con más videos (ver `docs/trabajo_futuro.md`).
+- **Hallazgo, sentadilla sin filtro:** da 7, no 8. Sin OneEuro el ángulo de cadera
+  oscila, la postura inicial se valida en el frame ~49 y la primera repetición
+  (frame ~42) ya pasó. Con filtro se arma en el frame ~8. Está cubierto por un test.
+
+**HT-04.** `.github/workflows/ci.yml` (Python 3.12, como la imagen Docker), 4 jobs:
+`calidad` (ruff, bandit severidad media+, pip-audit), `pruebas` (cobertura; 69 %),
+`vision` (videos reales) y `base-de-datos` (Supabase local: la anon key no debe
+leer ni escribir). Permisos mínimos (`contents: read`). `ruff.toml` selecciona solo
+reglas de corrección. El workflow **no se ha ejecutado aún en GitHub**; se validó
+la sintaxis y se simuló localmente cada paso sin `.env`.
+- **pip-audit encontró vulnerabilidades en las versiones fijadas** y se actualizaron:
+  Werkzeug 3.1.9, PyJWT 2.15.0, Pillow 13.0.0, cryptography 50.0.0, idna 3.15,
+  certifi 2026.10.19, anyio 4.14.2, h2 4.4.1, multidict 6.9.1. Sin tocar OpenCV,
+  MediaPipe ni NumPy; se repitieron las pruebas de video con el resultado igual.
+- Bandit: solo 6 avisos de severidad baja (falsos positivos por la palabra
+  "contraseña" en mensajes), fuera del umbral del CI.
