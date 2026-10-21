@@ -20,8 +20,10 @@ Nacional del Adulto Mayor de Chile). Juan lo retomó como base de curso:
 - **Etapa 1 — ramo de Visión Computacional** (cerrada el 2026-07-29): aporte
   centrado en mejorar la parte de CV del sistema heredado. Es la etapa que
   se describe en la sección 2.
-- **Etapa actual — Proyecto 4** (desde 2026-08-17, mismo profesor, **cliente
-  real SENAMA**, horizonte de **4 meses**): alcance mucho más amplio — ya no
+- **Etapa actual — Proyecto 4** (del 2026-08-17 al 2026-12-14, 17 semanas,
+  mismo profesor, **cliente real: Hogar de Cristo**, Programa Más Adultos
+  Mayores Autovalentes; SENAMA fue el cliente del proyecto de 2023, no el de
+  esta etapa): alcance mucho más amplio — ya no
   solo CV, sino el sistema completo (backend, funcionalidades, UX). Es donde
   estamos parados ahora, ver sección 4.
 
@@ -126,8 +128,16 @@ multi-persona.
 
 ## 4. Lo último que se pidió hacer (para saber qué se está moviendo en la otra rama)
 
-Con la apertura de Proyecto 4 (2026-08-17, cliente real SENAMA, 4 meses,
-alcance ampliado a sistema completo), lo primero que se hizo fue una
+> **Corrección (2026-10-21).** Esta sección recoge el plan inicial y quedó
+> superada en dos puntos: (1) el cliente de Proyecto 4 es **Hogar de Cristo**,
+> no SENAMA (SENAMA fue el cliente del proyecto de 2023); (2) el ramo dura
+> **17 semanas** (2026-08-17 a 2026-12-14), no 4 meses, y el plan vigente es
+> el backlog por sprints y el Documento de Requisitos firmado del repositorio
+> de documentos. Donde abajo dice «SENAMA» como cliente de esta etapa o «plan
+> de 4 meses», léase así. Se conserva el texto por su valor histórico.
+
+Con la apertura de Proyecto 4 (2026-08-17, cliente real Hogar de Cristo,
+17 semanas hasta el 2026-12-14, alcance ampliado a sistema completo), lo primero que se hizo fue una
 **auditoría honesta** del sistema heredado contra lo que el informe de 2023
 comprometió a SENAMA, y se generó un documento formal para la primera
 reunión con el cliente:

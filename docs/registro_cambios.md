@@ -457,3 +457,21 @@ la sintaxis y se simuló localmente cada paso sin `.env`.
   MediaPipe ni NumPy; se repitieron las pruebas de video con el resultado igual.
 - Bandit: solo 6 avisos de severidad baja (falsos positivos por la palabra
   "contraseña" en mensajes), fuera del umbral del CI.
+
+## 2026-10-21 — Marca: Hogar de Cristo como cliente de Proyecto 4
+
+- La interfaz ya mostraba Hogar de Cristo (`BRAND_DEFAULT` en `app/context.py`:
+  nombre, pie y enlace); se agregó `tests/test_marca.py` para que no vuelva a
+  aparecer SENAMA en las páginas.
+- `docs/contexto_equipo_proyecto4.md`: el cliente de esta etapa y el plazo (17
+  semanas, 17/08–14/12/2026) quedaron corregidos, con una nota en la sección 4
+  porque el plan de 4 meses que describe está superado. SENAMA se conserva donde
+  es históricamente correcto: cliente del proyecto de 2023 y promotor del
+  Programa Otago en Chile.
+- `app/functions.py`: un comentario ("mismo público SENAMA" → "público objetivo").
+  Solo comentario; el motor no cambia.
+- Pendiente del cliente: logo y favicon (`brand.logo`/`brand.favicon` en `None`
+  hasta que los entregue). `TerminosYCondiciones.txt` nombra a SENAMA como parte
+  de la exigencia de privacidad de 2023: es texto legal y no se modifica sin el
+  cliente. `docs/Adult-Trainer_Contexto_Equipo.pdf` es la versión PDF del documento
+  de contexto y sigue con el texto anterior hasta regenerarla.

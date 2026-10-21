@@ -190,7 +190,7 @@ SIT_TO_STAND_DE_PIE_GRADOS = 160.0               # de pie: cadera extendida (cue
 # APORTE DE VISIÓN COMPUTACIONAL — nueva postura terapéutica: extensión de
 # rodilla sentado ("knee extension"), otro ejercicio de fuerza del mismo
 # Programa de Ejercicios Otago (ver justificación de sit-to-stand arriba;
-# misma fuente, mismo público SENAMA).
+# misma fuente, mismo público objetivo).
 #
 # Reutiliza el ángulo de RODILLA que `_procesar_squat` ya calculaba (ley de
 # cosenos sobre cadera-rodilla-tobillo) pero descartaba — solo se usaba para
