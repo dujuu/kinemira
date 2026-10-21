@@ -117,7 +117,7 @@ def test_usuarios_distintos_no_se_bloquean_entre_si(con_limite, client):
 def test_archivos_estaticos_no_cuentan_para_el_limite(con_limite, client):
     for _ in range(5):
         _intentar(client)
-    assert client.get("/static/css/styles.css").status_code == 200
+    assert client.get("/static/css/tokens.css").status_code == 200
 
 
 # ---------------------------------------------------------------- Talisman

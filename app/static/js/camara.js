@@ -700,9 +700,12 @@
 
     // `mensaje` lo arma el backend según el estado de la sesión (L5/L6:
     // "Colócate en la posición inicial...", "Más de una persona...", etc.).
-    estadoTexto.textContent = data.detectado
+    // Solo se reescribe cuando cambia: el texto está en una región aria-live y
+    // reescribirlo en cada frame haría que el lector de pantalla lo repita.
+    const textoEstado = data.detectado
       ? (data.mensaje || "Persona detectada")
       : (data.mensaje || "No se detecta a la persona en cámara");
+    if (estadoTexto.textContent !== textoEstado) estadoTexto.textContent = textoEstado;
     semaforoEstado.className = "semaforo " + claseSemaforo(data);
 
     // Voz: los errores de forma (seguridad del adulto mayor) tienen
@@ -739,9 +742,11 @@
       badges.push(["bg-info text-dark", "Más de una persona; se evalúa a la más cercana"]);
     }
 
-    alertasContenedor.innerHTML = badges
+    // Igual que el estado: región aria-live, se reescribe solo si cambió.
+    const html = badges
       .map(([clase, texto]) => `<span class="badge ${clase} fs-6 p-2">${texto}</span>`)
       .join("");
+    if (alertasContenedor.innerHTML !== html) alertasContenedor.innerHTML = html;
   }
 
   checkboxFiltro.addEventListener("change", () => {

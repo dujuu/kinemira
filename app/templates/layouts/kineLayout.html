@@ -1,5 +1,0 @@
-{# Wrapper delgado sobre layouts/base.html para las vistas de kinesiólogo (bloques: title, body).
-   auto_flash=false: las vistas heredadas pintan sus propios .alert; quitar al migrarlas. #}
-{% extends "layouts/base.html" %}
-{% set auto_flash = false %}
-{% block body_class %}text-center fondo{% endblock %}

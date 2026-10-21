@@ -579,3 +579,37 @@ el motor subcuenta, y el valor de referencia de 4 estaba mal.** No se modificó 
 - **Documentos que repiten la cifra y conviene revisar:** `docs/ablacion/resultados.md`,
   `docs/ablacion/analisis_l2_l3.md` (con nota de corrección) y, fuera de este repositorio,
   los generadores del paper y de las presentaciones de cierre en `proyectoVision/paper/`.
+
+## 2026-10-21 — Deuda visual: ejercicios y cámara al sistema de diseño
+
+`listarEjercicios.html`, `editarEjercicio.html` y `cam.html` seguían con el diseño
+anterior (Bootstrap suelto, fondo animado, varios `h1`, alertas propias). Ahora usan
+`layouts/base.html` y los componentes del sistema (`page_header`, `form_field`,
+`data_table`, `confirm_modal`).
+
+- **Ejercicios:** formulario compartido `_formEjercicio.html` (alta y edición); los
+  errores salen junto al campo y conservan lo escrito (antes: aviso + redirección que
+  perdía lo digitado); mensajes de éxito (antes «eliminado» salía como alerta roja).
+  Tabla responsiva con tarjetas en móvil.
+- **Dos errores reales corregidos en el camino:** (1) editar un ejercicio **reiniciaba
+  su limitación a 1** porque el formulario la enviaba fija; ahora se conserva; (2) las
+  listas «Elige una dificultad/tipo» enviaban ese texto como valor si no se elegía nada;
+  ahora van vacías. Los valores antiguos fuera del catálogo («Fuerza», «Básico» del
+  seed) se conservan como opción en vez de perderse al guardar. El formulario ya no
+  envía el autor (el servidor lo ignoraba).
+- **Cámara:** un solo `h1` (había tres), todos los controles con etiqueta (el selector de
+  ejercicio y de cámara no la tenían), botón de pantalla completa con nombre accesible,
+  estado y alertas en regiones `aria-live`. `camara.js` solo reescribe el estado y las
+  alertas cuando cambian: antes lo hacía en cada frame y un lector de pantalla lo habría
+  repetido sin parar. Los ids que usa el JS no cambiaron.
+- **Limpieza:** se eliminaron `kineLayout`/`adminLayout` y la opción `auto_flash`, los
+  tres CSS heredados (`styles.css`, `404.css`, `footer.css`; todos sus selectores estaban
+  sin uso) y diez imágenes de `static/assets/` sin ninguna referencia (incluidos los
+  logos de SENAMA). Siguen en el historial de git.
+- **Barra de navegación:** al sumar «Auditoría» el administrador tenía 4 ítems y el menú
+  de usuario desbordaba ~23 px a 774 px de ancho; en tablet ahora solo se muestra el
+  avatar (el nombre sigue en el `aria-label`).
+- Verificado en Chrome: las tres pantallas y el alternador de vistas; sin desborde
+  horizontal a 360 px ni a 768 px (páginas de ejercicios, edición, cámara, auditoría,
+  usuarios e inicio de administrador). **No se probó con una cámara real** (pide permiso
+  del navegador): la parte en vivo solo se comprobó a nivel de estructura y ids.

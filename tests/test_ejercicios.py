@@ -48,3 +48,56 @@ def test_eliminar(admin, fake_db):
     r = admin.post("/eliminar_ejercicio/9")
     assert r.status_code == 302
     assert all(e["id"] != 9 for e in fake_db.rows("Ejercicios"))
+
+
+# ------------------------------------------------ rediseño (sistema de diseño)
+def test_las_tres_pantallas_tienen_un_solo_h1(admin):
+    for ruta in ("/listar_ejercicios", "/editar_ejercicio/9", "/video_template"):
+        assert texto(admin.get(ruta)).count("<h1") == 1, ruta
+
+
+def test_alta_invalida_marca_el_campo_y_conserva_lo_escrito(admin, fake_db):
+    antes = len(fake_db.rows("Ejercicios"))
+    r = admin.post("/listar_ejercicios", data={**EJERCICIO, "nombre": " ", "descripcion": "texto que no se pierde"})
+    html = texto(r)
+    assert r.status_code == 200 and len(fake_db.rows("Ejercicios")) == antes
+    assert 'aria-invalid="true"' in html and "Ingresa el nombre del ejercicio." in html
+    assert "texto que no se pierde" in html
+
+
+def test_alta_correcta_avisa_con_mensaje_de_exito(admin):
+    r = admin.post("/listar_ejercicios", data=EJERCICIO, follow_redirects=True)
+    assert "creado" in texto(r)
+
+
+def test_editar_conserva_la_limitacion_y_valores_fuera_del_catalogo(admin, fake_db):
+    fila = next(e for e in fake_db.rows("Ejercicios") if e["id"] == 9)
+    fila["fk_id_limitacion"] = 2
+    html = texto(admin.get("/editar_ejercicio/9"))
+    assert 'name="fkIdLimitacion" value="2"' in html          # antes se reiniciaba a 1
+    assert '<option value="fuerza" selected>fuerza</option>' in html  # dato antiguo: no se pierde
+
+
+def test_el_formulario_ya_no_envia_el_autor(admin):
+    assert "fkIdUsuario" not in texto(admin.get("/listar_ejercicios"))
+
+
+def test_eliminar_avisa_con_exito_y_no_con_alerta_roja(admin):
+    r = admin.post("/eliminar_ejercicio/9", follow_redirects=True)
+    assert "Ejercicio eliminado." in texto(r) and "alert-danger" not in texto(r).split("Ejercicio eliminado.")[0][-300:]
+
+
+def test_camara_controles_con_etiqueta_y_sin_layouts_heredados(login_as):
+    html = texto(login_as("kinea").get("/video_template"))
+    for campo in ("selectorEjercicio", "selectorCamara", "checkboxFiltro", "checkboxOverlay", "checkboxVoz"):
+        assert f'for="{campo}"' in html, campo
+    assert 'aria-label="Pantalla completa' in html
+    assert "fondo" not in html.split("<body")[1].split(">")[0]
+
+
+def test_ya_no_existen_los_layouts_ni_estilos_heredados():
+    import os
+    raiz = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    for ruta in ("templates/layouts/kineLayout.html", "templates/layouts/adminLayout.html",
+                 "static/css/styles.css", "static/css/404.css", "static/css/footer.css"):
+        assert not os.path.exists(os.path.join(raiz, "app", ruta)), ruta

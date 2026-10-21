@@ -93,7 +93,6 @@
 .escenario:fullscreen .estado-pill { font-size: 1.8rem; }
 .escenario:fullscreen .gauge-txt { font-size: 1.5rem; }
 
-/* Ayudas que reemplazan atributos style= de la plantilla. */
-.breadcrumb-flecha { --bs-breadcrumb-divider: '>'; }
-.selector-ancho { max-width: 320px; }
-.video-tutorial { display: block; max-width: 100%; }
+/* Ayudas de la plantilla (la CSP no admite atributos style=). */
+.cam-selector-camara { flex: 1 1 14rem; min-width: 0; width: auto; }
+.video-tutorial { display: block; width: 100%; max-width: 800px; height: auto; border-radius: var(--gt-radius-lg); background: #10141a; }

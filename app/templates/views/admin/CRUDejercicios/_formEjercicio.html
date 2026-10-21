@@ -1,0 +1,43 @@
+{#
+  Formulario de ejercicio (alta y edición). Se incluye con contexto.
+  Variables: accion (URL POST), valores, errores, opciones_tipo, opciones_dificultad,
+  enviar (texto del botón), url_cancelar (opcional; sin ella no hay botón Cancelar),
+  una_columna (opcional; apila todos los campos, para columnas angostas).
+  El autor no es un campo: siempre es el usuario en sesión (y no cambia al editar).
+#}
+{% from "components/form_field.html" import form_field %}
+{% set col = 'col-12' if una_columna else 'col-12 col-md-6' %}
+<form method="post" action="{{ accion }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="fkIdLimitacion" value="{{ valores.fkIdLimitacion }}">
+  <p class="gt-form-legend">Los campos con * son obligatorios.</p>
+  {{ form_field('nombre', 'Nombre del ejercicio', valor=valores.nombre, error=errores.nombre,
+                requerido=True, autocomplete='off', maxlength=100, autofocus=not errores) }}
+  <div class="row g-3">
+    <div class="{{ col }}">
+      {{ form_field('tipo', 'Tipo de ejercicio', tipo='select', valor=valores.tipo, error=errores.tipo,
+                    opciones=opciones_tipo) }}
+    </div>
+    <div class="{{ col }}">
+      {{ form_field('dificultad', 'Dificultad', tipo='select', valor=valores.dificultad, error=errores.dificultad,
+                    opciones=opciones_dificultad) }}
+    </div>
+    <div class="{{ col }}">
+      {{ form_field('grupoMuscular', 'Grupo muscular', valor=valores.grupoMuscular, error=errores.grupoMuscular,
+                    autocomplete='off', maxlength=100) }}
+    </div>
+    <div class="{{ col }}">
+      {{ form_field('equipamiento', 'Equipamiento', valor=valores.equipamiento, error=errores.equipamiento,
+                    autocomplete='off', maxlength=100) }}
+    </div>
+  </div>
+  {{ form_field('descripcion', 'Descripción', tipo='textarea', valor=valores.descripcion, error=errores.descripcion,
+                rows=3, maxlength=1000) }}
+  {{ form_field('linkVideo', 'Enlace al video de referencia', valor=valores.linkVideo, error=errores.linkVideo,
+                inputmode='url', autocomplete='off', maxlength=500,
+                atributos={'autocapitalize': 'none', 'spellcheck': 'false'}) }}
+  <div class="gt-actions-row">
+    <button type="submit" class="btn btn-primary" data-loading-text="Guardando...">{{ enviar }}</button>
+    {% if url_cancelar %}<a class="btn btn-outline-secondary" href="{{ url_cancelar }}">Cancelar</a>{% endif %}
+  </div>
+</form>

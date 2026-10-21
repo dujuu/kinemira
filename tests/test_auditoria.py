@@ -114,7 +114,7 @@ def test_ningun_evento_contiene_contrasenas_ni_cuerpos_de_formulario(client, log
 def test_archivos_estaticos_y_paginas_sin_datos_no_se_registran(login_as, client, fake_db):
     c = login_as("kinea")
     n = len(fake_db.db["Auditoria"])
-    c.get("/static/css/styles.css")
+    c.get("/static/css/tokens.css")
     c.get("/kinesiologo_main")
     c.get("/video_template")
     assert len(fake_db.db["Auditoria"]) == n

@@ -45,7 +45,7 @@
         <button class="gt-user-trigger" type="button" data-bs-toggle="dropdown" aria-expanded="false"
                 aria-label="Menú de usuario: {{ _nombre }}, {{ 'Administrador' if current_user.rol == 'Administrador' else 'Kinesiólogo' }}">
           {{ avatar(_nombre, 36) }}
-          <span class="gt-user-trigger__name" title="{{ _nombre }}">{{ _nombre }}</span>
+          <span class="gt-user-trigger__name d-none d-lg-inline" title="{{ _nombre }}">{{ _nombre }}</span>
           <i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
         </button>
         <div class="dropdown-menu dropdown-menu-end gt-user-menu">
