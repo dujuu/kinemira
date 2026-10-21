@@ -1,0 +1,40 @@
+{#
+  Región de mensajes flash (una sola por página, id="flash-region").
+  Uso (requiere "with context" solo si no pasas mensajes; get_flashed_messages es global):
+    {% from "components/flash.html" import flash_region %}
+    {{ flash_region() }}                                  (lee get_flashed_messages)
+    {{ flash_region(mensajes=[('danger', 'Texto')]) }}    (lista propia de (categoria, mensaje))
+  Parámetros: mensajes (opcional), titulo (opcional, en negrita sobre el mensaje),
+  persistente (None = automático: success se autodescarta a los 10 s, el resto no),
+  descartable (True por defecto).
+  Categorías normalizadas: success | info | warning | danger
+  ('error' -> danger, 'message' y desconocidas -> info). Máx. 3 alertas, la más reciente arriba.
+  role="alert" para danger/warning y role="status" para success/info (anuncian solos,
+  por eso el contenedor no lleva aria-live propio: evita doble anuncio).
+  El autodescarte y el cierre los resuelve static/js/ui.js (atributo data-autodismiss).
+#}
+{% macro flash_region(mensajes=None, titulo=None, persistente=None, descartable=True) -%}
+{%- set items = mensajes if mensajes is not none else get_flashed_messages(with_categories=true) -%}
+{%- set _CAT = {
+  'success': {'icono': 'fa-solid fa-circle-check', 'rol': 'status', 'prefijo': 'Éxito'},
+  'info': {'icono': 'fa-solid fa-circle-info', 'rol': 'status', 'prefijo': 'Información'},
+  'warning': {'icono': 'fa-solid fa-triangle-exclamation', 'rol': 'alert', 'prefijo': 'Advertencia'},
+  'danger': {'icono': 'fa-solid fa-circle-exclamation', 'rol': 'alert', 'prefijo': 'Error'}
+} -%}
+<div id="flash-region" class="gt-flash-region">
+{%- for categoria, mensaje in (items|list|reverse|list)[:3] -%}
+  {%- set cat = 'danger' if categoria == 'error' else (categoria if categoria in _CAT else 'info') -%}
+  {%- set autodescartar = (cat == 'success') if persistente is none else (not persistente) -%}
+  <div class="alert gt-alert gt-alert--{{ cat }}{% if descartable %} alert-dismissible{% endif %} fade show" role="{{ _CAT[cat].rol }}"{% if autodescartar %} data-autodismiss="10000"{% endif %}>
+    <i class="{{ _CAT[cat].icono }} gt-alert__icon" aria-hidden="true"></i>
+    <div class="gt-alert__body">
+      {%- if titulo %}<strong class="gt-alert__title">{{ titulo }}</strong>{% endif -%}
+      <span class="visually-hidden">{{ _CAT[cat].prefijo }}: </span>{{ mensaje }}
+    </div>
+    {%- if descartable %}
+    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar mensaje"></button>
+    {%- endif %}
+  </div>
+{%- endfor -%}
+</div>
+{%- endmacro %}

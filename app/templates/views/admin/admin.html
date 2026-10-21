@@ -1,7 +1,27 @@
-{% extends "layouts/adminLayout.html" %}
+{% extends "layouts/base.html" %}
+{% from "components/page_header.html" import page_header %}
 
-{% block title %}Menú principal{% endblock %}
+{% block title %}Inicio{% endblock %}
 
 {% block body %}
-    <h1>a</h1>
+<div class="gt-container">
+  {{ page_header('Hola, ' ~ current_user.nombre_completo, 'Elige una sección para comenzar.') }}
+  <div class="row g-4">
+    <div class="col-12 col-md-6">
+      <div class="gt-card h-100">
+        <h2 class="h4"><i class="fa-solid fa-user-gear" aria-hidden="true"></i> Usuarios</h2>
+        <p class="gt-text-muted">Crea cuentas, restablece contraseñas y desactiva accesos.</p>
+        {% if usuarios_activos is not none %}<p class="fw-semibold">{{ usuarios_activos }} usuario{{ '' if usuarios_activos == 1 else 's' }} activo{{ '' if usuarios_activos == 1 else 's' }}</p>{% endif %}
+        <a class="btn btn-primary" href="{{ url_for('usuarios.listar') }}">Ir a usuarios</a>
+      </div>
+    </div>
+    <div class="col-12 col-md-6">
+      <div class="gt-card h-100">
+        <h2 class="h4"><i class="fa-solid fa-dumbbell" aria-hidden="true"></i> Ejercicios</h2>
+        <p class="gt-text-muted">Administra el catálogo de ejercicios.</p>
+        <a class="btn btn-primary" href="{{ url_for('ejercicios.listar') }}">Ver ejercicios</a>
+      </div>
+    </div>
+  </div>
+</div>
 {% endblock %}

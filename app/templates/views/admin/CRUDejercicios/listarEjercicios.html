@@ -1,12 +1,17 @@
 {% extends "layouts/kineLayout.html" %}
 
+{% from "components/confirm_modal.html" import confirm_modal %}
+
 {% block title %}Ejercicios{% endblock %}
 
 {% block body %}
-<div class="fondo container">   
+{{ confirm_modal(id='confirmar-eliminar-ejercicio', titulo='¿Eliminar ejercicio?',
+                 cuerpo='Esta acción no se puede deshacer.', confirmar_etiqueta='Eliminar',
+                 confirmar_estilo='danger', form_action='') }}
+<div class="fondo container">
     <nav class="m-1" style="--bs-breadcrumb-divider: '>';">
         <ol class="breadcrumb">
-            <li class="breadcrumb-item"><a href="{{ url_for('administrador_main') }}"><i class="fa-solid fa-home"></i></a></li>
+            <li class="breadcrumb-item"><a href="{{ url_for('admin.inicio') }}"><i class="fa-solid fa-home"></i></a></li>
             <li class="breadcrumb-item active">Ejercicios</li>
         </ol>
     </nav>
@@ -79,7 +84,7 @@
                     <label for="linkVideo">Link de video de referencia</label>
                   </div>
                 <button class="btn btn-primary mb-3" type="submit" name="submit" value="crear"><i class="fa-solid fa-calendar-plus"></i> Crear</button>
-                <button class="btn btn-danger mb-3" type="button" id="borrarCampos"><i class="fa-solid fa-eraser"></i> Eliminar</button>   
+                <button class="btn btn-danger mb-3" type="reset"><i class="fa-solid fa-eraser" aria-hidden="true"></i> Limpiar</button>   
                 <br>
                 <div class="row">
                     {% with messages = get_flashed_messages(with_categories=true) %}
@@ -133,15 +138,15 @@
                                     role="button">
                                         <i class="fa-solid fa-pen-to-square"></i>
                                     </a>
-                                    <a 
-                                    data-bs-toggle="tooltip" data-bs-placement="bottom" title="Eliminar" 
-                                    name="deletesesion" 
-                                    id="deletesesion" 
-                                    class="btn btn-danger m-1 p-2" 
-                                    href="/eliminar_ejercicio/{{i.id}}" 
-                                    role="button">
-                                        <i class="fa-solid fa-trash-can"></i>
-                                    </a>
+                                    <button type="button"
+                                    class="btn btn-danger m-1 p-2"
+                                    data-confirm-target="#confirmar-eliminar-ejercicio"
+                                    data-confirm-title="¿Eliminar {{ i.nombre }}?"
+                                    data-confirm-body="Esta acción no se puede deshacer."
+                                    data-confirm-action="{{ url_for('ejercicios.eliminar', id_ejercicio=i.id) }}"
+                                    data-confirm-label="Eliminar">
+                                        <i class="fa-solid fa-trash-can" aria-hidden="true"></i> Eliminar
+                                    </button>
                                 </td>
                             </tr>
                         {% endfor %}
@@ -151,13 +156,4 @@
         </div>
     </div>
 </div>
-<script>
-document.getElementById("borrarCampos").addEventListener("click", function() {
-    // Selecciona los campos de entrada y establece su valor en vacío
-    document.getElementById("fecha").value = "";
-    document.getElementById("objetivo").value = "";
-    document.getElementById("comentarios").value = "";
-    document.getElementById("evaluacion").value = "";
-})
-</script>
 {% endblock %}

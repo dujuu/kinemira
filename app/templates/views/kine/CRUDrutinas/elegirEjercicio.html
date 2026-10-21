@@ -1,0 +1,28 @@
+{% extends "layouts/base.html" %}
+{% from "components/page_header.html" import page_header %}
+{% from "components/data_table.html" import data_table with context %}
+
+{% block title %}Ejercicios de la rutina{% endblock %}
+
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/paciente.css') }}">{% endblock %}
+
+{% block body %}
+<div class="gt-container">
+  {% call page_header('Ejercicios disponibles', 'Rutina: ' ~ rutina.titulo ~ '.',
+                      migas=[{'etiqueta': 'Inicio', 'url': url_for('kine.inicio')},
+                             {'etiqueta': 'Pacientes', 'url': url_for('pacientes.listar')},
+                             {'etiqueta': paciente.nombre_completo, 'url': url_ficha},
+                             {'etiqueta': 'Ejercicios'}]) %}
+    <a class="btn btn-outline-secondary" href="{{ url_ficha }}">Volver a rutinas</a>
+  {% endcall %}
+
+  <p class="gt-text-muted">Este es el catálogo de ejercicios. Asignarlos a la rutina aún no está disponible.</p>
+
+  {{ data_table(
+       columnas=[{'clave': 'nombre', 'etiqueta': 'Ejercicio'}, {'clave': 'tipo', 'etiqueta': 'Tipo'},
+                 {'clave': 'dificultad', 'etiqueta': 'Dificultad'}, {'clave': 'grupo_muscular', 'etiqueta': 'Grupo muscular'}],
+       filas=ejercicios, caption='Catálogo de ejercicios',
+       vacio={'icono': 'fa-solid fa-dumbbell', 'titulo': 'Aún no hay ejercicios en el catálogo',
+              'texto': 'Un administrador puede agregarlos desde la sección Ejercicios.'}) }}
+</div>
+{% endblock %}

@@ -1,0 +1,211 @@
+/*
+ * tokens.css - Sistema de diseño GerontoApp (fuente única de valores).
+ *
+ * Capas:
+ *   1. Primitivos  (--gt-p-*)  : valores crudos de la paleta. No se usan en componentes.
+ *   2. Semánticos  (--gt-*)    : significado de uso. Es lo único que consumen
+ *                                components.css, styles.css y las vistas.
+ *
+ * Regla: los colores literales (#hex, rgb()) viven SOLO en este archivo.
+ * Contrastes verificados con la fórmula WCAG 2.x (ver pares en comentarios).
+ * Spec: docs/ux/perfiles-usuarios.md (sección 0).
+ */
+
+:root {
+  /* ------------------------------------------------------------------
+   * 1. PRIMITIVOS
+   * ---------------------------------------------------------------- */
+
+  /* Azul de marca */
+  --gt-p-blue-900: #1f2f85;
+  --gt-p-blue-800: #26398f;
+  --gt-p-blue-700: #2e44ad;   /* primario */
+  --gt-p-blue-600: #2b66f0;   /* acento / foco */
+  --gt-p-blue-100: #e8ecfb;
+  --gt-p-blue-50:  #f4f6fd;   /* fondo de página */
+  --gt-p-blue-tint: #eaedf9;  /* hover (primario ~8% sobre blanco) */
+  --gt-p-blue-chip: #e3e8fa;
+
+  /* Cálido: SOLO acento decorativo (3.1:1 sobre blanco, no apto para texto) */
+  --gt-p-orange-500: #eb6c36;
+
+  /* Neutros (tinta azulada) */
+  --gt-p-ink-900: #1b1f3b;
+  --gt-p-ink-700: #4a4d5e;
+  --gt-p-ink-500: #5b6082;
+  --gt-p-ink-400: #8a90b5;
+  --gt-p-ink-200: #d5d8e8;
+  --gt-p-ink-100: #ececf0;
+  --gt-p-white: #ffffff;
+
+  /* Estados */
+  --gt-p-green-900: #14532d;
+  --gt-p-green-700: #1f7a4d;
+  --gt-p-green-300: #9ad3b2;
+  --gt-p-green-100: #e1f4e8;
+  --gt-p-teal-900: #145a40;
+  --gt-p-teal-100: #e3f3ee;
+  --gt-p-amber-800: #8a5a00;
+  --gt-p-amber-300: #e6c26b;
+  --gt-p-amber-100: #fff4d6;
+  --gt-p-red-800: #a31f18;
+  --gt-p-red-700: #b3261e;
+  --gt-p-red-300: #eba7a2;
+  --gt-p-red-100: #fdeceb;
+  --gt-p-blue-300: #a9b7ee;
+
+  /* Tonos de avatar (texto blanco encima, todos >= 5.3:1) */
+  --gt-p-avatar-1: #2e44ad;
+  --gt-p-avatar-2: #1f7a4d;
+  --gt-p-avatar-3: #8a4a12;
+  --gt-p-avatar-4: #6b3fa0;
+
+  /* Canal RGB del primario para el puente con Bootstrap */
+  --gt-p-blue-700-rgb: 46, 68, 173;
+  --gt-p-ink-900-rgb: 27, 31, 59;
+
+  /* Superposición del modal y sombras (con transparencia) */
+  --gt-p-scrim: rgba(27, 31, 59, 0.55);
+  --gt-p-shadow-color: rgba(27, 31, 59, 0.12);
+  --gt-p-shadow-color-strong: rgba(27, 31, 59, 0.2);
+
+  /* ------------------------------------------------------------------
+   * 2. SEMÁNTICOS: color
+   * ---------------------------------------------------------------- */
+
+  /* Marca */
+  --gt-primary: var(--gt-p-blue-700);            /* 8.3:1 sobre blanco */
+  --gt-primary-hover: var(--gt-p-blue-800);
+  --gt-primary-active: var(--gt-p-blue-900);
+  --gt-on-primary: var(--gt-p-white);
+  --gt-accent: var(--gt-p-blue-600);             /* 4.9:1 sobre blanco: foco y enlaces secundarios */
+  --gt-warm: var(--gt-p-orange-500);             /* solo decorativo, nunca texto ni único borde de foco */
+  --gt-on-warm: var(--gt-p-ink-900);             /* si se usa de fondo: 5.2:1 */
+
+  /* Superficies */
+  --gt-bg: var(--gt-p-blue-50);
+  --gt-surface: var(--gt-p-white);
+  --gt-tint: var(--gt-p-blue-tint);
+  --gt-surface-dark: var(--gt-p-blue-900);       /* pie de página */
+  --gt-on-surface-dark: var(--gt-p-white);       /* 11.6:1 */
+  --gt-scrim: var(--gt-p-scrim);
+
+  /* Texto */
+  --gt-text: var(--gt-p-ink-900);                /* 14.9:1 sobre --gt-bg */
+  --gt-text-muted: var(--gt-p-ink-500);          /* 5.7:1 sobre --gt-bg */
+  --gt-text-link: var(--gt-primary);
+  --gt-text-inverse: var(--gt-p-white);
+
+  /* Bordes */
+  --gt-border: var(--gt-p-ink-200);              /* decorativo (divisores) */
+  --gt-border-control: var(--gt-p-ink-400);      /* controles de formulario: 3.1:1 sobre blanco */
+
+  /* Estados: fg/bg >= 4.5:1; borde decorativo (el significado va en icono + texto) */
+  --gt-success-fg: var(--gt-p-green-700);        /* 4.6:1 sobre su bg */
+  --gt-success-bg: var(--gt-p-green-100);
+  --gt-success-border: var(--gt-p-green-300);
+  --gt-info-fg: var(--gt-p-blue-700);            /* 7.0:1 */
+  --gt-info-bg: var(--gt-p-blue-100);
+  --gt-info-border: var(--gt-p-blue-300);
+  --gt-warning-fg: var(--gt-p-amber-800);        /* 5.4:1 */
+  --gt-warning-bg: var(--gt-p-amber-100);
+  --gt-warning-border: var(--gt-p-amber-300);
+  --gt-danger-fg: var(--gt-p-red-700);           /* 5.7:1 */
+  --gt-danger-bg: var(--gt-p-red-100);
+  --gt-danger-border: var(--gt-p-red-300);
+  --gt-danger-solid: var(--gt-p-red-700);        /* botón danger, texto blanco 6.5:1 */
+  --gt-danger-solid-hover: var(--gt-p-red-800);
+
+  /* Chips (fg/bg >= 7:1) */
+  --gt-chip-rol-admin-bg: var(--gt-p-blue-chip);
+  --gt-chip-rol-admin-fg: var(--gt-p-blue-900);
+  --gt-chip-rol-kine-bg: var(--gt-p-teal-100);
+  --gt-chip-rol-kine-fg: var(--gt-p-teal-900);
+  --gt-chip-activo-bg: var(--gt-p-green-100);
+  --gt-chip-activo-fg: var(--gt-p-green-900);
+  --gt-chip-inactivo-bg: var(--gt-p-ink-100);
+  --gt-chip-inactivo-fg: var(--gt-p-ink-700);
+  --gt-chip-propio-bg: var(--gt-surface);
+  --gt-chip-propio-fg: var(--gt-primary);
+
+  /* Foco: anillo de 3 px, separación de 2 px */
+  --gt-focus-color: var(--gt-accent);
+  --gt-focus-color-on-dark: var(--gt-p-white);
+  --gt-focus-width: 3px;
+  --gt-focus-offset: 2px;
+
+  /* ------------------------------------------------------------------
+   * 2. SEMÁNTICOS: tipografía
+   * ---------------------------------------------------------------- */
+  --gt-font-family: "Noto Sans", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --gt-font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  --gt-font-size-base: 1rem;         /* 16 px: evita zoom automático en iOS */
+  --gt-font-size-sm: 0.875rem;       /* 14 px: mínimo permitido */
+  --gt-font-size-lg: 1.125rem;
+  --gt-font-size-xl: 1.25rem;
+  --gt-font-size-h1: 1.75rem;
+  --gt-font-size-h2: 1.375rem;
+  --gt-font-size-display: 1.25rem;   /* contraseña temporal (monoespaciada) */
+  --gt-font-weight-regular: 400;
+  --gt-font-weight-medium: 500;
+  --gt-font-weight-semibold: 600;
+  --gt-font-weight-bold: 700;
+  --gt-line-height-base: 1.5;
+  --gt-line-height-tight: 1.25;
+  --gt-measure: 60ch;                /* ancho máximo de línea de texto */
+
+  /* ------------------------------------------------------------------
+   * 2. SEMÁNTICOS: espaciado (base 4 px)
+   * ---------------------------------------------------------------- */
+  --gt-space-0: 0;
+  --gt-space-1: 0.25rem;
+  --gt-space-2: 0.5rem;
+  --gt-space-3: 0.75rem;
+  --gt-space-4: 1rem;
+  --gt-space-5: 1.5rem;
+  --gt-space-6: 2rem;
+  --gt-space-7: 3rem;
+  --gt-space-8: 4rem;
+
+  /* ------------------------------------------------------------------
+   * 2. SEMÁNTICOS: forma, sombra, tamaños
+   * ---------------------------------------------------------------- */
+  --gt-radius-sm: 0.375rem;
+  --gt-radius-md: 0.5rem;
+  --gt-radius-lg: 0.75rem;
+  --gt-radius-pill: 999px;
+  --gt-radius-round: 50%;
+
+  --gt-shadow-sm: 0 1px 2px var(--gt-p-shadow-color);
+  --gt-shadow-md: 0 4px 12px var(--gt-p-shadow-color);
+  --gt-shadow-lg: 0 12px 32px var(--gt-p-shadow-color-strong);
+
+  --gt-border-width: 1px;
+  --gt-border-width-strong: 2px;
+  --gt-indicator-height: 3px;        /* indicador de ítem activo */
+
+  --gt-target-min: 2.75rem;          /* 44 px: tamaño mínimo de objetivo táctil */
+  --gt-control-height: 3rem;         /* 48 px: inputs y botón principal */
+  --gt-row-min-height: 3.5rem;       /* 56 px: fila de tabla */
+  --gt-chip-height: 1.75rem;         /* 28 px */
+  --gt-navbar-height: 4rem;          /* 64 px */
+  --gt-logo-height: 2.5rem;
+  --gt-icon-box: 3rem;               /* círculo del icono en empty state */
+  --gt-icon-size-lg: 1.5rem;
+  --gt-menu-width: 16.25rem;         /* 260 px: panel de usuario */
+  --gt-container-max: 71.25rem;      /* 1140 px */
+  --gt-form-max: 40rem;              /* 640 px */
+  --gt-modal-max: 32.5rem;
+
+  --gt-avatar-32: 2rem;
+  --gt-avatar-36: 2.25rem;
+  --gt-avatar-48: 3rem;
+  --gt-avatar-64: 4rem;
+
+  --gt-duration-fast: 150ms;
+  --gt-duration-base: 250ms;
+
+  /* z-index */
+  --gt-z-skip: 2000;
+  --gt-z-navbar: 1030;
+}

@@ -1,26 +1,16 @@
-.fondo{    
+/* Estilos heredados de las vistas actuales. Colores desde tokens.css; el sistema nuevo vive en components.css. */
+.fondo {
     background-image: url("../assets/scattered-forcefields.svg");
-    background-size:auto;
+    background-size: auto;
     background-attachment: fixed;
     max-width: 100%;
-}
-
-.navbar {
-    background-color: #2545b1;
 }
 
 .container {
     max-width: 100%;
     max-height: 100%;
-    overflow: hidden;
-    overflow-x: hidden;
-    overflow-y: hidden;
     margin-bottom: 1em;
     position: relative;
-}
-
-.btn {
-    border: 1px solid black;
 }
 
 .perfil-max {
@@ -31,13 +21,15 @@
     display: flex;
 }
 
-.col-xl-4, .col-xl-8 {
+.equal-height > .col-xl-4,
+.equal-height > .col-xl-8 {
     flex: 1;
     display: flex;
     flex-direction: column;
 }
 
-.col-xl-4 .card, .col-xl-8 .card {
+.equal-height > .col-xl-4 .card,
+.equal-height > .col-xl-8 .card {
     flex: 1;
 }
 
@@ -45,7 +37,7 @@
     flex: 0 0 40%;
 }
 
-/*Kine.html*/
+/* Kine.html */
 .with-background {
     position: relative;
     background-size: cover;
@@ -58,10 +50,10 @@
 .with-background h1,
 .with-background p,
 .button-container a {
-    color: white;
-    padding: 5px; /* Espaciado interno para resaltar el texto */
-    border-radius: 20px; /* Bordes redondeados para resaltar el texto */
-    background-color: #ff9900;
+    color: var(--gt-text-inverse);
+    padding: 5px;
+    border-radius: 20px;
+    background-color: var(--gt-primary);
     width: fit-content;
 }
 
@@ -72,6 +64,5 @@
     left: 0;
     right: 0;
     bottom: 0;
-    background-color: rgba(0, 0, 0, 0.3); /* Color de fondo oscurecido */
+    background-color: var(--gt-scrim);
 }
-

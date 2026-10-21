@@ -1,4 +1,4 @@
-
+/* Heredado: el pie ahora vive en components.css (.gt-footer). Se conserva solo lo que usan las vistas. */
 .wrap {
     margin: 0 auto;
     position: fixed;
@@ -14,5 +14,5 @@
 }
 
 .colorFooter {
-    background-color: #2545b1;
+    background-color: var(--gt-surface-dark);
 }
