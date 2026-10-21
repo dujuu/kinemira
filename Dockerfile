@@ -43,4 +43,9 @@ RUN chmod +x app/models/descargar_modelo.sh && app/models/descargar_modelo.sh
 
 EXPOSE 5000
 
-CMD ["python", "app.py"]
+# gunicorn con hilos: un solo worker, porque las sesiones de camara viven en
+# memoria del proceso (app/socket_events.py); los hilos dan la concurrencia y
+# simple-websocket el transporte WebSocket.
+ENV APP_HOST=0.0.0.0
+CMD ["gunicorn", "--worker-class", "gthread", "--workers", "1", "--threads", "50", \
+     "--bind", "0.0.0.0:5000", "app:app"]

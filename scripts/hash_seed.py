@@ -4,7 +4,7 @@ Uso (desde la raíz del proyecto):
     venv/bin/python scripts/hash_seed.py            # simulacro, no escribe
     venv/bin/python scripts/hash_seed.py --apply    # aplica los cambios
 
-Lee SUPABASE_URL y SUPABASE_KEY del entorno o de .env. Nunca imprime
+Lee SUPABASE_URL y SUPABASE_SERVICE_ROLE_KEY del entorno o de .env. Nunca imprime
 contraseñas ni hashes. app/auth.py se carga por ruta (importlib) para no
 arrancar la aplicación Flask.
 """
@@ -46,7 +46,7 @@ def main():
 
     leer_env(RAIZ / ".env")
     try:
-        url, clave = os.environ["SUPABASE_URL"], os.environ["SUPABASE_KEY"]
+        url, clave = os.environ["SUPABASE_URL"], os.environ["SUPABASE_SERVICE_ROLE_KEY"]
     except KeyError as falta:
         sys.exit(f"Falta la variable {falta} (entorno o .env).")
 

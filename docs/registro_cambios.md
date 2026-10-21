@@ -375,3 +375,26 @@ pasan** (390 previas adaptadas + 22 nuevas).
   en sesión (antes se confiaba en el formulario); editar un ejercicio inexistente
   da 404 (antes 500); se eliminó un `print` de depuración.
 - Dependencias: `Babel==2.18.0` (runtime); `pytest-cov` y `ruff` (solo desarrollo).
+
+## 2026-10-21 — Seguridad: base de datos cerrada, servidor y WebSocket endurecidos
+
+Hallazgo: RLS deshabilitado en las 7 tablas y la app usaba la anon key (pública),
+así que cualquiera con esa clave leía y escribía pacientes y sesiones por
+PostgREST sin pasar por la aplicación. Verificado: antes `anon` recibía 200 con
+datos; ahora 401.
+
+- `supabase/migrations/20261021000000_seguridad_rls.sql`: RLS activo sin
+  políticas, permisos de `anon`/`authenticated` revocados, permisos para
+  `service_role`. Idempotente.
+- La app usa `SUPABASE_SERVICE_ROLE_KEY` (solo servidor; reemplaza a
+  `SUPABASE_KEY`). Actualizar el `.env` de cada equipo: `supabase status`.
+- `app.py`: sin depurador de Werkzeug ni bind a `0.0.0.0` por defecto
+  (`FLASK_DEBUG=1`, `APP_HOST`). Se eliminó `config.py` (clave secreta en el código).
+- Contenedor servido con gunicorn (`gthread`, 1 worker: las sesiones de cámara
+  viven en memoria) y puerto publicado solo en 127.0.0.1.
+- Socket.IO acepta solo el mismo origen (`ALLOWED_ORIGINS` para ampliar).
+  Verificado: origen ajeno → 400.
+- `tests/test_seguridad.py`: 11 pruebas; las de integración se saltan si no hay
+  Supabase local (`SUPABASE_ANON_KEY` en el entorno).
+- Pendiente de este bloque: Flask-Limiter, Flask-Talisman (cabeceras y cookies),
+  pydantic-settings, auditoría de accesos, bandit y pip-audit en el CI.
