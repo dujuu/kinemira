@@ -353,3 +353,25 @@ Formato de cada entrada:
   HT-03, Sprint 5) es lo que convertirá esta congelación en una garantía
   verificable: hoy protege de cambios accidentales, pero todavía no hay una
   prueba que falle automáticamente si el conteo cambia.
+
+## 2026-10-15 — HT-05: separación en capas (blueprints, formularios, servicios)
+
+`app/controllers.py` (1270 líneas, todo mezclado) se dividió en módulos con una
+responsabilidad cada uno. Comportamiento y URLs sin cambios; **412 pruebas
+pasan** (390 previas adaptadas + 22 nuevas).
+
+- `app/__init__.py`: fábrica `create_app()`; las extensiones viven en `app/extensions.py`.
+- `app/blueprints/`: `auth`, `perfil`, `admin`, `usuarios`, `ejercicios`, `kine`,
+  `pacientes`, `sesiones`, `rutinas`, `vision`, `errores`, `legacy` (redirecciones
+  de rutas 2023). Los endpoints ahora llevan prefijo (`usuarios.listar`).
+- `app/forms/`: validación con **WTForms** (ya instalado vía Flask-WTF) en lugar de
+  los `_validar_*` escritos a mano.
+- `app/services/usuarios.py`: filtrado, orden y paginación sin Flask.
+- `app/utils/formato.py`: fechas y números con **Babel** + `python-dateutil`
+  (`relativedelta` para la edad) en lugar de tablas de meses propias.
+- `app/repositories.py`: escritura de sesiones, rutinas y ejercicios (antes
+  ejercicios usaba el cliente de Supabase directo desde la vista).
+- Cambios de comportamiento intencionales: el autor de un ejercicio es el usuario
+  en sesión (antes se confiaba en el formulario); editar un ejercicio inexistente
+  da 404 (antes 500); se eliminó un `print` de depuración.
+- Dependencias: `Babel==2.18.0` (runtime); `pytest-cov` y `ruff` (solo desarrollo).

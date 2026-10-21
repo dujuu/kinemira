@@ -1,44 +1,42 @@
+"""Aplicacion Adult-Trainer: fabrica de la app Flask y registro de modulos.
+
+Las credenciales de Supabase y la clave secreta se leen de variables de entorno
+(.env, no versionado; ver .env.example).
+"""
+
 import os
 
 from dotenv import load_dotenv
 from flask import Flask
-from flask_login import LoginManager
-from flask_socketio import SocketIO
-from config import config
-from flask_wtf.csrf import CSRFProtect
-from supabase import create_client, Client
 
-# ADAPTACIÓN (D4/D8 del diagnóstico): las credenciales de Supabase y la
-# secret key de Flask estaban hardcodeadas en el código fuente. Ahora se
-# leen de variables de entorno (archivo .env, no versionado en git). Ver
-# .env.example para los valores por defecto de desarrollo local.
+from app.extensions import crear_cliente_supabase, csrf, login_manager, socketio
+
 load_dotenv()
 
-# Creación de la aplicación flask y su secret key
-app = Flask(__name__)
-app.secret_key = os.environ["FLASK_SECRET_KEY"]
-csrf = CSRFProtect(app)
-csrf.init_app(app)
+# Cliente compartido (lo usa el repositorio; los tests lo reemplazan con set_repo).
+supabase = crear_cliente_supabase()
 
-# Canal en tiempo real para la retroalimentación de cámara (ver
-# app/socket_events.py): el navegador captura el video con getUserMedia y
-# envía los frames por WebSocket; el backend nunca abre la cámara
-# directamente, así que corre igual en un contenedor Docker que fuera de él.
-socketio = SocketIO(app, async_mode="threading", cors_allowed_origins="*")
 
-# Cliente de supabase. Por defecto apunta a la instancia local levantada
-# con `supabase start` (ver docs/registro_cambios.md sobre por qué se
-# eligió Supabase local en Docker en vez de un proyecto en la nube).
-supabase_url = os.environ["SUPABASE_URL"]
-supabase_key = os.environ["SUPABASE_KEY"]
-supabase: Client = create_client(supabase_url, supabase_key)
+def create_app() -> Flask:
+    aplicacion = Flask(__name__)
+    aplicacion.secret_key = os.environ["FLASK_SECRET_KEY"]
 
-login_manager = LoginManager()
-login_manager.init_app(app)
+    csrf.init_app(aplicacion)
+    login_manager.init_app(aplicacion)
+    login_manager.login_view = "auth.login"
+    login_manager.login_message = "Inicia sesión para continuar."
+    login_manager.login_message_category = "info"
+    socketio.init_app(aplicacion)
 
-# Importación de blueprint (Rutas):
-from app.controllers import adultTrain
-app.register_blueprint(adultTrain)
+    from app.context import register_context
+    register_context(aplicacion)
 
-# Importación de los manejadores de WebSocket (retroalimentación en tiempo real)
-from app import socket_events  # noqa: E402,F401
+    from app.blueprints import register_blueprints
+    register_blueprints(aplicacion)
+
+    from app import models  # noqa: F401  (registra user_loader)
+    from app import socket_events  # noqa: F401  (manejadores de WebSocket)
+    return aplicacion
+
+
+app = create_app()

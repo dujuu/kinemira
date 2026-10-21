@@ -1,0 +1,89 @@
+"""Piezas compartidas por pacientes, sesiones y rutinas (la ficha del paciente)."""
+
+import logging
+
+from flask import abort, flash, render_template, url_for
+
+from app.auth import puede_acceder_rutina, puede_acceder_sesion
+from app.constants import EVALUACIONES, GENEROS, MSG_CARGA_ERROR, OBJETIVOS_RUTINA
+from app.repositories import get_repo
+from app.utils import formato
+from app.utils.formato import numero_texto
+
+log = logging.getLogger(__name__)
+
+PACIENTE_VACIO = {"nombrePaciente": "", "fechaNacimiento": "", "genero": "", "peso": "", "estatura": ""}
+
+
+def opciones(pares):
+    return [{"valor": v, "etiqueta": e} for v, e in pares]
+
+
+def opciones_evaluacion():
+    return opciones([(e, e) for e in EVALUACIONES])
+
+
+def url_ficha(id_paciente, pestana="datos"):
+    if pestana == "datos":
+        return url_for("pacientes.ficha", id_paciente=id_paciente)
+    return url_for("pacientes.ficha", id_paciente=id_paciente, pestana=pestana)
+
+
+def sesion_autorizada(id_sesion):
+    sesion = get_repo().get_sesion(id_sesion)
+    if sesion is None:
+        abort(404)
+    if not puede_acceder_sesion(id_sesion):
+        abort(403)
+    return sesion
+
+
+def rutina_autorizada(id_rutina):
+    rutina = get_repo().get_rutina(id_rutina)
+    if rutina is None:
+        abort(404)
+    if not puede_acceder_rutina(id_rutina):
+        abort(403)
+    return rutina
+
+
+def valores_de_paciente(paciente):
+    return {"nombrePaciente": paciente.get("nombre_completo") or "",
+            "fechaNacimiento": str(paciente.get("fecha_nacimiento") or "")[:10],
+            "genero": (paciente.get("genero") or "").lower(),
+            "peso": numero_texto(paciente.get("peso")), "estatura": numero_texto(paciente.get("estatura"))}
+
+
+def valores_de_sesion(sesion):
+    return {"fecha": str(sesion.get("fecha") or "")[:10], "objetivo": sesion.get("objetivo") or "",
+            "evaluacion": sesion.get("evaluacion") or "", "comentarios": sesion.get("comentarios") or ""}
+
+
+def render_ficha(paciente, pestana="datos", edicion=False, status=200, val_paciente=None, err_paciente=None,
+                 val_sesion=None, err_sesion=None, val_rutina=None, err_rutina=None):
+    repo = get_repo()
+    sesiones, rutinas, error_carga = [], [], False
+    try:
+        sesiones = repo.listar_sesiones_de(paciente["id_paciente"])
+        rutinas = repo.listar_rutinas_de(paciente["id_paciente"])
+    except Exception:
+        log.exception("Error al cargar sesiones/rutinas del paciente %s", paciente.get("id_paciente"))
+        flash(MSG_CARGA_ERROR, "danger")
+        error_carga, status = True, 500
+    sesiones = sorted(sesiones, key=lambda s: (str(s.get("fecha") or ""), s.get("id") or 0), reverse=True)
+    hoy = formato.hoy().isoformat()
+    return render_template(
+        "views/kine/CRUDpacientes/fichaPaciente.html", paciente=paciente,
+        pestana="datos" if edicion else pestana, edicion=edicion, sesiones=sesiones, rutinas=rutinas,
+        error_carga=error_carga, hoy=hoy, generos=opciones(GENEROS), evaluaciones=opciones_evaluacion(),
+        objetivos_rutina=opciones(OBJETIVOS_RUTINA), objetivo_texto=dict(OBJETIVOS_RUTINA),
+        genero_texto=dict(GENEROS),
+        val_paciente=val_paciente if val_paciente is not None else valores_de_paciente(paciente),
+        err_paciente=err_paciente or {},
+        val_sesion=val_sesion if val_sesion is not None else
+        {"fecha": hoy, "objetivo": "", "evaluacion": "", "comentarios": ""},
+        err_sesion=err_sesion or {},
+        val_rutina=val_rutina if val_rutina is not None else
+        {"tituloRutina": "", "objetivoRutina": "", "tiempoRutina": "", "notasRutina": ""},
+        err_rutina=err_rutina or {},
+    ), status

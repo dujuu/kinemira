@@ -21,7 +21,7 @@ from flask import request
 from flask_login import current_user
 from flask_socketio import emit
 
-from app import socketio
+from app.extensions import socketio
 from app.functions import EjercicioSession, EJERCICIOS_VALIDOS
 
 # sid -> EjercicioSession
