@@ -12,7 +12,7 @@ PLANTILLAS = os.path.join(RAIZ, "app", "templates")
 
 # Valores de ejemplo por argumento de ruta (existen en el fake y pertenecen al kine A).
 EJEMPLOS = {"id_paciente": 1, "id_sesion": 1, "id_rutina": 1, "id_kinesiologo": 2,
-            "id_usuario": 2, "id_ejercicio": 9, "filename": "css/base.css"}
+            "id_usuario": 2, "id_ejercicio": 9, "id_item": 1, "filename": "css/base.css"}
 
 
 def reglas(metodo=None):

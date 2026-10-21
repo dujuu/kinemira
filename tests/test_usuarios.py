@@ -358,6 +358,7 @@ def test_eliminar_ejercicio_por_get_es_405(admin, fake_db):
 
 
 def test_eliminar_ejercicio_por_post_admin(admin, fake_db):
+    fake_db.db["RutinaEjercicios"] = []  # sin rutinas que lo usen (si no, se bloquea: ver test_ejercicios)
     r = admin.post("/eliminar_ejercicio/9")
     assert r.status_code == 302 and fake_db.rows("Ejercicios") == []
 

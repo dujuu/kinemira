@@ -2,7 +2,7 @@
 
 import logging
 
-from flask import Blueprint, flash, redirect, render_template, request
+from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 from flask_login import login_required
 
 from app import forms
@@ -10,7 +10,9 @@ from app.auth import owns_paciente, roles_required
 from app.blueprints._ficha import render_ficha, rutina_autorizada, url_ficha
 from app.constants import MSG_CARGA_ERROR, MSG_GUARDADO_ERROR, MSG_REVISA
 from app.forms.pacientes import RutinaForm
+from app.forms.rutinas import AgregarEjercicioForm, MoverEjercicioForm
 from app.repositories import get_repo
+from app.services.rutinas import plan_mover
 
 log = logging.getLogger(__name__)
 bp = Blueprint("rutinas", __name__)
@@ -52,21 +54,99 @@ def eliminar(id_rutina):
     return redirect(url_ficha(id_paciente, "rutinas"))
 
 
-# Catalogo de solo lectura: la asignacion de ejercicios a la rutina aun no existe en el modelo de datos.
+def _pagina_ejercicios(id_rutina, rutina, status=200):
+    """Ejercicios de la rutina (ordenados) y catalogo para agregar mas."""
+    id_paciente = rutina.get("fk_id_paciente")
+    repo = get_repo()
+    en_rutina, catalogo = [], []
+    try:
+        en_rutina = repo.listar_ejercicios_de_rutina(id_rutina)
+        catalogo = repo.listar_ejercicios()
+    except Exception:
+        log.exception("Error al cargar los ejercicios de la rutina %s", id_rutina)
+        flash(MSG_CARGA_ERROR, "danger")
+        status = 500
+    return render_template("views/kine/CRUDrutinas/elegirEjercicio.html", en_rutina=en_rutina, ejercicios=catalogo,
+                           rutina=rutina, paciente=repo.get_paciente(id_paciente),
+                           url_ficha=url_ficha(id_paciente, "rutinas")), status
+
+
 @bp.route("/seleccionar_ejercicio/<int:id_rutina>", methods=["GET"])
 @login_required
 @roles_required("Kinesiologo")
 def seleccionar_ejercicio(id_rutina):
-    rutina = rutina_autorizada(id_rutina)
-    id_paciente = rutina.get("fk_id_paciente")
+    return _pagina_ejercicios(id_rutina, rutina_autorizada(id_rutina))
+
+
+def _volver(id_rutina):
+    return redirect(url_for("rutinas.seleccionar_ejercicio", id_rutina=id_rutina))
+
+
+@bp.route("/rutina/<int:id_rutina>/ejercicios", methods=["POST"])
+@login_required
+@roles_required("Kinesiologo")
+def agregar_ejercicio(id_rutina):
+    rutina_autorizada(id_rutina)
+    form = AgregarEjercicioForm(request.form)
+    if not form.validate():
+        flash(forms.errores(form)["fkIdEjercicio"], "danger")
+        return _volver(id_rutina)
     repo = get_repo()
-    ejercicios, status = [], 200
     try:
-        ejercicios = repo.listar_ejercicios()
+        ejercicio = repo.get_ejercicio(form.id_ejercicio())
+        if ejercicio is None:
+            flash("Ese ejercicio ya no está en la biblioteca.", "warning")
+            return _volver(id_rutina)
+        repo.agregar_ejercicio_a_rutina(id_rutina, ejercicio["id"])
     except Exception:
-        log.exception("Error al cargar el catálogo de ejercicios")
-        flash(MSG_CARGA_ERROR, "danger")
-        status = 500
-    return render_template("views/kine/CRUDrutinas/elegirEjercicio.html", ejercicios=ejercicios, rutina=rutina,
-                           paciente=repo.get_paciente(id_paciente),
-                           url_ficha=url_ficha(id_paciente, "rutinas")), status
+        log.exception("Error al agregar el ejercicio a la rutina %s", id_rutina)
+        flash(MSG_GUARDADO_ERROR, "danger")
+        return _volver(id_rutina)
+    flash(f"«{ejercicio.get('nombre')}» agregado a la rutina.", "success")
+    return _volver(id_rutina)
+
+
+def _item_de(id_rutina, id_item):
+    """Item de la rutina; 404 si no existe o es de otra rutina (no se confía en la URL)."""
+    item = get_repo().get_item_de_rutina(id_item)
+    if item is None or str(item.get("fk_id_rutina")) != str(id_rutina):
+        abort(404)
+    return item
+
+
+@bp.route("/rutina/<int:id_rutina>/ejercicios/<int:id_item>/quitar", methods=["POST"])
+@login_required
+@roles_required("Kinesiologo")
+def quitar_ejercicio(id_rutina, id_item):
+    rutina_autorizada(id_rutina)
+    _item_de(id_rutina, id_item)
+    try:
+        get_repo().quitar_ejercicio_de_rutina(id_item)
+    except Exception:
+        log.exception("Error al quitar el item %s de la rutina %s", id_item, id_rutina)
+        flash(MSG_GUARDADO_ERROR, "danger")
+    else:
+        flash("Ejercicio quitado de la rutina.", "success")
+    return _volver(id_rutina)
+
+
+@bp.route("/rutina/<int:id_rutina>/ejercicios/<int:id_item>/mover", methods=["POST"])
+@login_required
+@roles_required("Kinesiologo")
+def mover_ejercicio(id_rutina, id_item):
+    rutina_autorizada(id_rutina)
+    _item_de(id_rutina, id_item)
+    form = MoverEjercicioForm(request.form)
+    if not form.validate():
+        abort(400)
+    repo = get_repo()
+    try:
+        plan = plan_mover(repo.listar_ejercicios_de_rutina(id_rutina), id_item, form.direccion.data)
+        if plan and plan[0] == "fijar":
+            repo.fijar_orden_de_item(plan[1], plan[2])
+        elif plan:
+            repo.renumerar_rutina(id_rutina, plan[1])
+    except Exception:
+        log.exception("Error al mover el item %s de la rutina %s", id_item, id_rutina)
+        flash(MSG_GUARDADO_ERROR, "danger")
+    return _volver(id_rutina)

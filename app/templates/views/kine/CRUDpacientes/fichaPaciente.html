@@ -127,7 +127,7 @@
         <p class="gt-cards-grid__meta">{{ objetivo_texto.get(r.objetivo, r.objetivo or 'Sin objetivo') }}{% if r.duracion %} · {{ r.duracion }} minutos{% endif %}</p>
         {% if r.notas %}<p>{{ r.notas|truncate(120) }}</p>{% endif %}
         <div class="gt-actions-row">
-          <a class="btn btn-outline-secondary" href="{{ url_for('rutinas.seleccionar_ejercicio', id_rutina=r.id) }}" aria-label="Ver ejercicios de {{ r.titulo }}">Ver ejercicios</a>
+          <a class="btn btn-outline-secondary" href="{{ url_for('rutinas.seleccionar_ejercicio', id_rutina=r.id) }}" aria-label="Ejercicios de {{ r.titulo }} ({{ ejercicios_por_rutina.get(r.id, 0) }})">Ejercicios ({{ ejercicios_por_rutina.get(r.id, 0) }})</a>
           <button type="button" class="btn btn-outline-danger"
                   data-confirm-target="#confirmar-eliminar-rutina"
                   data-confirm-title="¿Eliminar la rutina {{ r.titulo }}?"

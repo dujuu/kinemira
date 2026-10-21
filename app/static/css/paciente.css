@@ -146,3 +146,45 @@
   cursor: pointer;
   min-height: var(--gt-target-min);
 }
+
+/* Ejercicios dentro de una rutina (HU-01). */
+.gt-ejercicios-rutina {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.gt-ejercicio-rutina {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--gt-space-3);
+  padding: var(--gt-space-3) 0;
+  border-bottom: var(--gt-border-width) solid var(--gt-border);
+}
+
+.gt-ejercicio-rutina:last-child {
+  border-bottom: 0;
+}
+
+.gt-ejercicio-rutina__pos {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  background: var(--gt-tint);
+  font-weight: var(--gt-font-weight-medium);
+}
+
+.gt-ejercicio-rutina__texto {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+.gt-ejercicio-rutina__meta {
+  display: block;
+  color: var(--gt-text-muted);
+}

@@ -622,3 +622,31 @@ redirige las URL de la rama vieja; el commit no cambió (`6da656a`). No había P
 ni protección de rama, y el CI (`proyecto4-*`) sigue disparándose con el nombre nuevo.
 Quien tenga el repo clonado debe actualizar su copia:
 `git fetch --prune && git branch -m proyecto4-senama proyecto4-hogar-de-cristo && git branch -u origin/proyecto4-hogar-de-cristo`.
+
+## 2026-10-22 — HU-01: ejercicios dentro de una rutina
+
+Antes las rutinas se creaban vacías (la pantalla solo listaba el catálogo). Ahora un
+kinesiólogo arma la rutina: agrega, quita y reordena ejercicios de la biblioteca.
+
+- **Datos** (`20261022100000_rutina_ejercicios.sql`): tabla `RutinaEjercicios` con `id`
+  propio, `fk_id_rutina`, `fk_id_ejercicio` y `orden`. La clave no es (rutina, ejercicio):
+  **el mismo ejercicio puede repetirse**. `orden` va en pasos de 10 y mover un ejercicio
+  entre dos vecinos cambia **una sola fila** (p. ej. 15); solo se renumera la rutina
+  cuando no queda hueco. Borrar la rutina o el paciente borra sus filas (cascada).
+  Borrar un ejercicio de la biblioteca que esté en una rutina lo **rechaza la base**
+  (`on delete restrict`) y la aplicación avisa antes («está en N rutinas»), para no
+  vaciar en silencio las rutinas de los kinesiólogos. RLS activo, igual que el resto.
+- **Código:** repositorio (`listar_ejercicios_de_rutina`, `agregar…`, `quitar…`,
+  `fijar_orden…`, `renumerar…`, conteos), servicio puro `app/services/rutinas.py`
+  (`plan_mover`, `orden_siguiente`), formularios WTForms (`app/forms/rutinas.py`) y tres
+  rutas POST (`agregar_ejercicio`, `quitar_ejercicio`, `mover_ejercicio`).
+- **Permisos:** solo el kinesiólogo dueño del paciente (403 para otro, 403 para el
+  administrador); un ítem que no pertenece a la rutina de la URL da 404 aunque la
+  rutina sea propia. Todo queda en la auditoría con el paciente.
+- **Pantalla** `seleccionar_ejercicio`: «En esta rutina» (lista numerada con Subir,
+  Bajar y Quitar, cuyos nombres accesibles incluyen el ejercicio y la posición) y la
+  biblioteca con «Agregar». La ficha del paciente muestra «Ejercicios (N)» por rutina.
+- **Pruebas:** `tests/test_rutina_ejercicios.py` (26, una o más por criterio de
+  aceptación) y `tests/test_integracion_rutinas.py` (6, contra Postgres real: repetición,
+  cascadas, restricción y el repositorio con el cliente real de Supabase).
+- Pendiente de Jira: marcar HU-01 (el backlog vive en Jira; no se actualiza desde aquí).

@@ -79,8 +79,20 @@ def listar():
 @login_required
 @roles_required("Administrador")
 def eliminar(id_ejercicio):
-    get_repo().eliminar_ejercicio(id_ejercicio)
-    flash("Ejercicio eliminado.", "success")
+    repo = get_repo()
+    en_uso = repo.contar_rutinas_con_ejercicio(id_ejercicio)
+    if en_uso:
+        plural = "rutina" if en_uso == 1 else "rutinas"
+        flash(f"No se puede eliminar: el ejercicio está en {en_uso} {plural}. Los kinesiólogos deben quitarlo de ellas primero.",
+              "warning")
+        return redirect(url_for("ejercicios.listar"))
+    try:
+        repo.eliminar_ejercicio(id_ejercicio)
+    except Exception:
+        log.exception("Error al eliminar el ejercicio %s", id_ejercicio)
+        flash(MSG_GUARDADO_ERROR, "danger")
+    else:
+        flash("Ejercicio eliminado.", "success")
     return redirect(url_for("ejercicios.listar"))
 
 

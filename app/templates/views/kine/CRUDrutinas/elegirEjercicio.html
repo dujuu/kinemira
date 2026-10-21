@@ -6,9 +6,26 @@
 
 {% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/paciente.css') }}">{% endblock %}
 
+{# Formulario mínimo de una acción (POST + CSRF) para los botones de cada fila. #}
+{% macro accion(url, etiqueta, nombre_accesible, campos=None, deshabilitado=False, estilo='outline-secondary') -%}
+<form method="post" action="{{ url }}" class="d-inline">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  {%- for k, v in (campos or {}).items() %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+  <button type="submit" class="btn btn-{{ estilo }}" aria-label="{{ nombre_accesible }}"{% if deshabilitado %} disabled{% endif %}>{{ etiqueta }}</button>
+</form>
+{%- endmacro %}
+
+{% macro celda(fila, col) -%}
+  {%- if col.clave == 'nombre' -%}<strong>{{ fila.nombre }}</strong>
+  {%- elif col.clave == 'tipo' -%}{{ fila.tipo or '—' }}
+  {%- elif col.clave == 'dificultad' -%}{{ fila.dificultad or '—' }}
+  {%- elif col.clave == 'grupo_muscular' -%}{{ fila.grupo_muscular or '—' }}
+  {%- endif -%}
+{%- endmacro %}
+
 {% block body %}
 <div class="gt-container">
-  {% call page_header('Ejercicios disponibles', 'Rutina: ' ~ rutina.titulo ~ '.',
+  {% call page_header('Ejercicios de la rutina', 'Rutina: ' ~ rutina.titulo ~ '.',
                       migas=[{'etiqueta': 'Inicio', 'url': url_for('kine.inicio')},
                              {'etiqueta': 'Pacientes', 'url': url_for('pacientes.listar')},
                              {'etiqueta': paciente.nombre_completo, 'url': url_ficha},
@@ -16,13 +33,49 @@
     <a class="btn btn-outline-secondary" href="{{ url_ficha }}">Volver a rutinas</a>
   {% endcall %}
 
-  <p class="gt-text-muted">Este es el catálogo de ejercicios. Asignarlos a la rutina aún no está disponible.</p>
+  <section class="gt-card mb-4" aria-labelledby="titulo-en-rutina">
+    <h2 class="h5" id="titulo-en-rutina">En esta rutina ({{ en_rutina|length }})</h2>
+    {% if en_rutina %}
+    <ol class="gt-ejercicios-rutina">
+      {% for item in en_rutina %}
+      {% set nombre = item.ejercicio.get('nombre') or 'Ejercicio eliminado' %}
+      <li class="gt-ejercicio-rutina">
+        <span class="gt-ejercicio-rutina__pos" aria-hidden="true">{{ loop.index }}</span>
+        <span class="gt-ejercicio-rutina__texto">
+          <strong>{{ nombre }}</strong>
+          <span class="gt-ejercicio-rutina__meta">{{ [item.ejercicio.get('tipo'), item.ejercicio.get('dificultad')]|select|join(' · ') or 'Sin tipo' }}</span>
+        </span>
+        <span class="gt-actions-row">
+          {{ accion(url_for('rutinas.mover_ejercicio', id_rutina=rutina.id, id_item=item.id), 'Subir', 'Subir ' ~ nombre ~ ' (posición ' ~ loop.index ~ ')',
+                    {'direccion': 'arriba'}, loop.first) }}
+          {{ accion(url_for('rutinas.mover_ejercicio', id_rutina=rutina.id, id_item=item.id), 'Bajar', 'Bajar ' ~ nombre ~ ' (posición ' ~ loop.index ~ ')',
+                    {'direccion': 'abajo'}, loop.last) }}
+          {{ accion(url_for('rutinas.quitar_ejercicio', id_rutina=rutina.id, id_item=item.id), 'Quitar', 'Quitar ' ~ nombre ~ ' de la rutina (posición ' ~ loop.index ~ ')',
+                    none, false, 'outline-danger') }}
+        </span>
+      </li>
+      {% endfor %}
+    </ol>
+    {% else %}
+    <p class="gt-text-muted mb-0">Esta rutina aún no tiene ejercicios. Agrégalos desde la biblioteca de abajo.</p>
+    {% endif %}
+  </section>
 
-  {{ data_table(
-       columnas=[{'clave': 'nombre', 'etiqueta': 'Ejercicio'}, {'clave': 'tipo', 'etiqueta': 'Tipo'},
-                 {'clave': 'dificultad', 'etiqueta': 'Dificultad'}, {'clave': 'grupo_muscular', 'etiqueta': 'Grupo muscular'}],
-       filas=ejercicios, caption='Catálogo de ejercicios',
-       vacio={'icono': 'fa-solid fa-dumbbell', 'titulo': 'Aún no hay ejercicios en el catálogo',
-              'texto': 'Un administrador puede agregarlos desde la sección Ejercicios.'}) }}
+  <section aria-labelledby="titulo-biblioteca">
+    <h2 class="h5" id="titulo-biblioteca">Biblioteca de ejercicios</h2>
+    <p class="gt-text-muted">Un ejercicio se puede agregar más de una vez a la misma rutina.</p>
+    {% call(fila) data_table(
+         columnas=[{'clave': 'nombre', 'etiqueta': 'Ejercicio'}, {'clave': 'tipo', 'etiqueta': 'Tipo'},
+                   {'clave': 'dificultad', 'etiqueta': 'Dificultad', 'ocultar_bajo': 'xl'},
+                   {'clave': 'grupo_muscular', 'etiqueta': 'Grupo muscular', 'ocultar_bajo': 'xl'}],
+         filas=ejercicios, caption='Biblioteca de ejercicios', celda=celda,
+         vacio={'icono': 'fa-solid fa-dumbbell', 'titulo': 'Aún no hay ejercicios en la biblioteca',
+                'texto': 'Un administrador puede agregarlos desde la sección Ejercicios.'}) %}
+      <div class="d-flex justify-content-end">
+        {{ accion(url_for('rutinas.agregar_ejercicio', id_rutina=rutina.id), 'Agregar', 'Agregar ' ~ fila.nombre ~ ' a la rutina',
+                  {'fkIdEjercicio': fila.id}, false, 'primary') }}
+      </div>
+    {% endcall %}
+  </section>
 </div>
 {% endblock %}

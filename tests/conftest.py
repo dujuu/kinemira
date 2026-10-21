@@ -50,6 +50,7 @@ class _Consulta:
         self.db, self.tabla = db, tabla
         self.filtros, self.op, self.payload = [], "select", None
         self.rangos, self.ventana, self.contar, self.orden = [], None, False, []
+        self.filtros_in = []
 
     def select(self, *_, count=None):
         self.op, self.contar = "select", count == "exact"
@@ -77,6 +78,10 @@ class _Consulta:
     def ilike(self, _k, _v):
         return self
 
+    def in_(self, k, valores):
+        self.filtros_in.append((k, list(valores)))
+        return self
+
     def limit(self, _n):
         return self
 
@@ -98,7 +103,8 @@ class _Consulta:
 
     def execute(self):
         filas = self.db.setdefault(self.tabla, [])
-        sel = [f for f in filas if all(f.get(k) == v for k, v in self.filtros)]
+        sel = [f for f in filas if all(f.get(k) == v for k, v in self.filtros)
+               and all(f.get(k) in vs for k, vs in self.filtros_in)]
         pk = PK.get(self.tabla, "id")
         if self.op == "insert":
             nueva = dict(self.payload)
@@ -120,8 +126,12 @@ class _Consulta:
             for f in sel:
                 filas.remove(f)
                 if self.tabla == "Pacientes":
+                    ids_rutinas = {r["id"] for r in self.db.get("Rutinas", []) if r.get("fk_id_paciente") == f[pk]}
                     for hija in ("Sesiones", "Rutinas"):
                         self.db[hija] = [h for h in self.db.get(hija, []) if h.get("fk_id_paciente") != f[pk]]
+                    self._borrar_items(ids_rutinas)
+                if self.tabla == "Rutinas":
+                    self._borrar_items({f["id"]})
             return SimpleNamespace(data=[dict(f) for f in sel])
         for k, op, v in self.rangos:
             sel = [f for f in sel if (str(f.get(k)) >= str(v) if op == "gte" else str(f.get(k)) < str(v))]
@@ -132,6 +142,15 @@ class _Consulta:
         if self.ventana:
             sel = sel[self.ventana[0]:self.ventana[1] + 1]
         return SimpleNamespace(data=[dict(f) for f in sel], count=total if self.contar else None)
+
+
+def _borrar_items(self, ids_rutinas):
+    """on delete cascade de RutinaEjercicios al borrar rutinas."""
+    self.db["RutinaEjercicios"] = [i for i in self.db.get("RutinaEjercicios", [])
+                                   if i.get("fk_id_rutina") not in ids_rutinas]
+
+
+_Consulta._borrar_items = _borrar_items
 
 
 class FakeSupabase:
@@ -182,6 +201,12 @@ class FakeSupabase:
                  "duracion": 20, "notas": ""},
                 {"id": 3, "fk_id_paciente": 2, "titulo": "RutinaDeJose", "objetivo": "flexibilidad",
                  "duracion": 15, "notas": ""},
+            ],
+            # Rutina 1 (de kinea) tiene el mismo ejercicio dos veces; la rutina 2 es de kineb.
+            "RutinaEjercicios": [
+                {"id": 1, "fk_id_rutina": 1, "fk_id_ejercicio": 9, "orden": 10},
+                {"id": 2, "fk_id_rutina": 1, "fk_id_ejercicio": 9, "orden": 20},
+                {"id": 3, "fk_id_rutina": 2, "fk_id_ejercicio": 9, "orden": 10},
             ],
             "Ejercicios": [
                 {"id": 9, "nombre": "Sentadilla", "tipo": "fuerza", "dificultad": "baja",

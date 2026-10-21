@@ -9,7 +9,7 @@ import httpx
 import pytest
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-TABLAS = ["Usuarios", "Pacientes", "Ejercicios", "Sesiones", "Rutinas", "Registros", "Limitaciones", "Auditoria"]
+TABLAS = ["Usuarios", "Pacientes", "Ejercicios", "Sesiones", "Rutinas", "Registros", "Limitaciones", "Auditoria", "RutinaEjercicios"]
 
 
 def test_config_con_clave_en_codigo_no_existe():

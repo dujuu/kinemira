@@ -45,6 +45,7 @@ def test_editar_inexistente_da_404(admin):
 
 
 def test_eliminar(admin, fake_db):
+    fake_db.db["RutinaEjercicios"] = []
     r = admin.post("/eliminar_ejercicio/9")
     assert r.status_code == 302
     assert all(e["id"] != 9 for e in fake_db.rows("Ejercicios"))
@@ -82,7 +83,8 @@ def test_el_formulario_ya_no_envia_el_autor(admin):
     assert "fkIdUsuario" not in texto(admin.get("/listar_ejercicios"))
 
 
-def test_eliminar_avisa_con_exito_y_no_con_alerta_roja(admin):
+def test_eliminar_avisa_con_exito_y_no_con_alerta_roja(admin, fake_db):
+    fake_db.db["RutinaEjercicios"] = []
     r = admin.post("/eliminar_ejercicio/9", follow_redirects=True)
     assert "Ejercicio eliminado." in texto(r) and "alert-danger" not in texto(r).split("Ejercicio eliminado.")[0][-300:]
 
@@ -101,3 +103,9 @@ def test_ya_no_existen_los_layouts_ni_estilos_heredados():
     for ruta in ("templates/layouts/kineLayout.html", "templates/layouts/adminLayout.html",
                  "static/css/styles.css", "static/css/404.css", "static/css/footer.css"):
         assert not os.path.exists(os.path.join(raiz, "app", ruta)), ruta
+
+
+def test_no_se_puede_eliminar_un_ejercicio_que_esta_en_rutinas(admin, fake_db):
+    r = admin.post("/eliminar_ejercicio/9", follow_redirects=True)
+    assert any(e["id"] == 9 for e in fake_db.rows("Ejercicios"))
+    assert "está en 2 rutinas" in texto(r)  # rutina 1 (dos veces) y rutina 2

@@ -89,10 +89,10 @@ jobs:
       - name: Levantar Supabase y aplicar migraciones
         run: supabase start -x studio,imgproxy,edge-runtime,logflare,vector,mailpit
       - run: pip install -r requirements-dev.txt
-      - name: La anon key no puede leer ni escribir y la auditoría es de solo agregar (tests/test_seguridad.py)
+      - name: Pruebas contra Postgres real (RLS, auditoría de solo agregar, rutinas)
         run: |
           eval "$(supabase status -o env | sed 's/^/export /')"
           SUPABASE_ANON_KEY="$ANON_KEY" SUPABASE_TEST_SERVICE_KEY="$SERVICE_ROLE_KEY" SUPABASE_URL="$API_URL" \
-            pytest tests/test_seguridad.py -q -rs
+            pytest tests/test_seguridad.py tests/test_integracion_rutinas.py -q -rs
       - if: always()
         run: supabase stop

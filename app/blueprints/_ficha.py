@@ -66,9 +66,11 @@ def render_ficha(paciente, pestana="datos", edicion=False, status=200, val_pacie
                  val_sesion=None, err_sesion=None, val_rutina=None, err_rutina=None):
     repo = get_repo()
     sesiones, rutinas, error_carga = [], [], False
+    ejercicios_por_rutina = {}
     try:
         sesiones = repo.listar_sesiones_de(paciente["id_paciente"])
         rutinas = repo.listar_rutinas_de(paciente["id_paciente"])
+        ejercicios_por_rutina = repo.contar_ejercicios_por_rutina([r["id"] for r in rutinas])
     except Exception:
         log.exception("Error al cargar sesiones/rutinas del paciente %s", paciente.get("id_paciente"))
         flash(MSG_CARGA_ERROR, "danger")
@@ -78,6 +80,7 @@ def render_ficha(paciente, pestana="datos", edicion=False, status=200, val_pacie
     return render_template(
         "views/kine/CRUDpacientes/fichaPaciente.html", paciente=paciente,
         pestana="datos" if edicion else pestana, edicion=edicion, sesiones=sesiones, rutinas=rutinas,
+        ejercicios_por_rutina=ejercicios_por_rutina,
         error_carga=error_carga, hoy=hoy, generos=opciones(GENEROS), evaluaciones=opciones_evaluacion(),
         objetivos_rutina=opciones(OBJETIVOS_RUTINA), objetivo_texto=dict(OBJETIVOS_RUTINA),
         genero_texto=dict(GENEROS),
