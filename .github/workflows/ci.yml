@@ -35,6 +35,27 @@ jobs:
       - name: pip-audit (vulnerabilidades conocidas en dependencias fijadas)
         run: pip-audit -r requirements.lock.txt --no-deps --disable-pip
 
+  secretos:
+    name: Secretos en el código y su historial (gitleaks)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0   # todo el historial: una clave borrada de la última versión sigue en commits antiguos
+      - name: gitleaks (excepciones revisadas en .gitleaks.toml y .gitleaksignore)
+        run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.30.1 detect --source /repo --no-banner --redact
+
+  semgrep:
+    name: Análisis estático de seguridad (semgrep)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: semgrep con las reglas de Flask, Python y OWASP Top 10
+        run: >-
+          docker run --rm -v "$PWD:/src" -w /src semgrep/semgrep:1.182.0
+          semgrep scan --metrics=off --error --config p/flask --config p/python --config p/owasp-top-ten
+          --exclude venv --exclude tests --exclude app/static/vendor app app.py
+
   pruebas:
     name: Pruebas (sin videos)
     runs-on: ubuntu-24.04

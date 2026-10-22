@@ -886,3 +886,14 @@ el cliente. Ahora la evaluación nace de un ejercicio de la rutina y el servidor
 - **Pruebas:** 56 de aplicación (reglas puras, pantallas, permisos, validación fila por fila, falla de la base,
   htmx), 23 contra Postgres real y 3 en Chrome real (componer con htmx sin recarga y sin violaciones de la
   política de seguridad, reordenar, guardar, duplicar, asignar y terminar).
+
+## [2026-10-23] Seguridad del código: gitleaks, semgrep y matriz de controles
+- **CI:** dos jobs nuevos. **gitleaks** revisa todo el historial (43 commits) y **semgrep** (reglas Flask, Python y
+  OWASP Top 10) revisa el código: 0 hallazgos de semgrep al incorporarlo. Ya existían ruff, bandit y pip-audit.
+- **Hallazgo de gitleaks:** la historia conserva una clave `anon` de Supabase del proyecto original de 2023 (commit
+  `01e7b5a1`, `app/__init__.py`). El código actual ya no la contiene y ese proyecto dejó de existir; queda registrada en
+  `.gitleaksignore` con su justificación, y se recomienda rotarla si el proyecto antiguo siguiera activo. La clave falsa
+  de las pruebas se exceptúa en `.gitleaks.toml`.
+- **`docs/seguridad_controles.md`:** matriz de controles (qué hace el código, dónde y con qué prueba) alineada con ISO/IEC
+  27001:2022 (Anexo A) y verificada contra OWASP ASVS 5.0, con el estado de cada uno y lo que queda abierto. No es una
+  certificación.
