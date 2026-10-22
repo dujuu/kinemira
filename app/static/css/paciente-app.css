@@ -95,3 +95,7 @@ body.px {
 .px-escenario video { display: block; width: 100%; height: auto; transform: scaleX(-1); }   /* espejo: así se ve la persona */
 
 @media (prefers-reduced-motion: reduce) { .px-boton:active { transform: none; } }
+
+/* Los elementos con el atributo hidden no ocupan lugar aunque la clase les ponga display. */
+[hidden] { display: none !important; }
+.px-boton[hidden] { display: none !important; }

@@ -1,0 +1,213 @@
+/*
+ * Ejecutor del recorrido de una capsula (HU-15 y HU-17).
+ *
+ * Une tres cosas sin saber de pantallas: la MAQUINA de estados (capsula/maquina.js, pura), el TRANSPORTE de la camara
+ * (nucleo/transporte.js) y el SERVIDOR (token de cada serie y registro de las series sin camara). Lo usan igual la
+ * pantalla de la persona mayor (modo «autoguiado») y la del kinesiologo (modo «supervisado»); cambia quien llama a
+ * sus metodos y que datos muestra su vista.
+ *
+ * La vista implementa: render(vm), alCuadro(datos) [opcional, datos tecnicos], error(texto), alTerminar(), alDetener().
+ */
+(function (raiz, fabrica) {
+  if (typeof module === "object" && module.exports) {
+    module.exports = fabrica(require("./maquina.js"));
+  } else {
+    raiz.Kinemira = raiz.Kinemira || {};
+    raiz.Kinemira.Ejecutor = fabrica(raiz.Kinemira.Maquina);
+  }
+})(typeof self !== "undefined" ? self : this, function (Maquina) {
+  "use strict";
+
+  const { FASE, EFECTO } = Maquina;
+  const PERIODO_TICK_MS = 250;
+  const MSG_CAMARA = "No pudimos usar la cámara. Haz el ejercicio y toca «Terminé» cuando acabes.";
+  const MSG_GUARDAR = "No pudimos guardar este ejercicio, pero puedes seguir.";
+
+  class Ejecutor {
+    /**
+     * @param {object} o  plan, modo, transporte, vista, urlToken, urlPaso, csrf,
+     *                    ahora (por defecto Date.now), fetch (por defecto window.fetch), reloj (setInterval/clearInterval)
+     */
+    constructor(o) {
+      this.modo = o.modo;
+      this.transporte = o.transporte;
+      this.vista = o.vista;
+      this.urlToken = o.urlToken;
+      this.urlPaso = o.urlPaso;
+      this.csrf = o.csrf;
+      this.ahora = o.ahora || (() => Date.now());
+      this.fetch = o.fetch || ((...a) => fetch(...a));
+      this.reloj = o.reloj || { cada: (f, ms) => setInterval(f, ms), parar: (id) => clearInterval(id) };
+      this.estado = Maquina.crear(o.plan);
+      this.token = null;              // promesa del token de la serie en curso
+      this.sesionAbierta = false;     // hay una sesion de camara abierta en el servidor
+      this.camaraLista = false;
+      this._ticker = null;
+      this._cerrado = false;
+      if (this.transporte) {
+        this.transporte.payloadIniciar = () => this._payload();
+        this.transporte.hooks = this.transporte.hooks || {};
+        Object.assign(this.transporte.hooks, {
+          onFrame: (datos) => this._alCuadro(datos),
+          onCamaraPerdida: () => this._camaraNoDisponible(),
+          onErrorSesion: () => this._camaraNoDisponible(),
+        });
+      }
+    }
+
+    // ------------------------------------------------------------- acciones de la persona (o del profesional)
+    empezar() { return this._despachar({ tipo: "empezar" }); }
+    comenzar() { return this._despachar({ tipo: "comenzar" }); }
+    termine() { return this._despachar({ tipo: "termine" }); }
+    masTiempo() { return this._despachar({ tipo: "mas_tiempo" }); }
+    saltarVideo() { return this._despachar({ tipo: "saltar_video" }); }
+    videoTerminado() { return this._despachar({ tipo: "video_terminado" }); }
+    saltarPaso() { return this._despachar({ tipo: "saltar_paso" }); }
+    detener() { return this._despachar({ tipo: "detener" }); }
+
+    /** Recalcula con el reloj (lo llama el temporizador y tambien al volver a la pestana). */
+    tick() { return this._despachar({ tipo: "tick" }); }
+
+    get vm() { return Maquina.vista(this.estado, this.ahora()); }
+
+    // ------------------------------------------------------------------- motor de eventos
+    async _despachar(evento) {
+      if (this._cerrado) return;
+      const r = Maquina.transicion(this.estado, evento, this.ahora());
+      const cambio = r.estado !== this.estado;
+      this.estado = r.estado;
+      this._ajustarReloj();
+      if (cambio || evento.tipo === "tick") this.vista.render(this.vm);
+      for (const efecto of r.efectos) await this._efecto(efecto);
+    }
+
+    // Solo hay temporizador mientras algo corre contra el reloj (descanso o cuenta regresiva).
+    _ajustarReloj() {
+      const f = this.estado.fase;
+      const corre = f === FASE.DESCANSANDO || (f === FASE.EJECUTANDO && this.estado.tiempoFin !== null);
+      if (corre && this._ticker === null) {
+        this._ticker = this.reloj.cada(() => this.tick(), PERIODO_TICK_MS);
+      } else if (!corre && this._ticker !== null) {
+        this.reloj.parar(this._ticker);
+        this._ticker = null;
+      }
+    }
+
+    async _efecto(efecto) {
+      switch (efecto.tipo) {
+        case EFECTO.ABRIR_SERIE: return this._abrirSerie(efecto);
+        case EFECTO.CERRAR_SERIE: return this._cerrarSerie(efecto);
+        case EFECTO.DETENER: return this._detener(efecto);
+        case EFECTO.TERMINAR: return this._terminar();
+        default: return undefined;
+      }
+    }
+
+    _paso(i) { return this.estado.plan.pasos[i]; }
+    _usaCamara(i) { return this._paso(i).tipo === "camara" && !this.estado.sinCamara[i]; }
+
+    // ------------------------------------------------------------------ servidor
+    async _pedirToken(efecto, sinCamara = false) {
+      const cuerpo = { indice: efecto.paso, serie: efecto.serie, lado: efecto.lado };
+      if (sinCamara) cuerpo.sin_camara = true;
+      const r = await this.fetch(this.urlToken, {
+        method: "POST", headers: { "Content-Type": "application/json", "X-CSRFToken": this.csrf }, body: JSON.stringify(cuerpo),
+      });
+      if (!r.ok) throw new Error("token");
+      return (await r.json()).token;
+    }
+
+    async _abrirSerie(efecto) {
+      this.serieAbierta = efecto;
+      this._ultimoToken = null;
+      const paso = this._paso(efecto.paso);
+      if (!this._usaCamara(efecto.paso)) {
+        // Sin camara (tiempo, declarado, o camara no disponible): el token se usa al terminar la serie.
+        this.token = this._pedirToken(efecto, paso.tipo === "camara");
+        this.token.catch(() => this.vista.error(MSG_GUARDAR));
+        return;
+      }
+      try {
+        this.token = this._pedirToken(efecto);
+        this._ultimoToken = await this.token;          // el token tiene que estar antes de abrir la sesion de camara
+        if (!this.camaraLista) {
+          await this.transporte.abrirCamara({});
+          this.camaraLista = true;
+        }
+      } catch (e) {
+        return this._camaraNoDisponible();
+      }
+      if (this._cerrado || this.estado.fase !== FASE.EJECUTANDO) return;
+      if (this.transporte.socket) this.transporte.iniciarSesion();
+      else this.transporte.conectar();
+      this.sesionAbierta = true;
+    }
+
+    _payload() {
+      return { token: this._ultimoToken, tipo_ejercicio: this._paso(this.estado.paso).tipo_evaluacion, usar_filtro: true, modo_overlay: true };
+    }
+
+    async _camaraNoDisponible() {
+      if (this._cerrado || this.estado.fase !== FASE.EJECUTANDO || !this._usaCamara(this.estado.paso)) return;
+      this.vista.error(MSG_CAMARA);
+      if (this.sesionAbierta) { this.sesionAbierta = false; this.transporte.cerrarConexion(); }
+      await this._despachar({ tipo: "camara_no_disponible" });
+      const efecto = this.serieAbierta;
+      this.token = this._pedirToken(efecto, true);
+      this.token.catch(() => this.vista.error(MSG_GUARDAR));
+      this.vista.render(this.vm);
+    }
+
+    _alCuadro(datos) {
+      if (this.vista.alCuadro) this.vista.alCuadro(datos);
+      if (this.estado.fase === FASE.EJECUTANDO && this._usaCamara(this.estado.paso) && typeof datos.count === "number") {
+        this._despachar({ tipo: "cuadro", conteo: datos.count });
+      }
+    }
+
+    async _cerrarSerie(efecto) {
+      const paso = this._paso(efecto.paso);
+      try {
+        if (this._usaCamara(efecto.paso) && this.sesionAbierta) {
+          this.sesionAbierta = false;
+          const { error } = await this.transporte.finalizarSesion();
+          if (error) this.vista.error(MSG_GUARDAR);
+          return;
+        }
+        const token = await this.token;
+        const r = await this.fetch(this.urlPaso, {
+          method: "POST", headers: { "Content-Type": "application/json", "X-CSRFToken": this.csrf }, body: JSON.stringify({ token }),
+        });
+        if (!r.ok) this.vista.error(MSG_GUARDAR);
+      } catch (e) {
+        this.vista.error(MSG_GUARDAR);
+      }
+      return paso;
+    }
+
+    async _detener(efecto) {
+      // Una serie con camara en curso se guarda tal como va (lo realizado hasta ese punto, igual que HU-04).
+      if (efecto.enSerie && this._usaCamara(efecto.paso) && this.sesionAbierta) {
+        this.sesionAbierta = false;
+        const { error } = await this.transporte.finalizarSesion();
+        if (error) this.vista.error(MSG_GUARDAR);
+      }
+      if (efecto.saltar) return;          // el profesional salto el ejercicio: el recorrido sigue
+      this._cerrar();
+      this.vista.alDetener(this.vm);
+    }
+
+    async _terminar() {
+      this._cerrar();
+      this.vista.alTerminar(this.vm);
+    }
+
+    _cerrar() {
+      this._cerrado = true;
+      if (this._ticker !== null) { this.reloj.parar(this._ticker); this._ticker = null; }
+      if (this.transporte) this.transporte.cerrarTodo();
+    }
+  }
+
+  return Ejecutor;
+});

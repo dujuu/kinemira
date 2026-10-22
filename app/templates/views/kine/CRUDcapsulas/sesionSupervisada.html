@@ -1,0 +1,69 @@
+{% extends "layouts/base.html" %}
+{% from "components/page_header.html" import page_header %}
+
+{% block title %}Sesión supervisada{% endblock %}
+
+{% block head %}
+<meta name="csrf-token" content="{{ csrf_token() }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/paciente.css') }}">
+{% endblock %}
+
+{% block body %}
+<div class="gt-container">
+  {{ page_header('Sesión supervisada', capsula.nombre ~ ' · ' ~ paciente.nombre_completo,
+                 migas=[{'etiqueta': 'Inicio', 'url': url_for('kine.inicio')}, {'etiqueta': 'Pacientes', 'url': url_for('pacientes.listar')},
+                        {'etiqueta': paciente.nombre_completo, 'url': url_programa}, {'etiqueta': 'Sesión supervisada'}]) }}
+
+  <div id="supervision" data-plan="{{ plan|tojson|forceescape }}" data-url-token="{{ url_for('programa.supervisada_token', id_paciente=paciente.id_paciente) }}"
+       data-url-paso="{{ url_for('programa.supervisada_paso', id_paciente=paciente.id_paciente) }}">
+    <p class="gt-text-muted">Tú conduces la cápsula: el recorrido, los tiempos y el guardado son los mismos que cuando la persona la hace sola, y el resultado
+      queda marcado como «supervisado». Los datos técnicos son solo para ti.</p>
+    <p class="alert alert-danger" role="alert" data-campo="error" hidden></p>
+
+    <div class="row g-4">
+      <section class="col-12 col-lg-7 gt-card" aria-labelledby="titulo-sesion">
+        <h2 class="h5" id="titulo-sesion">Ahora</h2>
+        <p class="fs-4 mb-1" data-campo="ejercicio"></p>
+        <p class="mb-1" data-campo="dosis"></p>
+        <p class="mb-1 gt-text-muted" data-campo="serie"></p>
+        <p class="mb-3"><strong data-campo="fase"></strong> · <span data-campo="medida"></span></p>
+        <div data-bloque="camara" hidden>
+          <div class="gt-escenario">
+            <video id="camaraLocal" autoplay muted playsinline aria-label="Imagen de la cámara"></video>
+            <canvas id="canvasEntrada" hidden></canvas>
+          </div>
+        </div>
+        <video data-campo="video" muted autoplay playsinline hidden aria-hidden="true"></video>
+        <div class="gt-actions-row mt-3">
+          <button type="button" class="btn btn-success" data-accion="comenzar" disabled>Comenzar el ejercicio</button>
+          <button type="button" class="btn btn-outline-secondary" data-accion="saltar-video" disabled>Saltar el video</button>
+          <button type="button" class="btn btn-outline-secondary" data-accion="termine" disabled>Terminó</button>
+          <button type="button" class="btn btn-outline-secondary" data-accion="mas-tiempo" disabled>Más tiempo de descanso</button>
+          <button type="button" class="btn btn-outline-secondary" data-accion="saltar-paso" disabled>Saltar este ejercicio</button>
+          <button type="button" class="btn btn-outline-danger" data-accion="detener" disabled>Detener la sesión</button>
+        </div>
+        <button type="button" class="btn btn-primary mt-3" data-accion="empezar">Empezar la cápsula</button>
+      </section>
+
+      <section class="col-12 col-lg-5 gt-card" aria-labelledby="titulo-tecnico">
+        <h2 class="h5" id="titulo-tecnico">Detalle técnico</h2>
+        <dl class="gt-dl">
+          <dt>Detección</dt><dd data-campo="estado-deteccion">—</dd>
+          <dt>Ángulo principal</dt><dd data-campo="angulo">—</dd>
+          <dt>Alertas</dt><dd data-campo="alertas">—</dd>
+        </dl>
+        <h3 class="h6">Secuencia</h3>
+        <ol class="mb-0">{% for p in plan.pasos %}<li>{{ p.nombre }} <span class="gt-text-muted">· {{ p.dosis_texto }}</span></li>{% endfor %}</ol>
+      </section>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/socket.io.min.js') }}"></script>
+<script src="{{ url_for('static', filename='js/nucleo/transporte.js') }}"></script>
+<script src="{{ url_for('static', filename='js/capsula/maquina.js') }}"></script>
+<script src="{{ url_for('static', filename='js/capsula/ejecutor.js') }}"></script>
+<script src="{{ url_for('static', filename='js/capsula/supervision.js') }}"></script>
+{% endblock %}

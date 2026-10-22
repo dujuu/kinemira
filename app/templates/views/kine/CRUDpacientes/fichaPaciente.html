@@ -130,9 +130,12 @@
         {% if v.Capsulas and v.Capsulas.objetivo %}<span class="gt-text-muted">· {{ objetivo_capsula_texto.get(v.Capsulas.objetivo, '') }}</span>{% endif %}</p>
       <p class="mb-3">Del {{ v.fecha_inicio|fecha_dia(true) }} al {{ v.fecha_termino|fecha_dia(true) }} ·
         {{ v.frecuencia_semanal }} {{ 'vez' if v.frecuencia_semanal == 1 else 'veces' }} por semana</p>
+      <div class="gt-actions-row">
+      <a class="btn btn-success" href="{{ url_for('programa.supervisada', id_paciente=id_p) }}"><i class="fa-solid fa-play" aria-hidden="true"></i> Sesión supervisada</a>
       <button type="button" class="btn btn-outline-danger" data-confirm-target="#confirmar-finalizar-programa"
               data-confirm-title="¿Terminar la cápsula hoy?" data-confirm-body="La cápsula dejará de estar vigente. Queda en el historial del paciente."
               data-confirm-action="{{ url_for('programa.finalizar', id_paciente=id_p, id_asignacion=v.id) }}" data-confirm-label="Terminar hoy">Terminar hoy</button>
+      </div>
       {% else %}
       <p class="gt-text-muted mb-0">{{ nombre }} no tiene una cápsula vigente. Asigna una con el formulario de abajo.</p>
       {% endif %}

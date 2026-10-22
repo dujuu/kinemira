@@ -5,7 +5,8 @@ from app.repositories.base import _filas, _primera, _solo_permitidos
 CAMPOS_REGISTRO = (
     "fk_id_paciente", "fk_id_rutina", "fk_id_ejercicio", "fk_id_sesion", "sesion_camara", "iniciado_en",
     "finalizado_en", "motivo_fin", "repeticiones", "duracion", "repeticiones_incompletas", "movimientos_bruscos",
-    "alertas_asimetria", "rango_medio", "asimetria_maxima", "detalle",
+    "alertas_asimetria", "rango_medio", "asimetria_maxima", "detalle", "fk_id_capsula", "fk_id_item_capsula",
+    "fk_id_asignacion", "modo", "medicion", "repeticiones_objetivo", "serie",
 )
 
 
@@ -41,3 +42,8 @@ class RegistrosMixin:
                      .order("finalizado_en", desc=True).order("id", desc=True)
                      .range(offset, offset + limite - 1).execute())
         return _filas(respuesta), getattr(respuesta, "count", None) or 0
+
+    def listar_registros_de_capsula_entre(self, id_paciente, id_capsula, desde, hasta):
+        """Series guardadas de una capsula entre dos instantes ISO (``hasta`` excluido); sirve para saber que hizo hoy."""
+        return _filas(self._tabla("Registros").select("*").eq("fk_id_paciente", id_paciente)
+                      .eq("fk_id_capsula", id_capsula).gte("finalizado_en", desde).lt("finalizado_en", hasta).execute())

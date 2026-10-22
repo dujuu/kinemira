@@ -10,6 +10,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>{% block title %}{% endblock %}{% if self.title()|trim %} · {% endif %}{{ brand.nombre }}</title>
     {% if brand.favicon or brand.logo %}<link rel="icon" type="image/png" href="{{ url_for('static', filename=brand.favicon or brand.logo) }}">{% endif %}
     <link rel="stylesheet" href="{{ url_for('static', filename='css/tokens.css') }}">

@@ -3,7 +3,7 @@
 import logging
 from datetime import datetime, timezone
 
-from flask import Blueprint, abort, current_app, flash, redirect, request, url_for
+from flask import Blueprint, abort, current_app, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 
 from app import forms
@@ -13,6 +13,7 @@ from app.constants import FRECUENCIA_OTAGO, MSG_GUARDADO_ERROR, MSG_REVISA
 from app.forms.capsulas import AsignacionForm
 from app.repositories import get_repo
 from app.auth import hash_password
+from app.blueprints import _recorrido
 from app.services import acceso_paciente
 from app.services import asignaciones as reglas
 from app.utils import formato
@@ -167,3 +168,35 @@ def revocar_acceso(id_paciente):
     else:
         flash("El acceso quedó sin efecto: el código anterior ya no sirve.", "success")
     return redirect(url_ficha(id_paciente, "programa"))
+
+
+# ------------------------------------------------------ sesion supervisada (HU-17)
+@bp.route("/paciente/<int:id_paciente>/supervisada", methods=["GET"])
+@login_required
+@roles_required("Kinesiologo")
+@owns_paciente
+def supervisada(id_paciente):
+    """El kinesiologo conduce la cápsula vigente del paciente (mismo recorrido, mismo ejecutor; controles suyos)."""
+    paciente = get_repo().get_paciente(id_paciente)
+    plan = _recorrido.cargar_plan(id_paciente)
+    if plan is None or not plan["pasos"]:
+        flash("El paciente no tiene una cápsula vigente con ejercicios para conducir.", "warning")
+        return redirect(url_ficha(id_paciente, "programa"))
+    return render_template("views/kine/CRUDcapsulas/sesionSupervisada.html", paciente=paciente, capsula=plan["capsula"],
+                           plan=_recorrido.plan_cliente(plan, permite_saltar=True), url_programa=url_ficha(id_paciente, "programa"))
+
+
+@bp.route("/paciente/<int:id_paciente>/supervisada/token", methods=["POST"])
+@login_required
+@roles_required("Kinesiologo")
+@owns_paciente
+def supervisada_token(id_paciente):
+    return _recorrido.responder_token(id_paciente, "supervisado")
+
+
+@bp.route("/paciente/<int:id_paciente>/supervisada/paso", methods=["POST"])
+@login_required
+@roles_required("Kinesiologo")
+@owns_paciente
+def supervisada_paso(id_paciente):
+    return _recorrido.responder_paso("supervisado")
