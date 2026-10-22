@@ -702,3 +702,41 @@ el cliente. Ahora la evaluación nace de un ejercicio de la rutina y el servidor
   1 registro y 1 evento de auditoría.
 - **No probado:** el botón Detener en un navegador con cámara real (solo validado la sintaxis de `camara.js`).
 - No se construye vista de resultados (historias de evolución).
+
+## [2026-10-22] HT-04: construcción de la imagen en el CI y estado visible
+- **Imagen:** nuevo job «Imagen del contenedor» (`docker/build-push-action`, caché de GitHub
+  Actions, sin publicar). Prueba de humo: el motor de visión carga dentro de la imagen (modelo y
+  librerías nativas) y la app arranca y responde `GET /login` 200.
+- **Brecha corregida:** el job de base de datos no corría `tests/test_integracion_registros.py`
+  (HU-04); ahora toma `tests/test_integracion_*.py` por patrón.
+- **Reproducibilidad:** `ubuntu-24.04` fijo (ubuntu-latest migra a 26 y cambia los paquetes del
+  sistema); CLI de Supabase fijada en 2.109.0, la misma de desarrollo; acciones actualizadas a sus
+  versiones con Node 24 (checkout v7, setup-python v7, upload-artifact v7, setup-cli v3).
+- **Imagen más liviana:** `.dockerignore` deja fuera pruebas, documentos, migraciones, scripts,
+  configuración del CI y cachés (no se usan al ejecutar).
+- **Portada:** indicadores del CI de `main` y de la rama de desarrollo en el README.
+- Verificado en local: `docker build` y las dos pruebas de humo (el `curl` necesita
+  `--retry-all-errors`: mientras gunicorn arranca, Docker acepta y corta la conexión).
+- **Pendiente:** proteger `main` (ver la entrada del cierre del sprint).
+
+## [2026-10-22] HT-03: pruebas del motor con poses sintéticas
+- **Generador** `tests/vision/sintetico.py`: arma los 33 puntos con el ángulo articular pedido
+  (en píxeles de 640x480, error < 0,5°) y reemplaza solo la detección de MediaPipe; el resto del
+  motor es el real. No necesita modelo ni video: corre en ~3 s dentro de la batería normal.
+- **Pruebas** `tests/vision/test_motor_sintetico.py` (56): conteo de los 4 ejercicios (con y sin
+  filtro OneEuro), recorrido que no llega al umbral, nada antes de validar la postura, una prueba
+  dedicada por alerta (movimiento brusco, asimetría, repetición incompleta, errores de forma) y
+  la máquina de estados completa. Con `hypothesis` (determinista): profundidad, ritmo y pausas al
+  azar, el conteo es siempre el número de ciclos.
+- **Se verificó que las pruebas detectan cambios:** al alterar en memoria cada umbral del motor
+  (asimetría, velocidad, rango mínimo, inclinación de tronco, cuadros para armar, gracia al
+  perder a la persona) falla al menos una prueba.
+- **HALLAZGO:** la alerta de «repetición incompleta» no puede activarse en flexión, sit-to-stand
+  ni extensión de rodilla: para contar, el motor exige cruzar dos umbrales cuya distancia ya
+  supera el rango mínimo (150-90=60>40, 160-100=60>50, 160-110=50>40). En sentadilla solo se
+  activa si la persona no se vuelve a estirar entre repeticiones. Una repetición poco profunda no
+  se cuenta ni se marca. Queda escrito como `xfail` estricto contra el criterio del backlog;
+  `app/functions.py` no se tocó. Es una decisión clínica pendiente (consecuencia: la columna
+  `repeticiones_incompletas` de HU-04 queda casi siempre en 0).
+- **Tiempo:** la batería completa del motor (videos + sintéticas + unitarias) tarda 51 s en local;
+  los videos, 43 s en el CI.

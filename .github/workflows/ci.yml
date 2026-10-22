@@ -19,10 +19,10 @@ env:
 jobs:
   calidad:
     name: Lint y seguridad
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04   # fijo: ubuntu-latest pasa a 26 y cambia los paquetes del sistema
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: ${{ env.PYTHON_VERSION }}
           cache: pip
@@ -37,10 +37,10 @@ jobs:
 
   pruebas:
     name: Pruebas (sin videos)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: ${{ env.PYTHON_VERSION }}
           cache: pip
@@ -52,17 +52,17 @@ jobs:
         run: bash app/models/descargar_modelo.sh
       - name: pytest con cobertura
         run: pytest -m "not vision" --cov=app --cov-report=term-missing --cov-report=xml
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: cobertura
           path: coverage.xml
 
   vision:
     name: Motor de visión (videos reales)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: ${{ env.PYTHON_VERSION }}
           cache: pip
@@ -75,13 +75,13 @@ jobs:
 
   base-de-datos:
     name: Migraciones y RLS (Supabase local)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: supabase/setup-cli@v1
+      - uses: actions/checkout@v7
+      - uses: supabase/setup-cli@v3
         with:
-          version: latest
-      - uses: actions/setup-python@v5
+          version: 2.109.0   # la misma que en desarrollo; "latest" cambiaria sola
+      - uses: actions/setup-python@v7
         with:
           python-version: ${{ env.PYTHON_VERSION }}
           cache: pip
@@ -89,10 +89,40 @@ jobs:
       - name: Levantar Supabase y aplicar migraciones
         run: supabase start -x studio,imgproxy,edge-runtime,logflare,vector,mailpit
       - run: pip install -r requirements-dev.txt
-      - name: Pruebas contra Postgres real (RLS, auditoría de solo agregar, rutinas)
+      - name: Pruebas contra Postgres real (RLS, auditoría de solo agregar e integración)
+        # Por patrón: una prueba de integración nueva entra sola, sin acordarse de este archivo.
         run: |
           eval "$(supabase status -o env | sed 's/^/export /')"
           SUPABASE_ANON_KEY="$ANON_KEY" SUPABASE_TEST_SERVICE_KEY="$SERVICE_ROLE_KEY" SUPABASE_URL="$API_URL" \
-            pytest tests/test_seguridad.py tests/test_integracion_rutinas.py -q -rs
+            pytest tests/test_seguridad.py tests/test_integracion_*.py -q -rs
       - if: always()
         run: supabase stop
+
+  imagen:
+    name: Imagen del contenedor
+    runs-on: ubuntu-24.04
+    env:
+      # Valores de mentira, solo para que la configuración valide al arrancar (no hay base aquí).
+      CONFIG_HUMO: >-
+        -e FLASK_SECRET_KEY=clave-solo-para-el-ci-0123456789abcdef
+        -e SUPABASE_URL=http://127.0.0.1:9 -e SUPABASE_SERVICE_ROLE_KEY=ci
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      - name: Construir la imagen (sin publicarla)
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          load: true
+          tags: adult-trainer:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: El motor de visión carga dentro de la imagen (modelo y librerías nativas)
+        run: docker run --rm $CONFIG_HUMO adult-trainer:ci python -c "from app.functions import EjercicioSession; EjercicioSession('squat').cerrar()"
+      - name: La aplicación arranca y responde
+        run: |
+          docker run -d --name app -p 5000:5000 $CONFIG_HUMO adult-trainer:ci
+          curl --fail --silent --show-error --retry 15 --retry-all-errors --retry-delay 2 \
+            -o /dev/null -w "GET /login -> %{http_code}\n" http://127.0.0.1:5000/login
+      - if: failure()
+        run: docker logs app
