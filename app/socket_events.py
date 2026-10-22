@@ -12,8 +12,11 @@ USB, algo que en Windows no está bien soportado todavía.
 Se mantiene una `EjercicioSession` (app/functions.py) por cliente
 conectado, indexada por el `sid` (session id) que asigna Flask-SocketIO.
 """
+import logging
+import threading
 import time
 import traceback
+import uuid
 
 import cv2 as cv
 import numpy as np
@@ -23,12 +26,20 @@ from flask_socketio import emit
 
 from app.extensions import socketio
 from app.functions import EjercicioSession, EJERCICIOS_VALIDOS
-from app.services import evaluacion
+from app.repositories import get_repo
+from app.services import evaluacion, registros
+from app.services.resumen_sesion import ResumenSesion
+
+log = logging.getLogger("evaluacion")
 
 # sid -> EjercicioSession
 _sesiones: dict[str, EjercicioSession] = {}
 # sid -> contexto verificado de la evaluacion (paciente, rutina, ejercicio); ausente = modo libre
 _contextos: dict[str, dict] = {}
+# sid -> ResumenSesion que acumula el resultado de la sesion (solo sesiones de rutina)
+_resumenes: dict[str, ResumenSesion] = {}
+# Evita guardar dos veces la misma sesion cuando "finalizar" y la desconexion llegan juntas.
+_candado_guardado = threading.Lock()
 
 # OPTIMIZACIÓN DE FLUIDEZ: distintas cámaras (webcam integrada, Obsbot USB,
 # etc.) negocian con el navegador resoluciones muy distintas — el selector de
@@ -111,6 +122,46 @@ def _registrar_timing(decode_ms, procesar_ms, encode_ms):
     _timings.clear()
 
 
+def _guardar_sesion(sid, motivo):
+    """Guarda el resultado de la sesion de ``sid`` si es de una rutina y hubo actividad.
+
+    Devuelve ``(guardado, repeticiones)``. Si la base falla no se marca como guardada, para
+    que el cierre de la conexion lo reintente; el error nunca llega a cortar el canal."""
+    with _candado_guardado:
+        contexto = _contextos.get(sid)
+        resumen = _resumenes.get(sid)
+        if contexto is None or resumen is None:
+            return False, 0
+        if contexto.get("guardada"):
+            return True, resumen.repeticiones
+        try:
+            fila, creado = registros.guardar(get_repo(), contexto, resumen, motivo)
+        except Exception:
+            log.exception("No se pudo guardar el resultado de la evaluacion (sesion %s)",
+                          contexto.get("sesion_camara"))
+            return False, resumen.repeticiones
+        if fila is None:
+            return False, resumen.repeticiones   # sin actividad: no hay nada que guardar
+        contexto["guardada"] = True
+        if creado:
+            try:
+                repo = get_repo()
+                repo.registrar_auditoria({
+                    "usuario_id": contexto["usuario"], "username": contexto.get("username"),
+                    "rol": contexto.get("rol"), "accion": "evaluacion.guardada", "metodo": "WS",
+                    "ruta": "/socket.io", "paciente_id": contexto["paciente"], "estado_http": 200,
+                    "resultado": "ok", "ip": contexto.get("ip"),
+                })
+            except Exception:
+                log.exception("No se pudo auditar el guardado de la evaluacion")
+        return True, resumen.repeticiones
+
+
+def _olvidar_sesion(sid):
+    _contextos.pop(sid, None)
+    _resumenes.pop(sid, None)
+
+
 @socketio.on("iniciar_sesion")
 def on_iniciar_sesion(payload):
     if not current_user.is_authenticated:
@@ -145,13 +196,17 @@ def on_iniciar_sesion(payload):
     anterior = _sesiones.pop(sid, None)
     if anterior:
         anterior.cerrar()
+    # Reiniciar la sesion en la misma conexion guarda lo realizado hasta ese punto.
+    _guardar_sesion(sid, "finalizada")
+    _olvidar_sesion(sid)
     _sesiones[sid] = EjercicioSession(
         tipo_ejercicio, usar_filtro=usar_filtro, incluir_landmarks=modo_overlay
     )
     if contexto:
+        contexto.update(sesion_camara=str(uuid.uuid4()), username=current_user.username,
+                        rol=current_user.rol, ip=request.remote_addr, guardada=False)
         _contextos[sid] = contexto
-    else:
-        _contextos.pop(sid, None)
+        _resumenes[sid] = ResumenSesion(tipo_ejercicio)
     emit("sesion_lista", {
         "tipo_ejercicio": tipo_ejercicio,
         "usar_filtro": usar_filtro,
@@ -202,6 +257,12 @@ def on_frame(datos_jpeg):
         emit("error_frame", {"mensaje": "No se pudo procesar ese frame, se descarta."})
         return
     t2 = time.perf_counter()
+    resumen = _resumenes.get(sid)
+    if resumen is not None:
+        try:
+            resumen.registrar(info)
+        except Exception:
+            log.exception("No se pudo acumular el resumen de la sesion")
     # En modo overlay no se codifica ni se envía la imagen: el navegador ya
     # tiene el video local y solo necesita las coordenadas para dibujar
     # encima. Es lo que elimina el tramo más caro del transporte.
@@ -223,9 +284,25 @@ def on_frame(datos_jpeg):
     emit("frame_procesado", respuesta)
 
 
+@socketio.on("finalizar_sesion")
+def on_finalizar_sesion():
+    """Cierre normal desde el boton Detener; responde por acuse para que el navegador
+    sepa si el resultado quedo guardado antes de soltar la conexion."""
+    guardado, repeticiones = _guardar_sesion(request.sid, "finalizada")
+    if guardado:
+        mensaje = f"Resultado guardado ({repeticiones} repeticiones)."
+    elif request.sid in _contextos:
+        mensaje = ("No se pudo guardar el resultado." if _resumenes[request.sid].tiene_actividad
+                   else "Sin actividad registrada: no se guardó nada.")
+    else:
+        mensaje = ""   # modo libre: no se guarda
+    return {"guardado": guardado, "repeticiones": repeticiones, "mensaje": mensaje}
+
+
 @socketio.on("disconnect")
 def on_disconnect():
-    _contextos.pop(request.sid, None)
+    _guardar_sesion(request.sid, "desconexion")
+    _olvidar_sesion(request.sid)
     sesion = _sesiones.pop(request.sid, None)
     if sesion:
         sesion.cerrar()

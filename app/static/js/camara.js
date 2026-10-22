@@ -792,7 +792,28 @@
     );
   }
 
+  // Cierra la sesión: si está ligada a una rutina, antes pide al servidor que guarde el
+  // resultado y espera su acuse (máx. 2 s; si no llega, la desconexión lo guarda igual).
   function detener() {
+    if (socket && tokenEvaluacion && socket.connected) {
+      const conexion = socket;
+      if (temporizadorSiguienteFrame) {
+        clearTimeout(temporizadorSiguienteFrame);
+        temporizadorSiguienteFrame = null;
+      }
+      socket = null;
+      conexion.timeout(2000).emit("finalizar_sesion", (error, respuesta) => {
+        conexion.off();
+        conexion.disconnect();
+        cerrarLocal();
+        if (!error && respuesta && respuesta.mensaje) estadoTexto.textContent = respuesta.mensaje;
+      });
+      return;
+    }
+    cerrarLocal();
+  }
+
+  function cerrarLocal() {
     if (temporizadorSiguienteFrame) {
       clearTimeout(temporizadorSiguienteFrame);
       temporizadorSiguienteFrame = null;

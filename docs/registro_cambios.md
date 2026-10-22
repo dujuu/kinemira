@@ -679,3 +679,26 @@ el cliente. Ahora la evaluación nace de un ejercicio de la rutina y el servidor
   token, formulario del administrador y el canal con un cliente Socket.IO de prueba) y
   2 de integración contra Postgres real.
 - No probado: el flujo con una cámara real (pide permiso del navegador).
+
+## [2026-10-22] HU-04: guardar el resultado de una evaluación con cámara
+- **Qué:** cada sesión de cámara ligada a una rutina deja una fila en `Registros` con
+  paciente, rutina, ejercicio, repeticiones, duración, repeticiones incompletas,
+  movimientos bruscos y alertas de asimetría (contados como *episodios*, no como cuadros,
+  para no depender de los fps), rango medio, asimetría máxima y motivo de fin
+  (`finalizada` con el botón Detener; `desconexion` al cerrar la pestaña o cortarse la red,
+  que guarda lo realizado hasta ese punto).
+- **Idempotencia:** `sesion_camara` (uuid por sesión) con índice único parcial; finalizar y
+  desconectar, o un reintento, no duplican. Si la base falla se reintenta al desconectar.
+  Una sesión sin persona a la vista no se guarda; el modo libre tampoco.
+- **Dónde:** migración `20261022120000_registros_evaluacion.sql`; `app/services/resumen_sesion.py`
+  y `registros.py`; `app/repositories.py`; `app/socket_events.py` (evento `finalizar_sesion`
+  con acuse); `app/static/js/camara.js` (Detener espera el acuse hasta 2 s); auditoría
+  `evaluacion.guardada`. `functions.py` no se tocó.
+- **Limitación conocida:** una reconexión automática de Socket.IO crea otra sesión, así que
+  guarda la parcial anterior y abre un registro nuevo (dos filas).
+- **Pruebas:** `tests/test_registro_evaluacion.py` (15) y `tests/test_integracion_registros.py`
+  (3, Postgres real: unicidad, check de motivo, cascada). Suite: 583 pasan, ruff limpio.
+  Verificado de punta a punta contra Supabase local (token real, 4 cuadros, finalizar):
+  1 registro y 1 evento de auditoría.
+- **No probado:** el botón Detener en un navegador con cámara real (solo validado la sintaxis de `camara.js`).
+- No se construye vista de resultados (historias de evolución).

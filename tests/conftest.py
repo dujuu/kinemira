@@ -127,7 +127,7 @@ class _Consulta:
                 filas.remove(f)
                 if self.tabla == "Pacientes":
                     ids_rutinas = {r["id"] for r in self.db.get("Rutinas", []) if r.get("fk_id_paciente") == f[pk]}
-                    for hija in ("Sesiones", "Rutinas"):
+                    for hija in ("Sesiones", "Rutinas", "Registros"):
                         self.db[hija] = [h for h in self.db.get(hija, []) if h.get("fk_id_paciente") != f[pk]]
                     self._borrar_items(ids_rutinas)
                 if self.tabla == "Rutinas":
@@ -220,7 +220,7 @@ class FakeSupabase:
         return _Consulta(self.db, nombre)
 
     def rows(self, tabla):
-        return self.db[tabla]
+        return self.db.setdefault(tabla, [])
 
     def usuario(self, username):
         return next((u for u in self.db["Usuarios"] if u["username"] == username), None)
