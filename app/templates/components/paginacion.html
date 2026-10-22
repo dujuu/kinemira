@@ -1,0 +1,22 @@
+{#
+  Paginación Anterior / Página N de M / Siguiente (se muestra solo si hay más de una página).
+  Uso:
+    {% from "components/paginacion.html" import paginacion %}
+    {{ paginacion(pagina, paginas_total, url_anterior, url_siguiente, 'Paginación del historial') }}
+  Las URL las calcula la vista (conservan los filtros); ``None`` desactiva el botón.
+#}
+{% macro paginacion(pagina, paginas_total, url_anterior, url_siguiente, etiqueta) -%}
+  {% if paginas_total > 1 %}
+  <nav class="mt-4" aria-label="{{ etiqueta }}">
+    <ul class="pagination justify-content-center flex-wrap">
+      <li class="page-item{% if not url_anterior %} disabled{% endif %}">
+        {% if url_anterior %}<a class="page-link" href="{{ url_anterior }}">Anterior</a>{% else %}<span class="page-link" aria-disabled="true">Anterior</span>{% endif %}
+      </li>
+      <li class="page-item disabled"><span class="page-link">Página {{ pagina }} de {{ paginas_total }}</span></li>
+      <li class="page-item{% if not url_siguiente %} disabled{% endif %}">
+        {% if url_siguiente %}<a class="page-link" href="{{ url_siguiente }}">Siguiente</a>{% else %}<span class="page-link" aria-disabled="true">Siguiente</span>{% endif %}
+      </li>
+    </ul>
+  </nav>
+  {% endif %}
+{%- endmacro %}

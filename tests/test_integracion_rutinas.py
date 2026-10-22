@@ -37,7 +37,9 @@ def api(metodo, tabla, **kw):
 def escenario():
     """Un kinesiologo existente, un paciente, una rutina y un ejercicio; se limpia al terminar."""
     kine = api("GET", "Usuarios?rol=eq.Kinesiologo&limit=1").json()[0]["id"]
-    paciente = api("POST", "Pacientes", json={"fk_id_kinesiologo": kine, "nombre_completo": "Paciente HU-01"}).json()[0]
+    ninguna = api("GET", "Limitaciones?nombre=eq.Ninguna&select=id").json()[0]["id"]
+    paciente = api("POST", "Pacientes", json={"fk_id_kinesiologo": kine, "fk_id_limitacion": ninguna,
+                                              "nombre_completo": "Paciente HU-01"}).json()[0]
     rutina = api("POST", "Rutinas", json={"fk_id_paciente": paciente["id_paciente"], "titulo": "Rutina HU-01"}).json()[0]
     ejercicio = api("POST", "Ejercicios", json={"nombre": "Ejercicio HU-01"}).json()[0]
     yield {"paciente": paciente["id_paciente"], "rutina": rutina["id"], "ejercicio": ejercicio["id"]}
@@ -117,6 +119,7 @@ def test_la_base_solo_acepta_movimientos_del_motor_en_tipo_evaluacion(escenario)
     assert nulo.status_code == 200
 
 
-def test_los_ejercicios_del_seed_quedaron_asociados_a_su_movimiento():
-    filas = {e["nombre"]: e["tipo_evaluacion"] for e in api("GET", "Ejercicios?nombre=in.(Sentadilla,Flexión de brazos)").json()}
-    assert filas.get("Sentadilla") == "squat" and filas.get("Flexión de brazos") == "pushup"
+def test_los_ejercicios_de_otago_evaluables_por_camara_quedaron_asociados_a_su_movimiento():
+    nombres = "(Sentarse y pararse,Fortalecimiento del frente de la rodilla)"
+    filas = {e["nombre"]: e["tipo_evaluacion"] for e in api("GET", f"Ejercicios?nombre=in.{nombres}").json()}
+    assert filas == {"Sentarse y pararse": "sit_to_stand", "Fortalecimiento del frente de la rodilla": "knee_extension"}

@@ -5,7 +5,7 @@ Se usa ``wtforms.Form`` (no ``FlaskForm``) porque la proteccion CSRF ya es globa
 ``<input>`` de las plantillas, que reciben ``valores`` y ``errores`` como dicts.
 """
 
-from wtforms import FloatField, Form  # noqa: F401  (Form se reexporta)
+from wtforms import FloatField, Form, IntegerField  # noqa: F401  (Form se reexporta)
 
 
 def limpiar(valor):
@@ -38,6 +38,21 @@ class NumeroField(FloatField):
     def process_formdata(self, valuelist):
         try:
             super().process_formdata([v.strip().replace(",", ".") for v in valuelist])
+        except ValueError:
+            self.data = None
+            raise ValueError(self.msg_invalido) from None
+
+
+class EnteroField(IntegerField):
+    """IntegerField con un mensaje propio si no es un numero entero."""
+
+    def __init__(self, label=None, validators=None, msg_invalido="Ingresa un número entero.", **kwargs):
+        super().__init__(label, validators, **kwargs)
+        self.msg_invalido = msg_invalido
+
+    def process_formdata(self, valuelist):
+        try:
+            super().process_formdata([v.strip() for v in valuelist])
         except ValueError:
             self.data = None
             raise ValueError(self.msg_invalido) from None

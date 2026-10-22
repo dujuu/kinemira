@@ -10,7 +10,7 @@ from tests.conftest import KINE_A, KINE_B, texto
 # Rutinas 1 -> p1, 2 -> p3, 3 -> p2.
 
 PACIENTE_OK = {"nombrePaciente": "Nueva Persona", "fechaNacimiento": "1950-02-02", "genero": "femenino",
-               "peso": "61,5", "estatura": "1,60"}
+               "fkIdLimitacion": "1", "peso": "61,5", "estatura": "1,60"}
 
 
 def flashes(client):
@@ -180,7 +180,7 @@ def test_alta_get_200(kine_a):
 def test_editar_no_cambia_el_duenio(kine_a, fake_db):
     r = kine_a.post("/paciente/1/editar", data={
         "nombrePaciente": "María G.", "fechaNacimiento": "1948-03-14", "genero": "femenino",
-        "peso": "63", "estatura": "1,55", "fkIdKinesiologo": str(KINE_B)})
+        "fkIdLimitacion": "7", "peso": "63", "estatura": "1,55", "fkIdKinesiologo": str(KINE_B)})
     p = fake_db.rows("Pacientes")[0]
     assert r.status_code == 302 and r.headers["Location"].endswith("/paciente/1")
     assert p["fk_id_kinesiologo"] == KINE_A and p["nombre_completo"] == "María G." and p["peso"] == 63
@@ -313,15 +313,27 @@ def test_seleccionar_ejercicio_propio(kine_a):
 
 
 # ------------------------------------------------------------------- eliminacion
-def test_eliminar_paciente_en_cascada(kine_a, fake_db):
+def test_eliminar_paciente_es_borrado_logico_y_conserva_el_historial(kine_a, fake_db):
     r = kine_a.post("/paciente/1/eliminar")
     assert r.status_code == 302 and r.headers["Location"].endswith("/pacientes")
-    assert 1 not in ids(fake_db, "Pacientes", "id_paciente")
-    assert all(f["fk_id_paciente"] != 1 for f in fake_db.rows("Sesiones") + fake_db.rows("Rutinas"))
-    # Datos de otros pacientes intactos.
-    assert ids(fake_db, "Pacientes", "id_paciente") == [2, 3]
-    assert ids(fake_db, "Sesiones") == [2] and ids(fake_db, "Rutinas") == [2, 3]
-    assert "Paciente eliminado: María González." in flashes(kine_a)
+    paciente = next(p for p in fake_db.rows("Pacientes") if p["id_paciente"] == 1)
+    assert paciente["activo"] is False and paciente["inactivado_por"] == KINE_A and paciente["inactivado_en"]
+    # La ficha sigue en la base con su historial; los demas pacientes no cambian.
+    assert any(f["fk_id_paciente"] == 1 for f in fake_db.rows("Sesiones"))
+    assert any(f["fk_id_paciente"] == 1 for f in fake_db.rows("Rutinas"))
+    assert [p["activo"] for p in fake_db.rows("Pacientes") if p["id_paciente"] != 1] == [True, True]
+    assert "Paciente eliminado: María González. Su historial clínico se conserva." in flashes(kine_a)
+
+
+def test_paciente_dado_de_baja_no_aparece_en_la_lista(kine_a):
+    kine_a.post("/paciente/1/eliminar")
+    kine_a.get("/pacientes")                      # consume el aviso, que nombra al paciente
+    assert "María González" not in texto(kine_a.get("/pacientes"))
+
+
+def test_alta_de_paciente_guarda_quien_lo_creo(kine_a, fake_db):
+    kine_a.post("/pacientes/nuevo", data=PACIENTE_OK)
+    assert fake_db.rows("Pacientes")[-1]["creado_por"] == KINE_A
 
 
 def test_ficha_eliminada_da_404(kine_a):
@@ -336,3 +348,84 @@ def test_video_template_kine_200(kine_a):
 
 def test_kinesiologo_main_200(kine_a):
     assert kine_a.get("/kinesiologo_main").status_code == 200
+
+
+# ------------------------------------------------- HU-06: limitacion fisica del catalogo
+def test_el_formulario_ofrece_el_catalogo_vigente_y_no_las_inactivas(kine_a):
+    t = texto(kine_a.get("/pacientes/nuevo"))
+    assert "Ninguna" in t and "Silla de ruedas" in t and "Antigua" not in t
+
+
+def test_alta_guarda_la_limitacion_elegida_y_no_un_valor_fijo(kine_a, fake_db):
+    r = kine_a.post("/pacientes/nuevo", data={**PACIENTE_OK, "fkIdLimitacion": "7"})
+    assert r.status_code == 302 and fake_db.rows("Pacientes")[-1]["fk_id_limitacion"] == 7
+
+
+@pytest.mark.parametrize("valor", ["", "999", "8", "abc"])   # vacia, inexistente, inactiva, basura
+def test_alta_rechaza_una_limitacion_que_no_es_del_catalogo(kine_a, fake_db, valor):
+    antes = len(fake_db.rows("Pacientes"))
+    r = kine_a.post("/pacientes/nuevo", data={**PACIENTE_OK, "fkIdLimitacion": valor})
+    assert r.status_code == 400 and len(fake_db.rows("Pacientes")) == antes
+    assert "limitación" in texto(r).lower()
+
+
+def test_la_edicion_cambia_la_limitacion_y_redirige_a_la_ficha(kine_a, fake_db):
+    r = kine_a.post("/paciente/2/editar", data={**PACIENTE_OK, "nombrePaciente": "José P.", "fkIdLimitacion": "7"})
+    assert r.status_code == 302 and r.headers["Location"].endswith("/paciente/2")   # antes terminaba en pantalla de error
+    assert fake_db.rows("Pacientes")[1]["fk_id_limitacion"] == 7
+    assert kine_a.get("/paciente/2").status_code == 200
+
+
+def test_editar_precarga_la_limitacion_actual_y_la_ficha_la_muestra(kine_a):
+    assert '<option value="7" selected>' in texto(kine_a.get("/paciente/1/editar"))
+    assert "Silla de ruedas" in texto(kine_a.get("/paciente/1"))
+
+
+# ------------------------------------------------------ HU-02: editar una rutina existente
+RUTINA_EDITADA = {"tituloRutina": "Rutina ajustada", "objetivoRutina": "fuerza", "tiempoRutina": "45", "notasRutina": "Más suave"}
+
+
+def test_la_pantalla_de_edicion_precarga_los_datos_de_la_rutina(kine_a):
+    r = kine_a.get("/rutina/1/editar")
+    t = texto(r)
+    assert r.status_code == 200 and 'value="RutinaDeMaria"' in t and '<option value="salud" selected>' in t
+
+
+def test_editar_guarda_los_cambios_y_vuelve_a_las_rutinas(kine_a, fake_db):
+    r = kine_a.post("/rutina/1/editar", data=RUTINA_EDITADA)
+    assert r.status_code == 302 and r.headers["Location"].endswith("/paciente/1?pestana=rutinas")
+    rutina = fake_db.rows("Rutinas")[0]
+    assert (rutina["titulo"], rutina["objetivo"], rutina["duracion"]) == ("Rutina ajustada", "fuerza", 45)
+    assert rutina["fk_id_paciente"] == 1                       # no cambia de paciente
+    assert "Rutina actualizada." in flashes(kine_a)
+
+
+def test_editar_con_datos_invalidos_no_modifica_nada(kine_a, fake_db):
+    r = kine_a.post("/rutina/1/editar", data={**RUTINA_EDITADA, "tituloRutina": " ", "tiempoRutina": "2"})
+    assert r.status_code == 400 and fake_db.rows("Rutinas")[0]["titulo"] == "RutinaDeMaria"
+    assert "Ingresa el título de la rutina." in texto(r)
+
+
+def test_editar_una_rutina_ajena_da_403_y_una_inexistente_404(kine_a, fake_db):
+    assert kine_a.post("/rutina/2/editar", data=RUTINA_EDITADA).status_code == 403
+    assert kine_a.get("/rutina/2/editar").status_code == 403
+    assert kine_a.get("/rutina/99/editar").status_code == 404
+    assert fake_db.rows("Rutinas")[1]["titulo"] == "RutinaAjenaXYZ"
+
+
+def test_editar_una_rutina_en_uso_no_toca_sus_ejercicios_ni_los_resultados_registrados(kine_a, fake_db):
+    fake_db.rows("Registros").append({"id": 1, "fk_id_paciente": 1, "fk_id_rutina": 1, "fk_id_ejercicio": 9,
+                                      "repeticiones": 8, "motivo_fin": "finalizada"})
+    antes = ([dict(i) for i in fake_db.rows("RutinaEjercicios")], [dict(r) for r in fake_db.rows("Registros")])
+    kine_a.post("/rutina/1/editar", data=RUTINA_EDITADA)
+    assert ([dict(i) for i in fake_db.rows("RutinaEjercicios")], [dict(r) for r in fake_db.rows("Registros")]) == antes
+
+
+def test_la_edicion_queda_auditada_con_el_paciente(kine_a, fake_db):
+    kine_a.post("/rutina/1/editar", data=RUTINA_EDITADA)
+    evento = [e for e in fake_db.rows("Auditoria") if e["accion"] == "rutinas.editar"][-1]
+    assert evento["paciente_id"] == 1 and evento["metodo"] == "POST"
+
+
+def test_la_ficha_ofrece_editar_cada_rutina(kine_a):
+    assert "/rutina/1/editar" in kine_a.get("/paciente/1?pestana=rutinas").get_data(as_text=True)

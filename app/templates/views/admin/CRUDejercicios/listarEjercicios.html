@@ -1,15 +1,15 @@
 {% extends "layouts/base.html" %}
 {% from "components/page_header.html" import page_header %}
 {% from "components/chip.html" import chip %}
+{% from "components/form_field.html" import form_field %}
 {% from "components/data_table.html" import data_table with context %}
 {% from "components/confirm_modal.html" import confirm_modal %}
 
 {% macro celda(fila, col) -%}
   {%- if col.clave == 'nombre' -%}<strong>{{ fila.nombre }}</strong>
-  {%- elif col.clave == 'tipo' -%}{{ fila.tipo or '—' }}
-  {%- elif col.clave == 'dificultad' -%}{{ fila.dificultad or '—' }}
-  {%- elif col.clave == 'grupo_muscular' -%}{{ fila.grupo_muscular or '—' }}
-  {%- elif col.clave == 'equipamiento' -%}{{ fila.equipamiento or '—' }}
+  {%- elif col.clave == 'tipo' -%}{{ categorias.get(fila.tipo, 'Sin categoría') }}
+  {%- elif col.clave == 'dosis' -%}{% if fila.cantidad_base %}{{ fila.cantidad_base }} {{ fila.unidad_dosis }}{{ ' por lado' if fila.por_lado }}{% else %}—{% endif %}
+  {%- elif col.clave == 'camara' -%}{{ chip('etiqueta', None, texto='Evaluable por cámara', icono='fa-solid fa-video') if fila.tipo_evaluacion else 'No evaluable por cámara' }}
   {%- endif -%}
 {%- endmacro %}
 
@@ -34,17 +34,33 @@
     </div>
 
     <div class="col-12 col-xl-8">
-      <p class="gt-text-muted">{{ ejercicios|length }} ejercicio{{ '' if ejercicios|length == 1 else 's' }} en la biblioteca</p>
+      <form method="get" action="{{ url_for('ejercicios.listar') }}" class="gt-card mb-4" role="search" aria-label="Buscar y filtrar ejercicios">
+        <div class="row g-3 align-items-end">
+          <div class="col-12 col-md-7">
+            {{ form_field('q', 'Buscar por nombre', tipo='search', valor=q, maxlength=100, autocomplete='off',
+                          ayuda='No importan las mayúsculas ni las tildes.') }}
+          </div>
+          <div class="col-12 col-md-5">
+            {{ form_field('categoria', 'Categoría', tipo='select', valor=categoria,
+                          opciones=[{'valor': '', 'etiqueta': 'Todas'}] + opciones_categoria) }}
+          </div>
+        </div>
+        <div class="d-flex flex-wrap gap-2 mt-3">
+          <button type="submit" class="btn btn-primary" data-loading-text="Buscando...">Buscar</button>
+          {% if hay_filtros %}<a class="btn btn-outline-secondary" href="{{ url_for('ejercicios.listar') }}">Limpiar filtros</a>{% endif %}
+        </div>
+      </form>
+      <p class="gt-text-muted">{{ ejercicios|length }} ejercicio{{ '' if ejercicios|length == 1 else 's' }}{{ ' que coinciden' if hay_filtros else ' en la biblioteca' }}</p>
       {% call(fila) data_table(
            columnas=[
              {'clave': 'nombre', 'etiqueta': 'Nombre'},
-             {'clave': 'tipo', 'etiqueta': 'Tipo'},
-             {'clave': 'dificultad', 'etiqueta': 'Dificultad', 'ocultar_bajo': 'xl'},
-             {'clave': 'grupo_muscular', 'etiqueta': 'Grupo muscular', 'ocultar_bajo': 'xl'},
-             {'clave': 'equipamiento', 'etiqueta': 'Equipamiento', 'ocultar_bajo': 'xl'}],
+             {'clave': 'tipo', 'etiqueta': 'Categoría'},
+             {'clave': 'dosis', 'etiqueta': 'Dosis habitual', 'ocultar_bajo': 'xl'},
+             {'clave': 'camara', 'etiqueta': 'Cámara', 'ocultar_bajo': 'xl'}],
            filas=ejercicios, caption='Biblioteca de ejercicios', celda=celda,
-           vacio={'icono': 'fa-solid fa-dumbbell', 'titulo': 'Aún no hay ejercicios.',
-                  'texto': 'Crea el primero con el formulario.'}) %}
+           vacio={'icono': 'fa-solid fa-dumbbell',
+                  'titulo': 'No hay ejercicios que coincidan.' if hay_filtros else 'Aún no hay ejercicios.',
+                  'texto': 'Prueba con otra búsqueda o quita los filtros.' if hay_filtros else 'Crea el primero con el formulario.'}) %}
         <div class="d-flex flex-wrap gap-2 justify-content-end">
           <a class="btn btn-outline-secondary" href="{{ url_for('ejercicios.editar', id_ejercicio=fila.id) }}"
              aria-label="Editar {{ fila.nombre }}">Editar</a>

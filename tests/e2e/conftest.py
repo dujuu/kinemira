@@ -134,7 +134,9 @@ def evaluacion(repo, servidor):
     """Paciente de «kine» con una rutina que tiene una sentadilla; se borra al terminar."""
     t = repo._tabla
     kine = t("Usuarios").select("id").eq("username", "kine").execute().data[0]["id"]
-    paciente = t("Pacientes").insert({"fk_id_kinesiologo": kine, "nombre_completo": "Paciente E2E"}).execute().data[0]
+    ninguna = t("Limitaciones").select("id").eq("nombre", "Ninguna").execute().data[0]["id"]
+    paciente = t("Pacientes").insert({"fk_id_kinesiologo": kine, "fk_id_limitacion": ninguna,
+                                      "nombre_completo": "Paciente E2E"}).execute().data[0]
     rutina = t("Rutinas").insert({"fk_id_paciente": paciente["id_paciente"], "titulo": "Rutina E2E"}).execute().data[0]
     ejercicio = t("Ejercicios").insert({"nombre": "Sentadilla E2E", "tipo_evaluacion": "squat"}).execute().data[0]
     item = t("RutinaEjercicios").insert({"fk_id_rutina": rutina["id"], "fk_id_ejercicio": ejercicio["id"],

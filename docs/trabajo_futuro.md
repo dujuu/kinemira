@@ -1,4 +1,4 @@
-# Trabajo futuro — Adult-Trainer (visión computacional)
+# Trabajo futuro — Kinemira (visión computacional)
 
 Alcance no implementado en esta etapa, con la justificación de por qué queda
 fuera y qué se necesitaría para abordarlo. Pensado para la sección de

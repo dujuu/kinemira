@@ -1,9 +1,9 @@
-# Registro de cambios — Adult-Trainer
+# Registro de cambios — Kinemira
 
 Bitácora de cada mejora implementada sobre el código original (rama
 `main`, commit `01e7b5a`), para sustentar el informe de esta etapa del
 proyecto. Cada entrada indica: qué problema del diagnóstico resuelve
-(ver `informe_estado_adult_trainer.md`), qué se cambió, en qué archivos,
+(ver `informe_estado_kinemira.md`), qué se cambió, en qué archivos,
 y cómo se verificó.
 
 Formato de cada entrada:
@@ -257,7 +257,7 @@ Formato de cada entrada:
 ## [2026-07-29] Nueva postura terapéutica: sentarse y pararse (sit-to-stand)
 - Problema que resuelve: pedido explícito de Juan de agregar otra postura terapéutica reusando lo ya implementado (no un mecanismo nuevo), previa investigación de respaldo bibliográfico — no una postura inventada.
 - Respaldo bibliográfico (por qué esta postura y no otra):
-  - Es uno de los ejercicios de fuerza/equilibrio del **Programa de Ejercicios Otago** (Otago Exercise Programme), el protocolo de prevención de caídas en adultos mayores que **SENAMA promueve activamente en Chile** (junto con Vivifrail) — mismo público objetivo que Adult-Trainer.
+  - Es uno de los ejercicios de fuerza/equilibrio del **Programa de Ejercicios Otago** (Otago Exercise Programme), el protocolo de prevención de caídas en adultos mayores que **SENAMA promueve activamente en Chile** (junto con Vivifrail) — mismo público objetivo que Kinemira.
   - Es también el movimiento del **"30-second chair stand test"**, parte del Short Physical Performance Battery / Senior Fitness Test (Rikli & Jones), la prueba clínica estándar de fuerza funcional de tren inferior en geriatría: se cuentan ciclos completos sentado→de pie→sentado en 30 segundos.
   - La estimación de pose 2D para este movimiento específico en adultos mayores ya está validada en la literatura reciente: **Hwang et al., "Sit-to-Stand Power From 2D Pose Estimation as an Indicator of Muscle Strength in Older Adults", Journal of Cachexia, Sarcopenia and Muscle (2026), DOI 10.1002/jcsm.70208** — ICC de 0.83-0.89 en los ángulos articulares (cadera/rodilla/tobillo) y 0.94 en la potencia pico, contra una referencia clínica, en adultos mayores reales.
 - Por qué esta postura en particular encaja con "lo que ya tenemos": usa exactamente los mismos landmarks y el mismo ángulo de cadera (ley de cosenos sobre hombro-cadera-rodilla-tobillo) que ya calcula `_procesar_squat` — es el mismo movimiento articular, solo que el ciclo arranca sentado (cadera muy flexionada) en vez de de pie, así que se pudo reusar toda la arquitectura existente (L1 filtro, L2 calidad, L3 asimetría, L5/L6 máquina de estados, `_direccion_sugerida`) sin construir nada nuevo.
@@ -343,7 +343,7 @@ Formato de cada entrada:
 - Verificación: se comprobó primero que la URL versionada `/1/` entrega el
   mismo modelo que `/latest/` (mismo SHA-256), para que fijarla no cambiara
   nada. Reconstrucción completa de la imagen desde cero con
-  `docker build -t adult-trainer:pinned .` → exit 0. Dentro de la imagen
+  `docker build -t kinemira:pinned .` → exit 0. Dentro de la imagen
   resultante: Python 3.12.13, mediapipe 0.10.35, OpenCV 5.0.0, NumPy 2.5.1 y
   el modelo con el checksum esperado — idénticos a los del entorno local y a
   los de la imagen previa, o sea que congelar no alteró el comportamiento
@@ -470,7 +470,7 @@ workflow ya corre y pasa en GitHub.
 - Pendiente del cliente: logo y favicon (`brand.logo`/`brand.favicon` en `None`
   hasta que los entregue). `TerminosYCondiciones.txt` nombra a SENAMA como parte
   de la exigencia de privacidad de 2023: es texto legal y no se modifica sin el
-  cliente. `docs/Adult-Trainer_Contexto_Equipo.pdf` es la versión PDF del documento
+  cliente. `docs/Kinemira_Contexto_Equipo.pdf` es la versión PDF del documento
   de contexto y sigue con el texto anterior hasta regenerarla.
 
 ## 2026-10-21 — CSP estricta: sin estilos en línea ni recursos externos
@@ -771,3 +771,129 @@ el cliente. Ahora la evaluación nace de un ejercicio de la rutina y el servidor
   repeticiones. **Hallazgo:** el motor arma el conteo por *cuadros*, no por tiempo
   (`POSTURA_FRAMES_ESTABLES = 8`): con la mitad de los cuadros no llega a armar ni una vez.
 - **Pendiente:** contrastar con una conexión domiciliaria real (criterio de HT-27).
+
+## [2026-10-22] Cambio de nombre: Adult-Trainer pasa a llamarse Kinemira
+- Se reemplazó el nombre en el código, la configuración (Docker, CI, compose), el README, los
+  comentarios y estos documentos; el repositorio de GitHub pasó a `dujuu/kinemira` (GitHub
+  redirige los enlaces antiguos). Las entradas anteriores de esta bitácora se reescribieron con
+  el nombre nuevo, aunque en su fecha el proyecto aún se llamaba Adult-Trainer.
+- Se conserva «GerontoApp-Modular», que es el nombre de la carpeta y del código original de 2023.
+
+# Sprint 2
+
+## [2026-10-23] HT-06: modelo de datos con trazabilidad e integridad
+- **Migración** `20261023100000_modelo_datos_ht06.sql`: `creado_en` y `modificado_en` en las tablas
+  clínicas (la modificación la mantiene la extensión estándar `moddatetime`); `creado_por` en
+  pacientes, rutinas y sesiones (el alta guarda quién la hizo); **borrado lógico** de pacientes
+  (`activo`, `inactivado_en`, `inactivado_por`); índices del historial y la evolución.
+- **Integridad:** un usuario con pacientes ya no se puede borrar (antes la cascada borraba sus
+  pacientes); un ejercicio con resultados guardados tampoco (la pantalla lo avisa).
+- **Comportamiento:** «Eliminar paciente» marca la ficha como inactiva y conserva su historial
+  (la ficha clínica se conserva; Ley 20.584). Una ficha dada de baja ya no se lista ni se abre (404).
+  La aplicación dejó de hacer `DELETE` sobre pacientes.
+- **Pruebas:** 4 contra Postgres real (marcas de fecha, check de baja, restricciones) y las de
+  pacientes ajustadas al borrado lógico.
+
+## [2026-10-23] HU-06: limitación física del paciente desde un catálogo
+- **Migración** `20261023110000_catalogo_limitaciones.sql`: `Limitaciones` pasa de dos casillas
+  (silla de ruedas, sin brazos) a un catálogo con `nombre` único (sin distinguir mayúsculas),
+  `descripcion` y `activa`. Los datos existentes se traspasan por nombre y los ids no cambian;
+  todo paciente exige una limitación (`not null`; los sin dato quedan como «Ninguna»). Ampliar
+  el catálogo es un `INSERT`, sin tocar el esquema.
+- **Formulario:** alta y edición del paciente piden la limitación con un `SelectField` de WTForms
+  cuyas opciones salen del catálogo vigente (una inexistente, inactiva o vacía se rechaza). Deja de
+  guardarse el valor fijo `1`. La ficha muestra la limitación.
+- **Redirección rota:** guardar la edición de un paciente redirige a su ficha (ya estaba corregido;
+  ahora hay una prueba que lo fija).
+- **Pruebas:** 6 de la aplicación y 2 contra Postgres real (catálogo ampliable y nombre único;
+  limitación obligatoria).
+
+## [2026-10-23] HU-37, HU-07 y HU-02: biblioteca de Otago, búsqueda y edición de rutinas
+- **Biblioteca del Programa de Ejercicios de Otago** (migración `20261023120000_catalogo_otago.sql`):
+  los 22 ejercicios del programa (5 de flexibilidad/calentamiento, 5 de fortalecimiento, 12 de
+  equilibrio) más el plan de caminata, con instrucciones en español y su fuente. Fuentes: manual
+  original (Campbell y Robertson, ACC/Universidad de Otago, 2007; Tablas 3 y 4) y el folleto en español
+  de la Universidad de Carolina del Norte (v2, 2024). La **Tabla 4** (dosis por nivel A-D) queda como
+  datos en `EjercicioNiveles` (30 filas). Cada ejercicio declara su unidad (repeticiones, segundos,
+  pasos, minutos, vueltas), si se hace por lado y si usa pesa de tobillo. Dos son evaluables por cámara
+  (frente de la rodilla → extensión de rodilla; sentarse y pararse). Los ejercicios de ejemplo del seed
+  (sentadilla y flexión de brazos) no son de Otago y salieron del seed.
+- **Categorías** (`tipo`): flexibilidad, fortalecimiento, equilibrio y caminata, con restricción en la base.
+- **HU-37, alta de ejercicios:** categoría e instrucciones obligatorias, unidad, cantidad habitual y
+  casillas «por lado» y «con pesa»; mensajes de error por campo; el ejercicio sin movimiento del motor
+  queda marcado «No evaluable por cámara». Se quitó el valor fijo de limitación y el campo «dificultad»
+  (la dificultad la dan los niveles de Otago). El alta de pacientes ya guardaba autor y fecha (HT-06).
+- **HU-07, búsqueda** (`20261023130000_busqueda_ejercicios.sql`): columna generada `busqueda` (nombre +
+  grupo muscular, sin tildes ni mayúsculas) con índice de trigramas (`pg_trgm`, `unaccent`); la app
+  normaliza el texto igual. Filtros por categoría y texto combinables, en la biblioteca del administrador
+  y al armar una rutina. Categoría inválida se ignora.
+- **HU-02, editar rutina:** `/rutina/<id>/editar` (la ruta estaba comentada desde el prototipo) sobre
+  el repositorio nuevo; el formulario se comparte con el de creación. Editar no toca los ejercicios de la
+  rutina ni los resultados ya registrados; la rutina no cambia de paciente. Queda auditado.
+- Además, el texto del aviso al eliminar un paciente ahora dice la verdad: la ficha se da de baja y su
+  historial se conserva.
+- **Pruebas:** 30 nuevas de aplicación (alta, validación, filtros, edición) y 4 contra Postgres real
+  (biblioteca completa, Tabla 4, búsqueda sin tildes con el índice, categorías válidas).
+
+## [2026-10-23] HU-05: historial de evaluaciones en la ficha del paciente
+- **Pestaña «Historial»** en la ficha: lista los resultados que guarda HU-04, del más reciente al más
+  antiguo, con fecha y hora, ejercicio (y su categoría), repeticiones, duración y calidad (repeticiones
+  incompletas, movimientos bruscos y avisos de asimetría, o «Sin alertas»). Un paciente sin
+  evaluaciones muestra un mensaje que explica cómo generarlas, no una tabla vacía.
+- **Consulta:** una sola por página, con la unión al ejercicio hecha por PostgREST
+  (`Ejercicios(nombre, tipo)`) y el índice `(paciente, ejercicio, fecha)` de HT-06; paginada de a 10.
+- **Reutilización:** la paginación quedó en `services/paginacion.py` y en el componente
+  `components/paginacion.html`; la auditoría pasó a usarlos (antes tenía su propia copia). El formato
+  de cada fila vive en `services/historial.py` (puro, sin Flask).
+- **Pruebas:** 16 nuevas (formato, plural de alertas, paginación incluida la página fuera de rango,
+  aislamiento entre pacientes, permisos) y 1 contra Postgres real (la unión y el conteo en una consulta).
+
+## [2026-10-23] HU-08, HU-09 y HU-10 (en curso): base de datos y reglas de las cápsulas
+- **Migración** `20261023140000_capsulas_y_asignaciones.sql`: tablas `Capsulas` (privadas de su autor),
+  `CapsulaEjercicios` (dosis: series, cantidad, descanso, nivel A-D, apoyo, pesa de tobillera) y
+  `AsignacionesCapsula` (vigencia y frecuencia semanal). **Guardar y duplicar son funciones SQL**
+  (`guardar_capsula`, `duplicar_capsula`, llamadas con `rpc`): una sola transacción, así una cápsula
+  se guarda completa o no se guarda. **No solapamiento** por restricción de exclusión (`btree_gist`).
+  Una cápsula asignada no se puede borrar. Solo `service_role` ejecuta las funciones.
+- **Reglas puras** `services/capsulas.py`: duración estimada con los tiempos del manual de Otago
+  (fuerza: 2-3 s subir + 4-5 s bajar; segundos y minutos exactos) y marcadores `[PENDIENTE: validar
+  con el kinesiólogo]` para pasos, vueltas y repeticiones de equilibrio/flexibilidad (la estimación se
+  muestra «aproximada» mientras use alguno); dosis propuesta desde la Tabla 4; mover y quitar; validación
+  contra el catálogo. Formularios en `forms/capsulas.py`.
+- **Pruebas:** 22 contra Postgres real (atomicidad, edición fallida, permisos entre usuarios, copia
+  profunda, solapamiento, restricciones, funciones cerradas al anónimo).
+- **Falta:** repositorio y pantallas (compositor, lista, duplicar, asignar), pruebas de aplicación.
+
+## [2026-10-23] HU-08, HU-10 y HU-09: cápsulas de entrenamiento y su asignación
+- **Cápsulas (HU-08):** menú «Cápsulas» para el kinesiólogo; cada una es **privada de su autor** (otro kinesiólogo
+  recibe 403; el administrador no entra). El **compositor no usa JavaScript propio**: cada botón (agregar,
+  quitar, subir, bajar) envía el formulario con `accion` y el servidor vuelve a pintar lo recibido; nada se guarda
+  hasta «Guardar cápsula», que persiste la secuencia final en **una sola operación** (función SQL `guardar_capsula`,
+  transacción). Al agregar un ejercicio con nivel A-D la dosis sale de la **Tabla 4 de Otago**. La **duración
+  estimada se calcula** (no se pide) con los tiempos del manual; mientras use pasos, vueltas o repeticiones de
+  equilibrio se muestra «aproximada» (`[PENDIENTE: validar con el kinesiólogo]`).
+- **htmx 2.0.10** (única biblioteca nueva, `static/vendor/htmx/`, licencia Zero-Clause BSD, archivo idéntico al del
+  paquete npm) solo evita recargar la página; la política de seguridad no cambia (sin `eval`, sin scripts en línea,
+  `selfRequestsOnly`). Sin JavaScript todo funciona igual.
+- **Duplicar (HU-10):** copia profunda y atómica (`duplicar_capsula`); la copia nace sin asignar y editarla no toca
+  la original. **Eliminar:** no se puede si la cápsula está o estuvo asignada.
+- **Asignar (HU-09):** pestaña «Programa» en la ficha: cápsula vigente (la única que «ve» el paciente), formulario
+  con inicio, término y frecuencia (3 por semana por defecto, como pide Otago), historial de asignaciones, «Terminar
+  hoy» y «Quitar» (solo si aún no empieza). **Una cápsula vigente por paciente:** el servicio avisa con un mensaje
+  claro y la base lo garantiza con una restricción de exclusión; si dos asignaciones llegan a la vez, se interpreta
+  el error `23P01`. Solo se asignan cápsulas propias.
+- **Auditoría:** todas las rutas nuevas quedan registradas con el paciente cuando corresponde.
+- **Pruebas:** 56 de aplicación (reglas puras, pantallas, permisos, validación fila por fila, falla de la base,
+  htmx), 23 contra Postgres real y 3 en Chrome real (componer con htmx sin recarga y sin violaciones de la
+  política de seguridad, reordenar, guardar, duplicar, asignar y terminar).
+
+## [2026-10-23] Seguridad del código: gitleaks, semgrep y matriz de controles
+- **CI:** dos jobs nuevos. **gitleaks** revisa todo el historial (43 commits) y **semgrep** (reglas Flask, Python y
+  OWASP Top 10) revisa el código: 0 hallazgos de semgrep al incorporarlo. Ya existían ruff, bandit y pip-audit.
+- **Hallazgo de gitleaks:** la historia conserva una clave `anon` de Supabase del proyecto original de 2023 (commit
+  `01e7b5a1`, `app/__init__.py`). El código actual ya no la contiene y ese proyecto dejó de existir; queda registrada en
+  `.gitleaksignore` con su justificación, y se recomienda rotarla si el proyecto antiguo siguiera activo. La clave falsa
+  de las pruebas se exceptúa en `.gitleaks.toml`.
+- **`docs/seguridad_controles.md`:** matriz de controles (qué hace el código, dónde y con qué prueba) alineada con ISO/IEC
+  27001:2022 (Anexo A) y verificada contra OWASP ASVS 5.0, con el estado de cada uno y lo que queda abierto. No es una
+  certificación.

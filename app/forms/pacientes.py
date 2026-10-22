@@ -1,4 +1,4 @@
-from wtforms import Form, StringField, TextAreaField
+from wtforms import Form, SelectField, StringField, TextAreaField
 from wtforms.validators import AnyOf, DataRequired, Length, NumberRange, Optional, Regexp, ValidationError
 
 from app.constants import (ANIO_NACIMIENTO_MINIMO, ESTATURA_RANGO, EVALUACIONES, GENEROS, LARGO_NOMBRE,
@@ -19,6 +19,11 @@ def _fecha_nacimiento_valida(form, campo):
         raise ValidationError("La fecha de nacimiento no puede ser futura.")
 
 
+def _limitacion_del_catalogo(form, campo):
+    if campo.data not in {str(valor) for valor, _ in campo.choices}:
+        raise ValidationError("Selecciona una limitación de la lista.")
+
+
 def _fecha_valida(form, campo):
     if formato.a_fecha(campo.data) is None:
         raise ValidationError("Ingresa una fecha válida.")
@@ -37,12 +42,24 @@ class PacienteForm(Form):
     genero = StringField(filters=[en_minusculas], validators=[
         AnyOf([valor for valor, _ in GENEROS], message="Selecciona el género."),
     ])
+    # Las opciones salen del catalogo de la base: las fija ``con_limitaciones`` antes de validar.
+    fkIdLimitacion = SelectField(filters=[limpiar], choices=[], validate_choice=False, validators=[
+        DataRequired(message="Selecciona la limitación física (elige «Ninguna» si no tiene)."),
+        _limitacion_del_catalogo,
+    ])
     peso = NumeroField(msg_invalido=_MSG_PESO, validators=[
         Optional(), NumberRange(*PESO_RANGO, message=_MSG_PESO),
     ])
     estatura = NumeroField(msg_invalido=_MSG_ESTATURA, validators=[
         Optional(), NumberRange(*ESTATURA_RANGO, message=_MSG_ESTATURA),
     ])
+
+    @classmethod
+    def con_limitaciones(cls, formdata, limitaciones):
+        """Formulario con las limitaciones vigentes del catalogo como opciones validas."""
+        form = cls(formdata)
+        form.fkIdLimitacion.choices = [(str(lim["id"]), lim["nombre"]) for lim in limitaciones]
+        return form
 
     def datos(self):
         """Fila lista para el repositorio (solo valida si ``validate()`` fue True)."""
@@ -53,6 +70,7 @@ class PacienteForm(Form):
             "genero": self.genero.data,
             "peso": self.peso.data,
             "estatura": self.estatura.data,
+            "fk_id_limitacion": int(self.fkIdLimitacion.data),
         }
 
 

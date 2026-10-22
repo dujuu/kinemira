@@ -1,5 +1,5 @@
 """
-Detección de pose y conteo de repeticiones para Adult-Trainer.
+Detección de pose y conteo de repeticiones para Kinemira.
 
 ADAPTACIÓN: mediapipe retiró la API legacy `mp.solutions.pose` de sus
 paquetes recientes en favor de la Tasks API (`mp.tasks.vision`), la única
@@ -162,7 +162,7 @@ PERSONA_PERDIDA_FRAMES_GRACIA = 15  # ~0.5 s de gracia antes de dar por perdida 
 #   - Es uno de los ejercicios de fuerza/equilibrio del Programa de
 #     Ejercicios Otago (Otago Exercise Programme), el protocolo de
 #     prevención de caídas en adultos mayores que SENAMA promueve en Chile
-#     (junto con Vivifrail) — mismo público objetivo que Adult-Trainer.
+#     (junto con Vivifrail) — mismo público objetivo que Kinemira.
 #   - Es además el movimiento del "30-second chair stand test" (parte del
 #     Short Physical Performance Battery / Senior Fitness Test de Rikli &
 #     Jones), la prueba clínica estándar de fuerza funcional de tren

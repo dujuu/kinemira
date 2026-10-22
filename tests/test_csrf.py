@@ -20,7 +20,8 @@ _TOKEN_RE = (
     re.compile(r'<meta\s+name="csrf-token"\s+content="([^"]+)"'),
 )
 
-PACIENTE = {"nombrePaciente": "Paciente Nuevo", "fechaNacimiento": "1950-01-01", "genero": "femenino"}
+PACIENTE = {"nombrePaciente": "Paciente Nuevo", "fechaNacimiento": "1950-01-01", "genero": "femenino",
+            "fkIdLimitacion": "1"}
 SESION = {"fecha": "2026-09-30", "objetivo": "Marcha", "evaluacion": "No logrado", "comentarios": ""}
 RUTINA = {"tituloRutina": "Rutina nueva", "objetivoRutina": "salud", "tiempoRutina": "30", "notasRutina": ""}
 EJERCICIO = {"fkIdUsuario": "1", "fkIdLimitacion": "1", "tipo": "fuerza", "dificultad": "baja",
@@ -47,6 +48,7 @@ CASOS = [
     ("sesiones.editar", {"id_sesion": 1}, "kinea", SESION),
     ("sesiones.eliminar", {"id_sesion": 1}, "kinea", {}),
     ("rutinas.nueva", {"id_paciente": 1}, "kinea", RUTINA),
+    ("rutinas.editar", {"id_rutina": 1}, "kinea", RUTINA),
     ("rutinas.eliminar", {"id_rutina": 1}, "kinea", {}),
     ("rutinas.agregar_ejercicio", {"id_rutina": 1}, "kinea", {"fkIdEjercicio": "9"}),
     ("rutinas.quitar_ejercicio", {"id_rutina": 1, "id_item": 1}, "kinea", {}),
@@ -54,6 +56,13 @@ CASOS = [
     ("ejercicios.eliminar", {"id_ejercicio": 9}, "admin", {}),
     ("ejercicios.listar", {}, "admin", EJERCICIO),
     ("ejercicios.editar", {"id_ejercicio": 9}, "admin", EJERCICIO),
+    ("programa.asignar", {"id_paciente": 1}, "kinea", {}),
+    ("programa.finalizar", {"id_paciente": 1, "id_asignacion": 1}, "kinea", {}),
+    ("programa.quitar", {"id_paciente": 1, "id_asignacion": 1}, "kinea", {}),
+    ("capsulas.nueva", {}, "kinea", {}),
+    ("capsulas.editar", {"id_capsula": 1}, "kinea", {}),
+    ("capsulas.duplicar", {"id_capsula": 1}, "kinea", {}),
+    ("capsulas.eliminar", {"id_capsula": 1}, "kinea", {}),
     ("vision.camara", {}, "kinea", {}),
 ]
 
@@ -187,7 +196,7 @@ def test_paciente_eliminar_con_token_del_modal(app_csrf, client_csrf, fake_db):
     entrar(app_csrf, client_csrf, "kinea")
     r = client_csrf.post("/paciente/1/eliminar", data={"csrf_token": token_de(client_csrf, "/paciente/1")})
     assert r.status_code == 302
-    assert 1 not in [p["id_paciente"] for p in fake_db.rows("Pacientes")]
+    assert next(p for p in fake_db.rows("Pacientes") if p["id_paciente"] == 1)["activo"] is False
 
 
 def test_usuario_desactivar_con_token_del_modal(app_csrf, client_csrf, fake_db):

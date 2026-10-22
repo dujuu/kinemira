@@ -1,4 +1,4 @@
-# Adult-Trainer — Contexto para el equipo (Proyecto 4)
+# Kinemira — Contexto para el equipo (Proyecto 4)
 
 > Documento de onboarding para quien se suma al proyecto. Resume qué es el
 > sistema, qué se hizo durante el ramo de **Visión Computacional** (etapa
@@ -7,7 +7,7 @@
 
 ## 1. Qué es el proyecto
 
-**Adult-Trainer** (nombre del repo: `GerontoApp-Modular`) es un sistema de
+**Kinemira** (nombre del repo: `GerontoApp-Modular`) es un sistema de
 apoyo a la rehabilitación física de adultos mayores mediante cámara: un
 kinesiólogo pone al paciente frente a una webcam, elige un ejercicio, y la
 app cuenta repeticiones y da retroalimentación en tiempo real usando visión

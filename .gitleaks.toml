@@ -1,0 +1,7 @@
+# Reglas por defecto de gitleaks + una excepción acotada.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Clave falsa de las pruebas (tests/conftest.py): nunca se usa fuera de pytest"
+regexes = ['''clave-de-prueba-no-usar-en-produccion-[0-9]+''']

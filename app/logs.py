@@ -15,6 +15,6 @@ def configurar_logs(nivel="INFO"):
     for nombre in ("auditoria", "evaluacion"):
         registro = logging.getLogger(nombre)
         registro.setLevel(nivel)
-        if not any(getattr(h, "_adult_trainer", False) for h in registro.handlers):
-            manejador._adult_trainer = True
+        if not any(getattr(h, "_kinemira", False) for h in registro.handlers):
+            manejador._kinemira = True
             registro.addHandler(manejador)

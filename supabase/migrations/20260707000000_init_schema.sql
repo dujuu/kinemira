@@ -1,4 +1,4 @@
--- Esquema de Adult-Trainer / GerontoApp-Modular, reconstruido a partir de
+-- Esquema de Kinemira / GerontoApp-Modular, reconstruido a partir de
 -- los campos que usan app/models.py y app/controllers.py, ya que el
 -- proyecto original de Supabase (creado en 2023 por los autores) dejó de
 -- estar disponible (dominio sin resolución DNS, ver docs/registro_cambios.md).

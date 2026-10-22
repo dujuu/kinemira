@@ -155,9 +155,9 @@ def test_eliminar_la_rutina_no_deja_filas_huerfanas(kine, fake_db):
     assert ids(fake_db, 1) == [] and ids(fake_db, 2) == [3]
 
 
-def test_eliminar_el_paciente_tampoco_deja_filas_huerfanas(kine, fake_db):
+def test_dar_de_baja_al_paciente_conserva_los_ejercicios_de_sus_rutinas(kine, fake_db):
     kine.post("/paciente/1/eliminar")
-    assert ids(fake_db, 1) == []
+    assert ids(fake_db, 1) == [1, 2]   # el historial clinico se conserva
 
 
 # ------------------------------------------------------------ ficha y auditoria

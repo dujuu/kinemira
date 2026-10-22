@@ -2,6 +2,7 @@
 {% from "components/page_header.html" import page_header %}
 {% from "components/chip.html" import chip %}
 {% from "components/form_field.html" import form_field %}
+{% from "components/paginacion.html" import paginacion %}
 {% from "components/data_table.html" import data_table with context %}
 
 {% macro celda(fila, col) -%}
@@ -73,19 +74,7 @@
          {'clave': 'ip', 'etiqueta': 'Dirección IP', 'ocultar_bajo': 'xl'}],
        filas=filas, caption='Registro de auditoría', vacio=vacio, celda=celda) }}
 
-  {% if paginas_total > 1 %}
-  <nav class="mt-4" aria-label="Paginación de la auditoría">
-    <ul class="pagination justify-content-center flex-wrap">
-      <li class="page-item{% if not url_anterior %} disabled{% endif %}">
-        {% if url_anterior %}<a class="page-link" href="{{ url_anterior }}">Anterior</a>{% else %}<span class="page-link" aria-disabled="true">Anterior</span>{% endif %}
-      </li>
-      <li class="page-item disabled"><span class="page-link">Página {{ pagina }} de {{ paginas_total }}</span></li>
-      <li class="page-item{% if not url_siguiente %} disabled{% endif %}">
-        {% if url_siguiente %}<a class="page-link" href="{{ url_siguiente }}">Siguiente</a>{% else %}<span class="page-link" aria-disabled="true">Siguiente</span>{% endif %}
-      </li>
-    </ul>
-  </nav>
-  {% endif %}
+  {{ paginacion(pagina, paginas_total, url_anterior, url_siguiente, 'Paginación de la auditoría') }}
   {% endif %}
 </div>
 {% endblock %}

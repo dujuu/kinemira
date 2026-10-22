@@ -1,6 +1,6 @@
 {#
   Formulario de paciente (alta y edición). Se incluye con contexto.
-  Variables: accion (URL POST), valores, errores, generos, hoy (ISO), enviar (texto del botón), url_cancelar.
+  Variables: accion (URL POST), valores, errores, generos, limitaciones, hoy (ISO), enviar (texto del botón), url_cancelar.
   No hay campos de dueño: el kinesiólogo siempre sale de la sesión.
 #}
 {% from "components/form_field.html" import form_field %}
@@ -13,6 +13,9 @@
                 error=errores.fechaNacimiento, requerido=True, atributos={'max': hoy}) }}
   {{ form_field('genero', 'Género', tipo='radio-group', valor=valores.genero, error=errores.genero,
                 requerido=True, opciones=generos) }}
+  {{ form_field('fkIdLimitacion', 'Limitación física', tipo='select', valor=valores.fkIdLimitacion, error=errores.fkIdLimitacion,
+                requerido=True, opciones=limitaciones, placeholder='Selecciona…',
+                ayuda='Elige «Ninguna» si no tiene. El kinesiólogo adapta la rutina a esta limitación.') }}
   {{ form_field('peso', 'Peso (kg)', valor=valores.peso, error=errores.peso, inputmode='decimal', autocomplete='off',
                 ayuda='Entre 20 y 300 kg. Puedes usar coma.') }}
   {{ form_field('estatura', 'Estatura (m)', valor=valores.estatura, error=errores.estatura, inputmode='decimal', autocomplete='off',

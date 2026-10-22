@@ -1,5 +1,5 @@
 services:
-  adult-trainer:
+  kinemira:
     build: .
     ports:
       - "127.0.0.1:5000:5000"  # solo accesible desde esta maquina

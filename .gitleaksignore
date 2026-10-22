@@ -1,0 +1,5 @@
+# Hallazgo conocido y revisado: clave `anon` de Supabase del proyecto ORIGINAL de 2023 (commit 01e7b5a1, estado
+# entregado en diciembre de 2023, etiqueta entrega-2023). Ese proyecto de Supabase dejó de existir (su dominio no
+# resuelve, ver docs/registro_cambios.md) y el código actual ya no la contiene: se lee de variables de entorno.
+# Se deja registrada en vez de reescribir la historia. Si el proyecto antiguo siguiera activo, hay que rotar esa clave.
+01e7b5a1318b14519b4baa68be8afe46b9705ecf:app/__init__.py:jwt:15

@@ -3,7 +3,7 @@
 import logging
 
 from flask import Blueprint, flash, redirect, render_template, request
-from flask_login import login_required
+from flask_login import current_user, login_required
 
 from app import forms
 from app.auth import owns_paciente, roles_required
@@ -28,7 +28,7 @@ def nueva(id_paciente):
         flash(MSG_REVISA, "danger")
         return render_ficha(paciente, "sesiones", status=400,
                             val_sesion=forms.valores(form), err_sesion=forms.errores(form))
-    datos = {**form.datos(), "fk_id_paciente": id_paciente}
+    datos = {**form.datos(), "fk_id_paciente": id_paciente, "creado_por": current_user.id}
     try:
         get_repo().crear_sesion(datos)
     except Exception:

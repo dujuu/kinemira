@@ -45,19 +45,39 @@ _HASHES = {u: hash_password(c) for u, c in CLAVES.items() if u != "legado"}
 PK = {"Pacientes": "id_paciente"}
 
 
+def _coincide(fila, columna, patron):
+    """ilike '%texto%' del esquema: ``busqueda`` es la columna generada (nombre + grupo, sin tildes)."""
+    from app.utils.texto import normalizar
+    if columna == "busqueda":
+        valor = f"{fila.get('nombre') or ''} {fila.get('grupo_muscular') or ''}"
+    else:
+        valor = fila.get(columna) or ""
+    return normalizar(patron.strip("%")) in normalizar(valor)
+
+
 class _Consulta:
     def __init__(self, db, tabla):
         self.db, self.tabla = db, tabla
         self.filtros, self.op, self.payload = [], "select", None
         self.rangos, self.ventana, self.contar, self.orden = [], None, False, []
         self.filtros_in = []
+        self.filtros_like = []
+        self.con_ejercicio = False
+        self.con_capsula = False
 
-    def select(self, *_, count=None):
+    def select(self, *columnas, count=None):
         self.op, self.contar = "select", count == "exact"
+        texto = " ".join(str(c) for c in columnas)
+        self.con_ejercicio = "Ejercicios(" in texto     # uniones embebidas de PostgREST
+        self.con_capsula = "Capsulas(" in texto
         return self
 
     def gte(self, k, v):
         self.rangos.append((k, "gte", v))
+        return self
+
+    def lte(self, k, v):
+        self.rangos.append((k, "lte", v))
         return self
 
     def lt(self, k, v):
@@ -75,7 +95,8 @@ class _Consulta:
     def or_(self, _expr):
         return self
 
-    def ilike(self, _k, _v):
+    def ilike(self, k, patron):
+        self.filtros_like.append((k, patron))
         return self
 
     def in_(self, k, valores):
@@ -104,7 +125,8 @@ class _Consulta:
     def execute(self):
         filas = self.db.setdefault(self.tabla, [])
         sel = [f for f in filas if all(f.get(k) == v for k, v in self.filtros)
-               and all(f.get(k) in vs for k, vs in self.filtros_in)]
+               and all(f.get(k) in vs for k, vs in self.filtros_in)
+               and all(_coincide(f, k, p) for k, p in self.filtros_like)]
         pk = PK.get(self.tabla, "id")
         if self.op == "insert":
             nueva = dict(self.payload)
@@ -114,6 +136,8 @@ class _Consulta:
                 nueva.setdefault("debe_cambiar_password", False)
                 nueva.setdefault("creado_en", "2026-10-03T12:00:00+00:00")
                 nueva.setdefault("ultimo_acceso", None)
+            if self.tabla == "Pacientes":
+                nueva.setdefault("activo", True)
             if self.tabla == "Auditoria":  # default now() de la columna
                 nueva.setdefault("ocurrido_en", datetime.now(timezone.utc).isoformat())
             filas.append(nueva)
@@ -123,25 +147,42 @@ class _Consulta:
                 f.update(self.payload)
             return SimpleNamespace(data=[dict(f) for f in sel])
         if self.op == "delete":
+            if self.tabla == "Capsulas" and any(a["fk_id_capsula"] in {f["id"] for f in sel}
+                                                for a in self.db.get("AsignacionesCapsula", [])):
+                raise Exception("23503 update or delete on table Capsulas violates foreign key constraint")
             for f in sel:
                 filas.remove(f)
                 if self.tabla == "Pacientes":
                     ids_rutinas = {r["id"] for r in self.db.get("Rutinas", []) if r.get("fk_id_paciente") == f[pk]}
-                    for hija in ("Sesiones", "Rutinas", "Registros"):
+                    for hija in ("Sesiones", "Rutinas", "Registros", "AsignacionesCapsula"):
                         self.db[hija] = [h for h in self.db.get(hija, []) if h.get("fk_id_paciente") != f[pk]]
                     self._borrar_items(ids_rutinas)
                 if self.tabla == "Rutinas":
                     self._borrar_items({f["id"]})
+                if self.tabla == "Capsulas":
+                    self.db["CapsulaEjercicios"] = [i for i in self.db.get("CapsulaEjercicios", [])
+                                                    if i.get("fk_id_capsula") != f["id"]]
             return SimpleNamespace(data=[dict(f) for f in sel])
         for k, op, v in self.rangos:
-            sel = [f for f in sel if (str(f.get(k)) >= str(v) if op == "gte" else str(f.get(k)) < str(v))]
+            comparar = {"gte": lambda a, b: a >= b, "lte": lambda a, b: a <= b, "lt": lambda a, b: a < b}[op]
+            sel = [f for f in sel if f.get(k) is not None and comparar(str(f.get(k)), str(v))]
         total = len(sel)
-        if self.tabla == "Auditoria":
-            for k, desc in reversed(self.orden):
-                sel = sorted(sel, key=lambda f: f.get(k) or 0, reverse=desc)
+        for k, desc in reversed(self.orden):
+            sel = sorted(sel, key=lambda f: (f.get(k) is None, f.get(k) if f.get(k) is not None else 0), reverse=desc)
         if self.ventana:
             sel = sel[self.ventana[0]:self.ventana[1] + 1]
-        return SimpleNamespace(data=[dict(f) for f in sel], count=total if self.contar else None)
+        datos = [dict(f) for f in sel]
+        if self.con_ejercicio:
+            catalogo = {e["id"]: e for e in self.db.get("Ejercicios", [])}
+            for d in datos:
+                e = catalogo.get(d.get("fk_id_ejercicio"))
+                d["Ejercicios"] = {"nombre": e.get("nombre"), "tipo": e.get("tipo")} if e else None
+        if self.con_capsula:
+            capsulas = {c["id"]: c for c in self.db.get("Capsulas", [])}
+            for d in datos:
+                c = capsulas.get(d.get("fk_id_capsula"))
+                d["Capsulas"] = {"nombre": c.get("nombre"), "objetivo": c.get("objetivo")} if c else None
+        return SimpleNamespace(data=datos, count=total if self.contar else None)
 
 
 def _borrar_items(self, ids_rutinas):
@@ -177,15 +218,20 @@ class FakeSupabase:
                 {**base, "id": LEGADO, "username": "legado", "password": CLAVES["legado"],
                  "rol": "Kinesiologo", "nombre_completo": "Lola Legado"},
             ],
+            "Limitaciones": [
+                {"id": 1, "nombre": "Ninguna", "descripcion": "Sin limitación física registrada.", "activa": True},
+                {"id": 7, "nombre": "Silla de ruedas", "descripcion": "Se desplaza en silla de ruedas.", "activa": True},
+                {"id": 8, "nombre": "Antigua", "descripcion": "", "activa": False},
+            ],
             "Pacientes": [
                 {"id_paciente": 1, "fk_id_kinesiologo": KINE_A, "fk_id_limitacion": 7,
-                 "fecha_nacimiento": "1948-03-14", "nombre_completo": "María González",
+                 "fecha_nacimiento": "1948-03-14", "nombre_completo": "María González", "activo": True,
                  "genero": "femenino", "peso": 62.5, "estatura": 1.55},
                 {"id_paciente": 2, "fk_id_kinesiologo": KINE_A, "fk_id_limitacion": 1,
-                 "fecha_nacimiento": "1950-01-01", "nombre_completo": "José Pérez",
+                 "fecha_nacimiento": "1950-01-01", "nombre_completo": "José Pérez", "activo": True,
                  "genero": "masculino", "peso": None, "estatura": None},
                 {"id_paciente": 3, "fk_id_kinesiologo": KINE_B, "fk_id_limitacion": 1,
-                 "fecha_nacimiento": "1945-05-05", "nombre_completo": "Pedro Ajeno",
+                 "fecha_nacimiento": "1945-05-05", "nombre_completo": "Pedro Ajeno", "activo": True,
                  "genero": "masculino", "peso": 70, "estatura": 1.7},
             ],
             "Sesiones": [
@@ -208,10 +254,19 @@ class FakeSupabase:
                 {"id": 2, "fk_id_rutina": 1, "fk_id_ejercicio": 9, "orden": 20},
                 {"id": 3, "fk_id_rutina": 2, "fk_id_ejercicio": 9, "orden": 10},
             ],
+            "Capsulas": [
+                {"id": 1, "fk_id_usuario": KINE_A, "nombre": "CapsulaDeKinea", "objetivo": "salud", "notas": None,
+                 "modificado_en": "2026-10-01T10:00:00+00:00"},
+            ],
+            "CapsulaEjercicios": [
+                {"id": 1, "fk_id_capsula": 1, "fk_id_ejercicio": 9, "orden": 10, "series": 1, "cantidad": 10,
+                 "descanso_seg": 0, "nivel": None, "apoyo": None, "tobillera_kg": None},
+            ],
             "Ejercicios": [
-                {"id": 9, "nombre": "Sentadilla", "tipo": "fuerza", "dificultad": "baja",
+                {"id": 9, "nombre": "Sentadilla", "tipo": "fortalecimiento", "unidad_dosis": "repeticiones",
+                 "cantidad_base": 10, "por_lado": False, "usa_tobillera": False,
                  "grupo_muscular": "piernas", "descripcion": "d", "equipamiento": "ninguno",
-                 "link_video": "", "fk_id_usuario": 1, "fk_id_limitacion": 1},
+                 "link_video": "", "fk_id_usuario": 1, "tipo_evaluacion": None},
             ],
         }
         self.storage = SimpleNamespace(list_buckets=lambda: [])
@@ -219,11 +274,57 @@ class FakeSupabase:
     def table(self, nombre):
         return _Consulta(self.db, nombre)
 
+    def rpc(self, nombre, params):
+        """Emula las funciones SQL de capsulas (la prueba contra Postgres real esta en
+        tests/test_integracion_capsulas.py): todo o nada, y la capsula ajena no se toca."""
+        return SimpleNamespace(execute=lambda: SimpleNamespace(data=_FUNCIONES_SQL[nombre](self, params)))
+
     def rows(self, tabla):
         return self.db.setdefault(tabla, [])
 
     def usuario(self, username):
         return next((u for u in self.db["Usuarios"] if u["username"] == username), None)
+
+
+def _guardar_capsula(fake, p):
+    items = p["p_items"]
+    if not items or len(items) > 30:
+        raise Exception("22023 La cápsula necesita entre 1 y 30 ejercicios")
+    for i in items:   # restricciones de la tabla CapsulaEjercicios (segunda barrera)
+        if not (1 <= i["series"] <= 10 and 1 <= i["cantidad"] <= 999 and 0 <= (i.get("descanso_seg") or 0) <= 600):
+            raise Exception("23514 check constraint")
+    capsulas = fake.db.setdefault("Capsulas", [])
+    if p["p_id"] is None:
+        cap = {"id": max([c["id"] for c in capsulas] or [0]) + 1, "fk_id_usuario": p["p_usuario"],
+               "modificado_en": "2026-10-23T12:00:00+00:00"}
+        capsulas.append(cap)
+    else:
+        cap = next((c for c in capsulas if c["id"] == p["p_id"] and c["fk_id_usuario"] == p["p_usuario"]), None)
+        if cap is None:
+            raise Exception("P0002 Cápsula no encontrada")
+    cap.update(nombre=p["p_nombre"].strip(), objetivo=p["p_objetivo"], notas=p["p_notas"])
+    filas = [f for f in fake.db.setdefault("CapsulaEjercicios", []) if f["fk_id_capsula"] != cap["id"]]
+    base = max([f["id"] for f in fake.db["CapsulaEjercicios"]] or [0])
+    filas += [{"id": base + n, "fk_id_capsula": cap["id"], "orden": n * 10, **i} for n, i in enumerate(items, start=1)]
+    fake.db["CapsulaEjercicios"] = filas
+    return cap["id"]
+
+
+def _duplicar_capsula(fake, p):
+    capsulas = fake.db.setdefault("Capsulas", [])
+    orig = next((c for c in capsulas if c["id"] == p["p_id"] and c["fk_id_usuario"] == p["p_usuario"]), None)
+    if orig is None:
+        raise Exception("P0002 Cápsula no encontrada")
+    nueva = {**orig, "id": max(c["id"] for c in capsulas) + 1, "nombre": p["p_nombre"] or f"{orig['nombre']} (copia)"}
+    capsulas.append(nueva)
+    items = fake.db.setdefault("CapsulaEjercicios", [])
+    base = max([f["id"] for f in items] or [0])
+    items += [{**f, "id": base + n, "fk_id_capsula": nueva["id"]}
+              for n, f in enumerate([f for f in items if f["fk_id_capsula"] == orig["id"]], start=1)]
+    return nueva["id"]
+
+
+_FUNCIONES_SQL = {"guardar_capsula": _guardar_capsula, "duplicar_capsula": _duplicar_capsula}
 
 
 def crear_usuario(fake_db, username, password=None, rol="Kinesiologo", nombre="Usuario Prueba",

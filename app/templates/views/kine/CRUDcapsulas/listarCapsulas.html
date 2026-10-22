@@ -1,0 +1,55 @@
+{% extends "layouts/base.html" %}
+{% from "components/page_header.html" import page_header %}
+{% from "components/data_table.html" import data_table with context %}
+{% from "components/confirm_modal.html" import confirm_modal %}
+
+{% macro celda(fila, col) -%}
+  {%- if col.clave == 'nombre' -%}<a href="{{ url_for('capsulas.editar', id_capsula=fila.id) }}"><strong>{{ fila.nombre }}</strong></a>
+  {%- elif col.clave == 'objetivo' -%}{{ fila.objetivo }}
+  {%- elif col.clave == 'ejercicios' -%}{{ fila.ejercicios }}
+  {%- elif col.clave == 'duracion' -%}{{ fila.duracion }}
+  {%- elif col.clave == 'modificado_en' -%}{{ fila.modificado_en|fecha_corta }}
+  {%- endif -%}
+{%- endmacro %}
+
+{% block title %}Cápsulas{% endblock %}
+
+{% block body %}
+{{ confirm_modal(id='confirmar-eliminar-capsula', titulo='¿Eliminar la cápsula?', cuerpo='Esta acción no se puede deshacer.',
+                 confirmar_etiqueta='Eliminar cápsula', confirmar_estilo='danger', form_action='') }}
+<div class="gt-container">
+  {% call page_header('Cápsulas de entrenamiento', 'Secuencias de ejercicios con series, repeticiones y descansos. Solo tú ves las tuyas.',
+                      migas=[{'etiqueta': 'Inicio', 'url': url_for('kine.inicio')}, {'etiqueta': 'Cápsulas'}]) %}
+    <a class="btn btn-primary" href="{{ url_for('capsulas.nueva') }}"><i class="fa-solid fa-plus" aria-hidden="true"></i> Nueva cápsula</a>
+  {% endcall %}
+
+  {% if error_carga %}
+  <div class="gt-card">
+    <p>No pudimos cargar tus cápsulas. Intenta de nuevo.</p>
+    <a class="btn btn-primary" href="{{ url_for('capsulas.listar') }}">Reintentar</a>
+  </div>
+  {% else %}
+  <p class="gt-text-muted">{{ filas|length }} cápsula{{ '' if filas|length == 1 else 's' }}</p>
+  {% call(fila) data_table(
+       columnas=[{'clave': 'nombre', 'etiqueta': 'Nombre'}, {'clave': 'objetivo', 'etiqueta': 'Objetivo', 'ocultar_bajo': 'xl'},
+                 {'clave': 'ejercicios', 'etiqueta': 'Ejercicios'}, {'clave': 'duracion', 'etiqueta': 'Duración estimada'},
+                 {'clave': 'modificado_en', 'etiqueta': 'Modificada', 'ocultar_bajo': 'xl'}],
+       filas=filas, caption='Mis cápsulas', celda=celda,
+       vacio={'icono': 'fa-solid fa-capsules', 'titulo': 'Aún no tienes cápsulas',
+              'texto': 'Arma la primera con ejercicios del Programa de Ejercicios de Otago.',
+              'accion': {'etiqueta': 'Nueva cápsula', 'url': url_for('capsulas.nueva')}}) %}
+    <div class="d-flex flex-wrap gap-2 justify-content-end">
+      <a class="btn btn-outline-secondary" href="{{ url_for('capsulas.editar', id_capsula=fila.id) }}" aria-label="Editar {{ fila.nombre }}">Editar</a>
+      <form method="post" action="{{ url_for('capsulas.duplicar', id_capsula=fila.id) }}" class="d-inline">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn btn-outline-secondary" aria-label="Duplicar {{ fila.nombre }}">Duplicar</button>
+      </form>
+      <button type="button" class="btn btn-outline-danger" data-confirm-target="#confirmar-eliminar-capsula"
+              data-confirm-title="¿Eliminar {{ fila.nombre }}?" data-confirm-body="Esta acción no se puede deshacer."
+              data-confirm-action="{{ url_for('capsulas.eliminar', id_capsula=fila.id) }}" data-confirm-label="Eliminar cápsula"
+              aria-label="Eliminar {{ fila.nombre }}">Eliminar</button>
+    </div>
+  {% endcall %}
+  {% endif %}
+</div>
+{% endblock %}

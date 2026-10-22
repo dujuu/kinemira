@@ -132,8 +132,8 @@ def _autenticado():
 def _decision_paciente(id_paciente):
     """Devuelve 200, 403 o 404 segun el acceso del usuario actual al paciente."""
     paciente = _repo().get_paciente(id_paciente)
-    if paciente is None:
-        return 404
+    if paciente is None or paciente.get("activo", True) is False:
+        return 404   # una ficha dada de baja deja de existir para la aplicacion (su historial se conserva)
     if _es_admin():
         return 200
     if (getattr(current_user, "rol", None) == "Kinesiologo"

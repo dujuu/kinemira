@@ -1,0 +1,65 @@
+# Controles de seguridad de Kinemira
+
+Qué protege el código, dónde está y con qué prueba se comprueba. Sirve para sustentar la sección de seguridad del
+informe y para que quien revise el sistema encuentre cada control sin leer todo el código.
+
+**Alcance y honestidad.** Kinemira maneja datos de salud de personas mayores. Este documento **alinea el código con**
+los controles tecnológicos de **ISO/IEC 27001:2022 (Anexo A)** y lo **verifica contra la lista de comprobación de
+OWASP ASVS 5.0**. **No es una certificación**: ISO 27001 certifica a una organización y su sistema de gestión, no un
+programa. Los títulos de control se citan de memoria del Anexo A (2022); antes de entregarlos como referencia formal
+conviene cotejarlos con ISO/IEC 27002:2022. De los capítulos de ASVS, los números V1, V2, V6 y V7 se verificaron en
+fuentes públicas; el resto se cita por nombre y número de la versión 5.0.
+
+Estado: ✅ implementado y probado · 🟡 parcial · ⬜ pendiente (con su historia del backlog).
+
+## 1. Control de acceso y autenticación
+
+| Control | Qué hace el código | Dónde | Prueba | Estado |
+|---|---|---|---|---|
+| ISO A.5.15 / A.8.3 · ASVS V8 *Authorization* | Cada ruta exige sesión y rol; un kinesiólogo solo ve **sus** pacientes (403 si es ajeno), sus rutinas y sus cápsulas (privadas). El administrador no entra a los datos clínicos de las cápsulas. | `app/auth.py` (`roles_required`, `owns_paciente`), `blueprints/capsulas.py` (`_capsula_propia`), `blueprints/programa.py` | `test_pacientes.py`, `test_capsulas.py`, `test_programa.py`, `test_seguridad.py` | ✅ |
+| ISO A.8.2 | Rutas de administración separadas (usuarios, ejercicios, auditoría), solo rol Administrador. | `blueprints/usuarios.py`, `ejercicios.py`, `auditoria.py` | `test_usuarios.py`, `test_ejercicios.py` | ✅ |
+| ISO A.5.17 / A.8.5 · ASVS V6 *Authentication* | Contraseñas con hash de scrypt (werkzeug), política de largo y composición, bloqueo de intentos por IP y por usuario, mensaje único «usuario o contraseña incorrectos», cuenta desactivable, contraseña temporal que obliga a cambiarla. | `app/auth.py`, `blueprints/auth.py`, `seguridad.py` (Flask-Limiter) | `test_auth.py`, `test_seguridad.py` | ✅ |
+| ASVS V7 *Session Management* | Cookie `HttpOnly`, `SameSite=Lax`, `Secure` con HTTPS, vigencia de 8 h, `session_protection="strong"`, la sesión se invalida al cerrar. | `app/seguridad.py` | `test_seguridad.py` | ✅ |
+| Segundo factor | No hay. | — | — | ⬜ (decisión de producto; evaluar con el cliente) |
+
+## 2. Protección de los datos y de los registros
+
+| Control | Qué hace el código | Dónde | Prueba | Estado |
+|---|---|---|---|---|
+| ISO A.5.33 · Ley 20.584 (ficha clínica) | **Borrado lógico**: dar de baja a un paciente lo marca inactivo y conserva su historial; un usuario con pacientes y un ejercicio con resultados no se pueden borrar (restricciones de la base). | migración `20261023100000`, `repositories/pacientes.py` | `test_pacientes.py`, `test_integracion_modelo.py` | ✅ |
+| ISO A.8.3 · defensa en profundidad | Todas las tablas con **RLS activado y sin permisos para `anon`/`authenticated`**; solo el servidor (`service_role`) accede, y la clave de servicio vive en variables de entorno, nunca en el código ni en el navegador. Las funciones SQL de cápsulas solo las ejecuta `service_role`. | migraciones `20261021000000`, `20261023140000`, `app/settings.py` | `test_seguridad.py`, `test_integracion_capsulas.py` (anónimo rechazado) | ✅ |
+| ISO A.5.34 · Leyes 19.628 y 21.719 | Se guarda solo lo necesario del paciente; el caudal medido (HT-27) no incluye imágenes ni datos personales; los resultados de cámara no guardan video. | `services/registros.py`, `static/js/camara.js` (`?medir=1`) | `test_registro_evaluacion.py` | 🟡 |
+| ISO A.8.10 · Ley 21.719 (derechos del titular) | Falta definir plazos de conservación y el procedimiento para atender solicitudes de acceso, rectificación y eliminación. | — | — | ⬜ (E6) |
+| ISO A.8.24 *Cryptography* · ASVS V11, V12 | HTTPS y HSTS se activan con `FORZAR_HTTPS=1` detrás de un proxy (`ProxyFix`); la cámara del navegador exige HTTPS fuera de `localhost`. **El despliegue con HTTPS real aún no existe.** | `app/seguridad.py` | `test_seguridad.py` | 🟡 (HU de despliegue, E6) |
+| Copias de seguridad y restauración | No documentadas. | — | — | ⬜ |
+
+## 3. Validación y desarrollo seguro
+
+| Control | Qué hace el código | Dónde | Prueba | Estado |
+|---|---|---|---|---|
+| ISO A.8.28 *Secure coding* · ASVS V1, V2 | **Validación en el servidor** con WTForms en todos los formularios (rangos, listas cerradas, largo); las consultas pasan por el cliente de Supabase (parametrizadas), sin SQL armado a mano; la búsqueda limpia los caracteres especiales del filtro; las restricciones `check` de la base son la segunda barrera. Plantillas con autoescape de Jinja. | `app/forms/`, `repositories/base.py`, migraciones | `test_pacientes.py`, `test_ejercicios.py`, `test_capsulas.py`, `test_integracion_*.py` | ✅ |
+| ASVS V3 *Web Frontend Security* | **CSP estricta** (`script-src 'self'`, sin inline ni `eval`), `X-Frame-Options`/`frame-ancestors none`, `Referrer-Policy`, `Permissions-Policy` (solo la cámara). htmx se sirve desde el propio servidor y se configura sin `eval` y para hacer peticiones solo al propio sitio (`selfRequestsOnly`). Se comprobó en Chrome real que el compositor de cápsulas no genera violaciones de la política. | `app/seguridad.py`, plantilla `formCapsula.html` | `test_seguridad.py`, `tests/e2e/test_capsulas_navegador.py` | ✅ |
+| ASVS V3 · CSRF | `CSRFProtect` global; cada POST lleva token; una prueba recorre **todas** las rutas con POST y falla si alguna no está cubierta. | `app/extensions.py` | `test_csrf.py` | ✅ |
+| ISO A.8.26 / A.8.27 | Arquitectura en capas (ruta → formulario → servicio → repositorio → base) con reglas puras en `services/`; guardado de agregados en una **transacción** (funciones SQL); unicidad y no solapamiento garantizados por la base. | `app/services/`, `app/repositories/`, migraciones | `test_integracion_capsulas.py` | ✅ |
+| ISO A.8.25 / A.8.32 | Cambios solo por commit con CI en verde (estilo, seguridad, pruebas, motor de visión, migraciones contra Postgres, imagen). La protección de ramas de GitHub no se usa (decisión del equipo: el control es a nivel de código). | `.github/workflows/ci.yml` | CI | ✅ |
+| ISO A.8.29 *Security testing* · ISO A.8.8 | En cada envío: `ruff`, **bandit** (severidad media o alta), **semgrep** (reglas Flask, Python y OWASP Top 10; 0 hallazgos al incorporarlo), **gitleaks** sobre todo el historial, **pip-audit** de las dependencias fijadas. Pruebas de seguridad propias (RLS, auditoría de solo agregar, permisos entre usuarios). | `.github/workflows/ci.yml`, `.gitleaks.toml`, `.gitleaksignore` | CI | ✅ |
+| Prueba dinámica (DAST) | No se ha corrido OWASP ZAP contra la aplicación en marcha. | — | — | ⬜ (candidato: tras desplegar con HTTPS) |
+| ISO A.8.9 *Configuration* · ASVS V13 | Configuración tipada y validada al arrancar (`pydantic-settings`): si falta una clave o es corta, la app no inicia. Imagen base fijada por *digest*, versiones de dependencias fijadas, CLI de Supabase fijada. | `app/settings.py`, `Dockerfile`, `requirements.lock.txt` | `test_seguridad.py`, CI (job imagen) | ✅ |
+| ISO A.8.4 · gestión de secretos | Ninguna clave en el código actual. **Hallazgo:** la historia de Git conserva una clave `anon` de Supabase del proyecto original de 2023 (commit `01e7b5a1`); ese proyecto dejó de existir. Queda registrada y revisada en `.gitleaksignore`; si el proyecto antiguo siguiera activo habría que rotarla. | `.gitleaksignore` | CI (gitleaks) | 🟡 |
+
+## 4. Registro y trazabilidad
+
+| Control | Qué hace el código | Dónde | Prueba | Estado |
+|---|---|---|---|---|
+| ISO A.8.15 *Logging* · ASVS V16 | **Auditoría de accesos**: quién hizo qué sobre qué paciente, cuándo y con qué resultado, para toda ruta de los módulos de datos clínicos (incluidas cápsulas y programa); sin contraseñas, cuerpos de formulario ni búsquedas. La tabla es **de solo agregar** (un *trigger* impide modificar o borrar) y el administrador la consulta con filtros. Registro de eventos con niveles (`logging`). | `app/auditoria.py`, `services/auditoria.py`, `app/logs.py`, migración `20261021120000` | `test_auditoria.py`, `test_integracion_*` | ✅ |
+| ISO A.5.33 (trazabilidad de datos) | Cada fila clínica guarda cuándo se creó y modificó (`moddatetime`) y quién la creó. | migración `20261023100000` | `test_integracion_modelo.py` | ✅ |
+| ASVS V16 *Error Handling* | Páginas de error propias sin trazas; los fallos de la base se registran con detalle en el log y se muestran al usuario como un mensaje comprensible. | `blueprints/errores.py`, cada ruta | `test_robustez.py` | ✅ |
+| ISO A.8.16 *Monitoring* | No hay alertas automáticas sobre la auditoría. | — | — | ⬜ |
+
+## 5. Lo que queda abierto (para el informe y el siguiente sprint)
+
+1. **HTTPS y despliegue** domiciliario real (E6): sin él, la cámara no funciona fuera de `localhost` y los datos viajarían sin cifrar.
+2. **Derechos del titular y conservación** de datos (Ley 21.719) y política de respaldos.
+3. **Segundo factor de autenticación**: decisión con el cliente.
+4. **Prueba dinámica** con OWASP ZAP sobre la aplicación desplegada.
+5. **Rotación** de la clave `anon` del proyecto de 2023 si siguiera activo.

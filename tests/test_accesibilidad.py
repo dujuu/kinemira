@@ -6,7 +6,7 @@ import re
 from tests.conftest import RAIZ, crear_usuario, texto
 
 PACIENTE_OK = {"nombrePaciente": "Nueva Persona", "fechaNacimiento": "1950-02-02", "genero": "femenino",
-               "peso": "61,5", "estatura": "1,60"}
+               "fkIdLimitacion": "1", "peso": "61,5", "estatura": "1,60"}
 
 
 def _etiqueta_input(html, nombre):

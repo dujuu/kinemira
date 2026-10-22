@@ -1,4 +1,4 @@
-# Adult-Trainer / GerontoApp-Modular
+# Kinemira / GerontoApp-Modular
 #
 # ADAPTACIÓN (arquitectura): la cámara se captura en el navegador del
 # cliente (getUserMedia), no dentro de este contenedor — por eso no hace

@@ -1,4 +1,4 @@
-# Dependencias de Adult-Trainer / GerontoApp-Modular.
+# Dependencias de Kinemira / GerontoApp-Modular.
 #
 # POLÍTICA DE VERSIONES (2026-09-08): todas las versiones están FIJADAS con
 # `==`, no con `>=`. El motivo no es estilístico.
