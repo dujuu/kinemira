@@ -847,3 +847,19 @@ el cliente. Ahora la evaluación nace de un ejercicio de la rutina y el servidor
   de cada fila vive en `services/historial.py` (puro, sin Flask).
 - **Pruebas:** 16 nuevas (formato, plural de alertas, paginación incluida la página fuera de rango,
   aislamiento entre pacientes, permisos) y 1 contra Postgres real (la unión y el conteo en una consulta).
+
+## [2026-10-23] HU-08, HU-09 y HU-10 (en curso): base de datos y reglas de las cápsulas
+- **Migración** `20261023140000_capsulas_y_asignaciones.sql`: tablas `Capsulas` (privadas de su autor),
+  `CapsulaEjercicios` (dosis: series, cantidad, descanso, nivel A-D, apoyo, pesa de tobillera) y
+  `AsignacionesCapsula` (vigencia y frecuencia semanal). **Guardar y duplicar son funciones SQL**
+  (`guardar_capsula`, `duplicar_capsula`, llamadas con `rpc`): una sola transacción, así una cápsula
+  se guarda completa o no se guarda. **No solapamiento** por restricción de exclusión (`btree_gist`).
+  Una cápsula asignada no se puede borrar. Solo `service_role` ejecuta las funciones.
+- **Reglas puras** `services/capsulas.py`: duración estimada con los tiempos del manual de Otago
+  (fuerza: 2-3 s subir + 4-5 s bajar; segundos y minutos exactos) y marcadores `[PENDIENTE: validar
+  con el kinesiólogo]` para pasos, vueltas y repeticiones de equilibrio/flexibilidad (la estimación se
+  muestra «aproximada» mientras use alguno); dosis propuesta desde la Tabla 4; mover y quitar; validación
+  contra el catálogo. Formularios en `forms/capsulas.py`.
+- **Pruebas:** 22 contra Postgres real (atomicidad, edición fallida, permisos entre usuarios, copia
+  profunda, solapamiento, restricciones, funciones cerradas al anónimo).
+- **Falta:** repositorio y pantallas (compositor, lista, duplicar, asignar), pruebas de aplicación.

@@ -21,6 +21,16 @@ EJERCICIOS_CAMARA = (
     ("sit_to_stand", "Sentarse y pararse (sit-to-stand)"),
     ("knee_extension", "Extensión de rodilla sentado"),
 )
+# Objetivos de una capsula (los de la rutina mas el equilibrio, que es el fin del Programa Otago).
+OBJETIVOS_CAPSULA = OBJETIVOS_RUTINA + (("equilibrio", "Mejorar el equilibrio y prevenir caídas"),)
+MAX_EJERCICIOS_CAPSULA = 30
+SERIES_RANGO = (1, 10)
+CANTIDAD_RANGO = (1, 999)
+DESCANSO_RANGO = (0, 600)   # segundos entre series; Otago indica 1-2 minutos para fortalecer
+TOBILLERA_RANGO = (0, 20)   # kg
+FRECUENCIA_RANGO = (1, 7)   # sesiones por semana
+FRECUENCIA_OTAGO = 3        # el manual pide ejercitar 3 veces por semana con un dia de descanso
+
 # Categorias de la biblioteca = bloques del Programa de Ejercicios de Otago (adultos mayores).
 CATEGORIAS_EJERCICIO = (
     ("flexibilidad", "Flexibilidad (calentamiento)"),
