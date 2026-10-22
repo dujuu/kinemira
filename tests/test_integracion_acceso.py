@@ -10,6 +10,9 @@ from datetime import datetime, timedelta, timezone
 import httpx
 import pytest
 
+from app.auth import hash_password
+
+CLAVE_DERIVADA = hash_password("no-se-usa-12345")      # la base solo admite valores derivados (HU-29)
 URL = os.environ.get("SUPABASE_URL", "http://127.0.0.1:54321")
 CLAVE = os.environ.get("SUPABASE_TEST_SERVICE_KEY")
 
@@ -49,7 +52,7 @@ def escenario():
 
 
 def usuario(e, paciente, **extra):
-    return api("POST", "Usuarios", json={"username": f"acceso-test-{paciente}", "password": "x", "rol": "Paciente",
+    return api("POST", "Usuarios", json={"username": f"acceso-test-{paciente}", "password": CLAVE_DERIVADA, "rol": "Paciente",
                                          "nombre_completo": "Persona", "fk_id_paciente": paciente, **extra})
 
 
@@ -60,16 +63,16 @@ def acceso(e, paciente, huella=HUELLA, dias=180, **extra):
 
 def test_una_cuenta_con_rol_paciente_exige_su_ficha_y_viceversa(escenario):
     assert usuario(escenario, escenario["p1"]).status_code == 201
-    sin_ficha = api("POST", "Usuarios", json={"username": "acceso-sin-ficha", "password": "x", "rol": "Paciente", "nombre_completo": "X"})
+    sin_ficha = api("POST", "Usuarios", json={"username": "acceso-sin-ficha", "password": CLAVE_DERIVADA, "rol": "Paciente", "nombre_completo": "X"})
     assert sin_ficha.status_code == 400 and "23514" in sin_ficha.text
-    con_ficha = api("POST", "Usuarios", json={"username": "acceso-kine-con-ficha", "password": "x", "rol": "Kinesiologo",
+    con_ficha = api("POST", "Usuarios", json={"username": "acceso-kine-con-ficha", "password": CLAVE_DERIVADA, "rol": "Kinesiologo",
                                               "nombre_completo": "X", "fk_id_paciente": escenario["p1"]})
     assert con_ficha.status_code == 400
 
 
 def test_un_paciente_tiene_una_sola_cuenta(escenario):
     usuario(escenario, escenario["p1"])
-    repetida = api("POST", "Usuarios", json={"username": "acceso-otra", "password": "x", "rol": "Paciente",
+    repetida = api("POST", "Usuarios", json={"username": "acceso-otra", "password": CLAVE_DERIVADA, "rol": "Paciente",
                                              "nombre_completo": "X", "fk_id_paciente": escenario["p1"]})
     assert repetida.status_code == 409 and "23505" in repetida.text
 
