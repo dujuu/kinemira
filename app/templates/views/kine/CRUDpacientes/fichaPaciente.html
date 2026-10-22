@@ -1,0 +1,176 @@
+{% extends "layouts/base.html" %}
+{% from "components/page_header.html" import page_header %}
+{% from "components/avatar.html" import avatar %}
+{% from "components/chip.html" import chip %}
+{% from "components/form_field.html" import form_field %}
+{% from "components/data_table.html" import data_table with context %}
+{% from "components/confirm_modal.html" import confirm_modal %}
+
+{% macro celda_sesion(fila, col) -%}
+  {%- if col.clave == 'fecha' -%}{{ fila.fecha|fecha_dia }}
+  {%- elif col.clave == 'objetivo' -%}{{ fila.objetivo or 'Sin objetivo' }}
+  {%- elif col.clave == 'evaluacion' -%}{% if fila.evaluacion %}{{ chip('evaluacion', fila.evaluacion) }}{% else %}<span class="gt-text-muted">Sin evaluación</span>{% endif %}
+  {%- elif col.clave == 'comentarios' -%}
+    {%- set c = fila.comentarios or '' -%}
+    {%- if not c -%}<span class="gt-text-muted">Sin comentarios</span>
+    {%- elif c|length > 80 -%}<details class="gt-more"><summary>{{ c[:80] }}… <span class="gt-text-link">ver más</span></summary><p>{{ c }}</p></details>
+    {%- else -%}{{ c }}{%- endif -%}
+  {%- endif -%}
+{%- endmacro %}
+
+{% block title %}{{ paciente.nombre_completo }}: {{ {'sesiones': 'Sesiones', 'rutinas': 'Rutinas'}.get(pestana, 'Datos') }}{% endblock %}
+
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/paciente.css') }}">{% endblock %}
+
+{% block body %}
+{% set nombre = paciente.nombre_completo or 'Paciente' %}
+{% set id_p = paciente.id_paciente %}
+{% set partes = [] %}
+{% if paciente.fecha_nacimiento|edad_texto %}{% set _ = partes.append(paciente.fecha_nacimiento|edad_texto) %}{% endif %}
+{% if genero_texto.get((paciente.genero or '')|lower) %}{% set _ = partes.append(genero_texto.get((paciente.genero or '')|lower)) %}{% endif %}
+<div class="gt-container">
+  {% call page_header(nombre, partes|join(' · ') or None,
+                      migas=[{'etiqueta': 'Inicio', 'url': url_for('kine.inicio')},
+                             {'etiqueta': 'Pacientes', 'url': url_for('pacientes.listar')},
+                             {'etiqueta': nombre}]) %}
+    <div class="gt-actions-row">
+      {% if not edicion %}
+      <a class="btn btn-outline-secondary" href="{{ url_for('pacientes.editar', id_paciente=id_p) }}"><i class="fa-solid fa-pen" aria-hidden="true"></i> Editar datos</a>
+      {% endif %}
+      <button type="button" class="btn btn-outline-danger"
+              data-confirm-target="#confirmar-eliminar-paciente"
+              data-confirm-title="¿Eliminar a {{ nombre }}?"
+              data-confirm-body="Se eliminarán sus datos, sesiones y rutinas. Esta acción no se puede deshacer."
+              data-confirm-action="{{ url_for('pacientes.eliminar', id_paciente=id_p) }}"
+              data-confirm-label="Eliminar paciente">Eliminar paciente</button>
+    </div>
+  {% endcall %}
+
+  <nav aria-label="Secciones de la ficha de {{ nombre }}">
+    <ul class="gt-tabs">
+      {% for clave, etiqueta, cantidad in [('datos', 'Datos', none), ('sesiones', 'Sesiones', sesiones|length), ('rutinas', 'Rutinas', rutinas|length)] %}
+      <li class="gt-tabs__item">
+        <a class="gt-tabs__link" href="{{ url_for('pacientes.ficha', id_paciente=id_p, pestana=clave) }}"{% if pestana == clave %} aria-current="page"{% endif %}>{{ etiqueta }}{% if cantidad is not none and not error_carga %} ({{ cantidad }}){% endif %}</a>
+      </li>
+      {% endfor %}
+    </ul>
+  </nav>
+
+  {% if pestana == 'datos' %}
+  <section class="gt-card" aria-labelledby="titulo-pestana">
+    {% if edicion %}
+    <h2 class="gt-section-head__title mb-4" id="titulo-pestana">Editar datos de {{ nombre }}</h2>
+    {% with accion=url_for('pacientes.editar', id_paciente=id_p), valores=val_paciente, errores=err_paciente, enviar='Guardar cambios', url_cancelar=url_for('pacientes.ficha', id_paciente=id_p) %}
+      {% include "views/kine/CRUDpacientes/_formPaciente.html" %}
+    {% endwith %}
+    {% else %}
+    <div class="gt-summary">
+      {{ avatar(nombre, 64) }}
+      <h2 class="gt-section-head__title" id="titulo-pestana">Datos del paciente</h2>
+    </div>
+    <dl class="gt-dl">
+      <dt>Nombre completo</dt><dd>{{ nombre }}</dd>
+      <dt>Fecha de nacimiento</dt>
+      <dd>{{ paciente.fecha_nacimiento|fecha_dia(false, 'No registrada') }}{% if paciente.fecha_nacimiento|edad_texto %} ({{ paciente.fecha_nacimiento|edad_texto }}){% endif %}</dd>
+      <dt>Género</dt><dd>{{ genero_texto.get((paciente.genero or '')|lower, 'No registrado') }}</dd>
+      <dt>Peso</dt><dd>{% set p = paciente.peso|decimal_es('') %}{{ (p ~ ' kg') if p else 'No registrado' }}</dd>
+      <dt>Estatura</dt><dd>{% set e = paciente.estatura|decimal_es('') %}{{ (e ~ ' m') if e else 'No registrada' }}</dd>
+    </dl>
+    {% endif %}
+  </section>
+
+  {% elif pestana == 'sesiones' %}
+  <section aria-labelledby="titulo-pestana">
+    <div class="gt-section-head">
+      <h2 class="gt-section-head__title" id="titulo-pestana">Sesiones</h2>
+      <a class="btn btn-primary" href="#registrar-sesion"><i class="fa-solid fa-plus" aria-hidden="true"></i> Registrar sesión</a>
+    </div>
+    {% call(fila) data_table(
+         columnas=[{'clave': 'fecha', 'etiqueta': 'Fecha'}, {'clave': 'objetivo', 'etiqueta': 'Objetivo'},
+                   {'clave': 'evaluacion', 'etiqueta': 'Evaluación'}, {'clave': 'comentarios', 'etiqueta': 'Comentarios'}],
+         filas=sesiones, caption='Sesiones de ' ~ nombre, celda=celda_sesion,
+         vacio={'icono': 'fa-solid fa-calendar-days', 'titulo': 'Aún no hay sesiones registradas', 'nivel': 3,
+                'texto': 'Registra la primera sesión de ' ~ nombre ~ ' para comenzar el seguimiento.',
+                'accion': {'etiqueta': 'Registrar sesión', 'url': '#registrar-sesion'}}) %}
+      <div class="gt-actions-row gt-actions-row--end">
+        <a class="btn btn-outline-secondary" href="{{ url_for('sesiones.editar', id_sesion=fila.id) }}"
+           aria-label="Editar sesión del {{ fila.fecha|fecha_dia(true) }}">Editar</a>
+        <button type="button" class="btn btn-outline-danger"
+                data-confirm-target="#confirmar-eliminar-sesion"
+                data-confirm-title="¿Eliminar la sesión del {{ fila.fecha|fecha_dia }}?"
+                data-confirm-body="Esta acción no se puede deshacer."
+                data-confirm-action="{{ url_for('sesiones.eliminar', id_sesion=fila.id) }}"
+                data-confirm-label="Eliminar sesión"
+                aria-label="Eliminar sesión del {{ fila.fecha|fecha_dia(true) }}">Eliminar</button>
+      </div>
+    {% endcall %}
+
+    <div class="gt-card mt-4" id="registrar-sesion">
+      <h3 class="gt-section-head__title mb-4">Registrar sesión</h3>
+      {% with accion=url_for('sesiones.nueva', id_paciente=id_p), valores=val_sesion, errores=err_sesion, enviar='Registrar sesión', url_cancelar=none %}
+        {% include "views/kine/CRUDsesiones/_formSesion.html" %}
+      {% endwith %}
+    </div>
+  </section>
+
+  {% else %}
+  <section aria-labelledby="titulo-pestana">
+    <div class="gt-section-head">
+      <h2 class="gt-section-head__title" id="titulo-pestana">Rutinas</h2>
+      <a class="btn btn-primary" href="#crear-rutina"><i class="fa-solid fa-plus" aria-hidden="true"></i> Crear rutina</a>
+    </div>
+    {% if rutinas %}
+    <div class="gt-cards-grid">
+      {% for r in rutinas %}
+      <article class="gt-card">
+        <h3 class="gt-cards-grid__title">{{ r.titulo }}</h3>
+        <p class="gt-cards-grid__meta">{{ objetivo_texto.get(r.objetivo, r.objetivo or 'Sin objetivo') }}{% if r.duracion %} · {{ r.duracion }} minutos{% endif %}</p>
+        {% if r.notas %}<p>{{ r.notas|truncate(120) }}</p>{% endif %}
+        <div class="gt-actions-row">
+          <a class="btn btn-outline-secondary" href="{{ url_for('rutinas.seleccionar_ejercicio', id_rutina=r.id) }}" aria-label="Ejercicios de {{ r.titulo }} ({{ ejercicios_por_rutina.get(r.id, 0) }})">Ejercicios ({{ ejercicios_por_rutina.get(r.id, 0) }})</a>
+          <button type="button" class="btn btn-outline-danger"
+                  data-confirm-target="#confirmar-eliminar-rutina"
+                  data-confirm-title="¿Eliminar la rutina {{ r.titulo }}?"
+                  data-confirm-body="Esta acción no se puede deshacer."
+                  data-confirm-action="{{ url_for('rutinas.eliminar', id_rutina=r.id) }}"
+                  data-confirm-label="Eliminar rutina"
+                  aria-label="Eliminar rutina {{ r.titulo }}">Eliminar</button>
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+    {% else %}
+    {% from "components/empty_state.html" import empty_state %}
+    {{ empty_state('fa-solid fa-dumbbell', 'Este paciente aún no tiene rutinas', 'Crea una rutina y agrégale ejercicios del catálogo.',
+                   accion={'etiqueta': 'Crear rutina', 'url': '#crear-rutina'}, nivel=3) }}
+    {% endif %}
+
+    <div class="gt-card mt-4" id="crear-rutina">
+      <h3 class="gt-section-head__title mb-4">Crear rutina</h3>
+      <form method="post" action="{{ url_for('rutinas.nueva', id_paciente=id_p) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <p class="gt-form-legend">Los campos con * son obligatorios.</p>
+        {{ form_field('tituloRutina', 'Título', valor=val_rutina.tituloRutina, error=err_rutina.tituloRutina, requerido=True, maxlength=100,
+                      autocomplete='off', placeholder='Ejemplo: Rutina de flexibilidad') }}
+        {{ form_field('objetivoRutina', 'Objetivo', tipo='select', valor=val_rutina.objetivoRutina, error=err_rutina.objetivoRutina,
+                      requerido=True, placeholder='Selecciona un objetivo', opciones=objetivos_rutina) }}
+        {{ form_field('tiempoRutina', 'Duración (minutos)', tipo='number', valor=val_rutina.tiempoRutina, error=err_rutina.tiempoRutina,
+                      requerido=True, inputmode='numeric', ayuda='Entre 5 y 300 minutos.', atributos={'min': 5, 'max': 300, 'step': 1}) }}
+        {{ form_field('notasRutina', 'Notas', tipo='textarea', valor=val_rutina.notasRutina, error=err_rutina.notasRutina, maxlength=500) }}
+        <button type="submit" class="btn btn-primary" data-loading-text="Creando...">Crear rutina</button>
+      </form>
+    </div>
+  </section>
+  {% endif %}
+</div>
+
+{{ confirm_modal(id='confirmar-eliminar-paciente', titulo='¿Eliminar paciente?', cuerpo='Se eliminarán sus datos, sesiones y rutinas. Esta acción no se puede deshacer.',
+                 confirmar_etiqueta='Eliminar paciente', confirmar_estilo='danger', form_action=url_for('pacientes.eliminar', id_paciente=id_p)) }}
+{% if pestana == 'sesiones' %}
+{{ confirm_modal(id='confirmar-eliminar-sesion', titulo='¿Eliminar la sesión?', cuerpo='Esta acción no se puede deshacer.',
+                 confirmar_etiqueta='Eliminar sesión', confirmar_estilo='danger') }}
+{% elif pestana == 'rutinas' %}
+{{ confirm_modal(id='confirmar-eliminar-rutina', titulo='¿Eliminar la rutina?', cuerpo='Esta acción no se puede deshacer.',
+                 confirmar_etiqueta='Eliminar rutina', confirmar_estilo='danger') }}
+{% endif %}
+{% endblock %}

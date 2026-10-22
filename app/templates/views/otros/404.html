@@ -1,24 +1,18 @@
-{% extends "layouts/loginLayout.html" %}
+{% extends "layouts/base.html" %}
+{% from "components/empty_state.html" import empty_state %}
 
-{% block title %}404{% endblock %}
+{% block title %}404: página no encontrada{% endblock %}
 
 {% block body %}
-<section class="page_404">
-    <div class="container">
-      <div class="row"> 
-        <div class="col-sm-12 ">      
-          <div class="four_zero_four_bg">
-            <h1 class="text-center ">404</h1>                    
-          </div>        
-          <div class="contant_box_404">
-          <h3 class="h2">¡Malas noticias!</h3>
-          
-          <p>La página que buscas no está disponible.</p>
-          
-          <a href="{{ url_for('login') }}" class="link_404">Ir al login</a>
-          </div>
-        </div>
-      </div>
-    </div>
-  </section>
+<div class="gt-container gt-container--narrow">
+  <div class="gt-card text-center">
+    {{ empty_state(
+         icono='fa-solid fa-compass',
+         titulo='No encontramos esta página',
+         texto='La dirección puede estar mal escrita o la página ya no existe.',
+         accion={'etiqueta': 'Ir al inicio' if con_sesion else 'Ir a iniciar sesión', 'url': inicio_url},
+         nivel=1) }}
+    <p class="gt-text-muted mb-0">Error 404</p>
+  </div>
+</div>
 {% endblock %}

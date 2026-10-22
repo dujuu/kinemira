@@ -1,79 +1,61 @@
-import mediapipe as mp
-import cv2 as cv
-import numpy as np
-from math import acos, degrees
-from app import login_manager, supabase
-from flask_login import UserMixin
-        
-@login_manager.user_loader
-def load_user(id):    
-    data, count = supabase.table('Usuarios').select('*').eq('id', id).execute()
-    usuarios = data[1]
-    usuarioData = usuarios[0]
-    return Usuario(usuarioData["id"], usuarioData["username"], usuarioData["password"], usuarioData["rol"], usuarioData["nombre_completo"])
+"""Usuario en sesion (Flask-Login) y su carga desde la base de datos."""
 
-class Usuario(UserMixin):    
-    def __init__(self, id, username, password, rol, nombre_completo):
+import logging
+
+from flask_login import UserMixin
+
+from app.constants import ROLES  # noqa: F401  (se reexporta por compatibilidad)
+from app.extensions import login_manager
+from app.repositories import get_repo
+
+log = logging.getLogger(__name__)
+
+
+@login_manager.user_loader
+def load_user(id):
+    """Carga el usuario de la sesion; None si no existe, es invalido o esta inactivo."""
+    try:
+        id = int(id)
+    except (TypeError, ValueError):
+        return None
+    try:
+        fila = get_repo().get_usuario(id)
+    except Exception:
+        log.exception("No se pudo cargar al usuario %s de la sesion", id)
+        return None
+    if fila is None or not fila.get("activo", True):
+        return None
+    return usuario_desde_fila(fila)
+
+
+class Usuario(UserMixin):
+    """Usuario en sesion. No guarda la contrasena ni su hash."""
+
+    def __init__(self, id, username, rol, nombre_completo, activo=True,
+                 debe_cambiar_password=False, ultimo_acceso=None):
         self.id = id
-        self.username = username        
-        self.password = password
+        self.username = username
         self.rol = rol
         self.nombre_completo = nombre_completo
+        self.activo = True if activo is None else activo
+        self.debe_cambiar_password = bool(debe_cambiar_password)
+        self.ultimo_acceso = ultimo_acceso
+
+    @property
+    def is_active(self):
+        return bool(self.activo)
 
     def get_id(self):
-        return self.id
+        return str(self.id)
 
-class Paciente():    
-    def __init__(self, id_paciente, fk_id_kinesiologo, fk_id_limitacion, fecha_nacimiento, nombre_completo, genero, peso, estatura):
-        self.id_paciente = id_paciente
-        self.fk_id_kinesiologo = fk_id_kinesiologo
-        self.fk_id_limitacion = fk_id_limitacion
-        self.fecha_nacimiento = fecha_nacimiento
-        self.nombre_completo = nombre_completo
-        self.genero = genero
-        self.peso = peso
-        self.estatura = estatura
 
-    def get_limitacion(self):
-        return self.fk_id_limitacion
-
-class Ejercicio():
-    def __init__(self, id, fk_id_usuario, fk_id_limitacion, tipo, dificultad, equipamiento, grupo_muscular, descripcion, link_video, nombre):
-        self.id = id
-        self.fk_id_usuario = fk_id_usuario
-        self.fk_id_limitacion = fk_id_limitacion
-        self.tipo = tipo
-        self.dificultad = dificultad
-        self.equipamiento = equipamiento
-        self.grupo_muscular = grupo_muscular
-        self.descripcion = descripcion
-        self.link_video = link_video
-        self.nombre = nombre
-        
-class Limitacion():
-    def __init__(self, id, silla_de_ruedas, sin_brazos):
-        self.id = id
-        self.silla_de_ruedas = silla_de_ruedas
-        self.sin_brazos = sin_brazos
-        
-class Registro():
-    def __init__(self, id, fk_id_sesion, fk_id_ejercicio, serie, repeticiones, peso, duracion, comentarios, esfuerzo_percibido, evaluacion):
-        self.id = id
-        self.fk_id_sesion = fk_id_sesion
-        self.fk_id_ejercicio = fk_id_ejercicio
-        self.serie = serie
-        self.repeticiones = repeticiones
-        self.peso = peso
-        self.duracion = duracion
-        self.comentarios = comentarios
-        self.esfuerzo_percibido = esfuerzo_percibido
-        self.evaluacion = evaluacion
-        
-class Sesion():
-    def __init__(self, id, fk_id_paciente, fecha, objetivo, evaluacion, comentarios):
-        self.id = id
-        self.fk_id_paciente = fk_id_paciente
-        self.fecha = fecha
-        self.objetivo = objetivo
-        self.evaluacion = evaluacion
-        self.comentarios = comentarios
+def usuario_desde_fila(fila):
+    """Construye un Usuario desde una fila de la tabla (None si no hay fila)."""
+    if not fila:
+        return None
+    return Usuario(
+        fila["id"], fila["username"], fila["rol"], fila["nombre_completo"],
+        activo=fila.get("activo", True),
+        debe_cambiar_password=bool(fila.get("debe_cambiar_password", False)),
+        ultimo_acceso=fila.get("ultimo_acceso"),
+    )

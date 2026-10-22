@@ -1,22 +1,26 @@
-{% extends "layouts/kineLayout.html" %}
+{% extends "layouts/base.html" %}
+{% from "components/page_header.html" import page_header %}
 
-{% block title %}Menú principal{% endblock %}
+{% block title %}Inicio{% endblock %}
 
 {% block body %}
-<div class="container-fluid py-5 bg-light with-background">
-    <img class="rounded-circle" src="{{ url_for('static', filename='assets/senama.png') }}" alt="Foto Paciente">
-    <div class="d-flex row justify-content-center">
-        <div class="">
-            <h1 class="display-5 fw-bold ">Hola {{ current_user.nombre_completo }}</h1>
-            <p class="lead bg-primary bg-gradient text-white"><strong>Recuerda que, en SENAMA estamos comprometidos en brindar el mejor cuidado y atención a nuestros adultos mayores. Como kinesiólogo, eres una parte fundamental de nuestra misión de promover la salud y el bienestar.</strong></p>
-            <hr class="my-4">
-            <p class="bg-primary bg-gradient text-white"><strong>Este portal es tu herramienta para acceder a la información y recursos necesarios para llevar a cabo tu importante labor. Aquí encontrarás herramientas de registro y seguimiento, información sobre nuestros programas y directrices</strong></p>
-        </div>
+<div class="gt-container">
+  {{ page_header('Hola, ' ~ current_user.nombre_completo, 'Elige una sección para comenzar.') }}
+  <div class="row g-4">
+    <div class="col-12 col-md-6">
+      <div class="gt-card h-100">
+        <h2 class="h4"><i class="fa-solid fa-users" aria-hidden="true"></i> Pacientes</h2>
+        <p class="gt-text-muted">Consulta tus pacientes, registra sesiones y crea rutinas.</p>
+        <a class="btn btn-primary" href="{{ url_for('pacientes.listar') }}">Ir a pacientes</a>
+      </div>
     </div>
+    <div class="col-12 col-md-6">
+      <div class="gt-card h-100">
+        <h2 class="h4"><i class="fa-solid fa-video" aria-hidden="true"></i> Tiempo real</h2>
+        <p class="gt-text-muted">Retroalimentación de ejercicios en tiempo real con la cámara.</p>
+        <a class="btn btn-primary" href="{{ url_for('vision.camara') }}">Abrir tiempo real</a>
+      </div>
+    </div>
+  </div>
 </div>
-
-{% endblock %}
-
-{% block footer %}
-
 {% endblock %}

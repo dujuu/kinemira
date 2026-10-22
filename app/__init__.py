@@ -1,25 +1,46 @@
+"""Aplicacion Adult-Trainer: fabrica de la app Flask y registro de modulos.
+
+La configuracion se valida al arrancar (app/settings.py) desde variables de
+entorno o .env (no versionado; ver .env.example).
+"""
+
 from flask import Flask
-from flask_login import LoginManager
-from config import config
-from flask_wtf.csrf import CSRFProtect
-from supabase import create_client, Client
 
-# Creación de la aplicación flask y su secret key
-app = Flask(__name__)
-app.secret_key = 'jdamksdw-baq_#B#WFV-ZC#V_A@Q=d-kb1i41VFM!'
-csrf = CSRFProtect(app)
-csrf.init_app(app)
+from app.extensions import crear_cliente_supabase, csrf, login_manager, socketio
+from app.seguridad import configurar_seguridad
+from app.settings import get_settings
 
-# Claves de supabase (Base de datos PostgreSQL)
-supabase_url = 'https://iwzzyjvqvbgmkaybieeh.supabase.co'
-supabase_key = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Iml3enp5anZxdmJnbWtheWJpZWVoIiwicm9sZSI6ImFub24iLCJpYXQiOjE2OTY2MzA2MzQsImV4cCI6MjAxMjIwNjYzNH0.y6I6YCdFTW_JVCRHHrJVN9kFe1LXDgZPnl_pi9rrRoM'
+# Cliente compartido (lo usa el repositorio; los tests lo reemplazan con set_repo).
+supabase = crear_cliente_supabase()
 
-# Cliente de supabase
-supabase: Client = create_client(supabase_url, supabase_key)
 
-login_manager = LoginManager()
-login_manager.init_app(app)
+def create_app() -> Flask:
+    aplicacion = Flask(__name__)
+    ajustes = get_settings()
+    from app.logs import configurar_logs
+    configurar_logs(ajustes.log_nivel)
+    aplicacion.secret_key = ajustes.flask_secret_key.get_secret_value()
+    configurar_seguridad(aplicacion, ajustes)
 
-# Importación de blueprint (Rutas):
-from app.controllers import adultTrain
-app.register_blueprint(adultTrain)
+    csrf.init_app(aplicacion)
+    login_manager.init_app(aplicacion)
+    login_manager.login_view = "auth.login"
+    login_manager.login_message = "Inicia sesión para continuar."
+    login_manager.login_message_category = "info"
+    socketio.init_app(aplicacion)
+
+    from app.context import register_context
+    register_context(aplicacion)
+
+    from app.auditoria import register_auditoria
+    register_auditoria(aplicacion)
+
+    from app.blueprints import register_blueprints
+    register_blueprints(aplicacion)
+
+    from app import models  # noqa: F401  (registra user_loader)
+    from app import socket_events  # noqa: F401  (manejadores de WebSocket)
+    return aplicacion
+
+
+app = create_app()

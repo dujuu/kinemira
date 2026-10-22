@@ -1,0 +1,12 @@
+# Reglas de correccion (errores reales), no de estilo: el CI falla solo por bugs probables.
+line-length = 120
+extend-exclude = ["venv", "supabase"]
+
+[lint]
+select = ["E4", "E7", "E9", "F", "B006", "B008", "B904", "S102", "S307", "S506"]
+
+[lint.per-file-ignores]
+# El motor de vision esta congelado (HT-03 lo protege con pruebas); no se toca por estilo.
+"app/functions.py" = ["F841"]
+# Scripts de analisis puntuales, no codigo de produccion.
+"scripts/*" = ["E701", "E702", "E741", "F841"]

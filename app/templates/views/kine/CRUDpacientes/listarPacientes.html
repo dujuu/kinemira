@@ -1,184 +1,64 @@
-{% extends "layouts/kineLayout.html" %}
+{% extends "layouts/base.html" %}
+{% from "components/page_header.html" import page_header %}
+{% from "components/avatar.html" import avatar %}
+{% from "components/form_field.html" import form_field %}
+{% from "components/data_table.html" import data_table with context %}
+
+{% macro celda(fila, col) -%}
+  {%- if col.clave == 'nombre' -%}
+    <a class="gt-person-link" href="{{ url_for('pacientes.ficha', id_paciente=fila.id) }}">{{ avatar(fila.nombre, 36) }}<span>{{ fila.nombre }}</span></a>
+  {%- elif col.clave == 'edad' -%}{{ fila.edad }}
+  {%- endif -%}
+{%- endmacro %}
 
 {% block title %}Pacientes{% endblock %}
 
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/paciente.css') }}">{% endblock %}
+
 {% block body %}
-<div class="fondo container">
-    <div class="row">
-        <nav class="m-1" style="--bs-breadcrumb-divider: '>';">
-            <ol class="breadcrumb">
-                <li class="breadcrumb-item"><a href="{{ url_for('kinesiologo_main') }}"><i class="fa-solid fa-home"></i></a></li>
-                <li class="breadcrumb-item active">Pacientes</li>
-            </ol>
-        </nav>
-        <div class="container col-md-4 bg-light card">            
-            <h3 class="mt-2 display-10 fw-bold">Crear paciente nuevo:</h3>
-            <form class="card-body" method="post">
-                <input type="hidden" name="csrf_token" value="{{csrf_token()}}">
-                <div class="container col-md-12">
-                    <div class="mb-3 visually-hidden">
-                    <label class="visually-hidden" for="idPaciente">Id paciente</label>
-                    <input type="number" class="form-control" name="idPaciente" id="idPaciente" value="" placeholder="">
-                </div>
-                <div class="mb-3 visually-hidden">
-                    <label class="visually-hidden" for="fkIdKinesiologo">Id Kinesiologo</label>
-                    <input type="number" class="form-control" name="fkIdKinesiologo" id="fkIdKinesiologo" placeholder="" value="{{current_user.get_id()}}">
-                </div>
-                <div class="form-floating mb-3">
-                    <input
-                    type="text"
-                    class="form-control" name="nombrePaciente" id="nombrePaciente" placeholder="">
-                    <label for="nombrePaciente">Nombre del paciente:</label>
-                </div>
-                
-                <div class="form-floating mb-3">
-                    <input
-                    type="date"
-                    class="form-control" name="fechaNacimiento" id="fechaNacimiento" placeholder="">
-                    <label for="fechaNacimiento">Fecha de nacimiento:</label>
-                </div>
+<div class="gt-container">
+  {% call page_header('Pacientes', 'Personas que atiendes en ' ~ brand.nombre ~ '.',
+                      migas=[{'etiqueta': 'Inicio', 'url': url_for('kine.inicio')}, {'etiqueta': 'Pacientes'}]) %}
+    <a class="btn btn-primary" href="{{ url_for('pacientes.nuevo') }}"><i class="fa-solid fa-plus" aria-hidden="true"></i> Nuevo paciente</a>
+  {% endcall %}
 
-                <div class="form-floating mb-3">
-                    <input
-                    type="number"
-                    class="form-control" name="estatura" id="estatura" placeholder="" step="0.01" min="0.00" max="2.20">
-                    <label for="estatura">Estatura del paciente:</label>
-                </div>
-
-                <div class="form-floating mb-3">
-                    <input
-                    type="number"
-                    class="form-control" name="peso" id="peso" placeholder="" step="0.01" min="0.00" max="300.00">
-                    <label for="peso">Peso del paciente (kg):</label>
-                </div>
-
-                <label class="form-control form-label" for="genero">Género:
-                    <div class="form-check form-check-inline">
-                        <input class="form-check-input" type="radio" name="genero" id="femenino" value="femenino">
-                        <label class="form-check-label" for="femenino">Femenino</label>
-                    </div>
-                    <div class="form-check form-check-inline">
-                        <input class="form-check-input" type="radio" name="genero" id="masculino" value="masculino">
-                        <label class="form-check-label" for="masculino">Masculino</label>
-                    </div>
-                </label>
-                
-                <br>
-                <button class="btn btn-primary mb-3" type="submit" name="submit" value="crear"><i class="fa-solid fa-user-plus"></i> Crear</button>
-                <button class="btn btn-danger mb-3" type="button" id="borrarCampos"><i class="fa-solid fa-eraser"></i> Limpiar</button>                
-                <br>
-                <div class="row">
-                    {% with messages = get_flashed_messages(with_categories=true) %}
-                      {% if messages %}
-                          <div class="align-items-center justify-content-center">
-                              {% for category,message in messages %}
-                                  <div class="alert col-lg-12  alert-{{category}} alert-dismissible show fade" role="alert" id="alert-message">
-                                      <strong>{{message}}</strong> 
-                                      <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>                        
-                                  </div>    
-                              {% endfor %}
-                          </div>
-                      {% endif %}
-                    {% endwith %}
-                </div>
-            </div>
-            </form>
-        </div>
-
-        <div class="col-md-7">
-            <div class="table-responsive rounded">
-                <table class="table table-striped table-hover">
-                    <thead>
-                        <tr>
-                            <th class="col-md-1" scope="col">Paciente:</th>
-                            <th class="col-md-8" scope="col">Nombre de paciente:</th>
-                            <th class="col-md-3" scope="col">Acciones:</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% for i in pacientes %}
-                            {% if i.fk_id_kinesiologo %}                                                                
-                            
-                                <tr class="scope">
-                                    <td>{{ i.id_paciente }}</td>
-                                    <td>{{ i.nombre_completo }}</td>                                
-                                    <td>
-                                        <a 
-                                        data-bs-toggle="tooltip" data-bs-placement="bottom" title="Información paciente" 
-                                        name="info_pacientes" 
-                                        id="info_pacientes" 
-                                        class="btn btn-success m-1 p-2" 
-                                        href="/info_paciente/{{i.id_paciente}}" 
-                                        role="button">
-                                            <i class="fa-solid fa-address-card"></i>
-                                            <i class="fa-solid fa-"></i>
-                                        </a>
-                                        <a 
-                                        data-bs-toggle="tooltip" data-bs-placement="bottom" title="Sesiones de ejercicio" 
-                                        name="listar_sesiones" 
-                                        id="listar_sesiones" 
-                                        class="btn btn-warning m-1 p-2" 
-                                        href="/listar_sesiones/{{i.id_paciente}}" 
-                                        role="button">
-                                            <i class="fa-regular fa-calendar-days"></i>
-                                        </a>
-                                        <a 
-                                        data-bs-toggle="tooltip" data-bs-placement="bottom" title="Rutinas del paciente" 
-                                        name="crudRutinas" 
-                                        id="crudRutinas" 
-                                        class="btn btn-warning m-1 p-2" 
-                                        href="/crear_rutina/{{i.id_paciente}}" 
-                                        role="button">
-                                            <i class="fa-solid fa-dumbbell"></i>
-                                        </a>
-                                        <a 
-                                        data-bs-toggle="tooltip" data-bs-placement="bottom" title="Editar información del paciente" 
-                                        name="editUSuario" 
-                                        id="editUsuario" 
-                                        class="btn btn-info m-1 p-2" 
-                                        href="/editar_paciente/{{i.id_paciente}}" 
-                                        role="button">
-                                            <i class="fa-solid fa-user-pen"></i>
-                                        </a>
-                                        <a 
-                                        data-bs-toggle="tooltip" data-bs-placement="bottom" title="Eliminar paciente" 
-                                        name="deleteUSuario" 
-                                        id="deleteUsuario" 
-                                        class="btn btn-danger m-1 p-2" 
-                                        href="/eliminar_paciente/{{i.id_paciente}}" 
-                                        role="button">
-                                            <i class="fa-solid fa-user-xmark"></i>
-                                        </a>
-                                    </td>
-                                </tr>
-                            {% endif %}
-                        {% endfor %}
-                    </tbody>
-                </table>                        
-            </div>
-        </div>
-
+  <form method="get" action="{{ url_for('pacientes.listar') }}" class="gt-card mb-4" role="search" aria-label="Buscar pacientes">
+    <div class="row g-3 align-items-end">
+      <div class="col-12 col-md-8">
+        {{ form_field('q', 'Buscar por nombre', tipo='search', valor=q, maxlength=100, autocomplete='off') }}
+      </div>
+      <div class="col-12 col-md-4 gt-actions-row">
+        <button type="submit" class="btn btn-primary" data-loading-text="Buscando...">Buscar</button>
+        {% if q %}<a class="btn btn-outline-secondary" href="{{ url_for('pacientes.listar') }}">Limpiar búsqueda</a>{% endif %}
+      </div>
     </div>
-</div>    
+  </form>
 
-<script>
-    document.getElementById("borrarCampos").addEventListener("click", function() {
-        // Selecciona los campos de entrada y establece su valor en vacío
-        document.getElementById("nombrePaciente").value = "";
-        document.getElementById("fechaNacimiento").value = "";
-        document.getElementById("peso").value = "";
-        document.getElementById("estatura").value = "";
-        var opcionesSexo = document.getElementsByName("genero");
-        for (var i = 0; i < opcionesSexo.length; i++) {
-            opcionesSexo[i].checked = false;
-        }
-    })    
-</script>
-<script>
-    var tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
-    var tooltipList = tooltipTriggerList.map(function (tooltipTriggerEl) {
-        return new bootstrap.Tooltip(tooltipTriggerEl);
-    });
-</script>
+  {% if error_carga %}
+  <div class="gt-card">
+    <p>No pudimos cargar tus pacientes. Intenta de nuevo.</p>
+    <a class="btn btn-primary" href="{{ url_for('pacientes.listar') }}">Reintentar</a>
+  </div>
+  {% else %}
+  <p class="gt-text-muted">Mostrando {{ total }} paciente{{ '' if total == 1 else 's' }}</p>
+
+  {% if q %}
+    {% set vacio = {'icono': 'fa-solid fa-users', 'titulo': 'No encontramos pacientes con ese nombre',
+                    'texto': 'Revisa la ortografía o prueba con menos letras.',
+                    'accion': {'etiqueta': 'Limpiar búsqueda', 'url': url_for('pacientes.listar')}} %}
+  {% else %}
+    {% set vacio = {'icono': 'fa-solid fa-users', 'titulo': 'Aún no tienes pacientes',
+                    'texto': 'Registra a tu primer paciente para comenzar a planificar sesiones.',
+                    'accion': {'etiqueta': 'Registrar paciente', 'url': url_for('pacientes.nuevo')}} %}
+  {% endif %}
+
+  {% call(fila) data_table(
+       columnas=[{'clave': 'nombre', 'etiqueta': 'Nombre'}, {'clave': 'edad', 'etiqueta': 'Edad'}],
+       filas=filas, caption='Lista de pacientes', vacio=vacio, celda=celda) %}
+    <div class="gt-actions-row gt-actions-row--end">
+      <a class="btn btn-outline-secondary" href="{{ url_for('pacientes.ficha', id_paciente=fila.id) }}" aria-label="Abrir ficha de {{ fila.nombre }}">Abrir ficha</a>
+    </div>
+  {% endcall %}
+  {% endif %}
+</div>
 {% endblock %}
-

@@ -1,0 +1,84 @@
+{#
+  Navbar única, parametrizada por rol. Se usa con {% include "components/navbar.html" %}
+  (base.html lo hace cuando show_nav es verdadero y hay sesión).
+  Lee del contexto: current_user (nombre_completo, rol), nav_items (lista de
+  {etiqueta, titulo, icono, url, activo}, calculada en app/context.py según el rol y
+  request.endpoint) y brand (nombre, logo).
+  Escritorio/tablet (>= 768 px): ítems en la barra + menú de usuario (patrón disclosure de
+  Bootstrap: botón con aria-expanded; no se usa role="menu" porque el panel incluye
+  texto informativo). Móvil: botón "Menú" + avatar; el bloque de usuario va dentro del
+  menú plegable. "Mi perfil" solo se muestra cuando la ruta existe (safe_url != '#').
+  "Cerrar sesión" es un POST con CSRF.
+#}
+{% from "components/avatar.html" import avatar %}
+{% from "components/chip.html" import chip %}
+{% set _nombre = current_user.nombre_completo or current_user.username %}
+{% set _perfil_url = safe_url('perfil') %}
+<nav class="navbar navbar-expand-md gt-navbar" aria-label="Principal">
+  <div class="container-fluid gt-navbar__inner">
+    <a class="gt-navbar__brand" href="{{ nav_items[0].url if nav_items else '/' }}" aria-label="{{ brand.nombre }}: ir al inicio">
+      {% if brand.logo %}<img class="gt-navbar__logo" src="{{ url_for('static', filename=brand.logo) }}" alt="">{% endif %}
+      <span{% if brand.logo %} class="d-none d-lg-inline"{% endif %}>{{ brand.nombre }}</span>
+    </a>
+
+    <span class="d-md-none ms-auto">{{ avatar(_nombre, 36) }}</span>
+    <button class="gt-navbar__toggler d-md-none" type="button" data-bs-toggle="collapse" data-bs-target="#gt-nav-collapse"
+            aria-controls="gt-nav-collapse" aria-expanded="false">
+      <i class="fa-solid fa-bars" aria-hidden="true"></i><span>Menú</span>
+    </button>
+
+    <div class="collapse navbar-collapse" id="gt-nav-collapse" data-nav-collapse>
+      <ul class="navbar-nav me-auto gt-navbar__list">
+        {% for item in nav_items %}
+        <li class="nav-item">
+          <a class="gt-navbar__link{% if item.activo %} is-active{% endif %}" href="{{ item.url }}"
+             {%- if item.titulo != item.etiqueta %} title="{{ item.titulo }}"{% endif %}
+             {%- if item.activo %} aria-current="page"{% endif %}>
+            <i class="{{ item.icono }}" aria-hidden="true"></i><span>{{ item.etiqueta }}</span>
+          </a>
+        </li>
+        {% endfor %}
+      </ul>
+
+      {# Menú de usuario: escritorio y tablet #}
+      <div class="dropdown d-none d-md-block">
+        <button class="gt-user-trigger" type="button" data-bs-toggle="dropdown" aria-expanded="false"
+                aria-label="Menú de usuario: {{ _nombre }}, {{ 'Administrador' if current_user.rol == 'Administrador' else 'Kinesiólogo' }}">
+          {{ avatar(_nombre, 36) }}
+          <span class="gt-user-trigger__name d-none d-lg-inline" title="{{ _nombre }}">{{ _nombre }}</span>
+          <i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
+        </button>
+        <div class="dropdown-menu dropdown-menu-end gt-user-menu">
+          <div class="gt-user-menu__header">
+            <span class="gt-user-menu__name">{{ _nombre }}</span>
+            {{ chip('rol', current_user.rol) }}
+          </div>
+          <div class="dropdown-divider"></div>
+          {% if _perfil_url != '#' %}
+          <a class="dropdown-item" href="{{ _perfil_url }}"><i class="fa-solid fa-user" aria-hidden="true"></i>Mi perfil</a>
+          <div class="dropdown-divider"></div>
+          {% endif %}
+          <form method="post" action="{{ safe_url('logout') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="dropdown-item" type="submit"><i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i>Cerrar sesión</button>
+          </form>
+        </div>
+      </div>
+
+      {# Bloque de usuario integrado al menú plegable: móvil #}
+      <div class="gt-user-block d-md-none">
+        <div class="gt-user-block__who">
+          <span class="gt-user-menu__name">{{ _nombre }}</span>
+          {{ chip('rol', current_user.rol) }}
+        </div>
+        {% if _perfil_url != '#' %}
+        <a class="gt-user-block__item" href="{{ _perfil_url }}"><i class="fa-solid fa-user" aria-hidden="true"></i>Mi perfil</a>
+        {% endif %}
+        <form method="post" action="{{ safe_url('logout') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="gt-user-block__item" type="submit"><i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i>Cerrar sesión</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</nav>

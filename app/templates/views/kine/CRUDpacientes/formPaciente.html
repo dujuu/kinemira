@@ -1,0 +1,20 @@
+{% extends "layouts/base.html" %}
+{% from "components/page_header.html" import page_header %}
+
+{% block title %}Nuevo paciente{% endblock %}
+
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/paciente.css') }}">{% endblock %}
+
+{% block body %}
+<div class="gt-container gt-container--narrow">
+  {{ page_header('Nuevo paciente', 'Registra los datos básicos de la persona que atenderás.',
+                 migas=[{'etiqueta': 'Inicio', 'url': url_for('kine.inicio')},
+                        {'etiqueta': 'Pacientes', 'url': url_for('pacientes.listar')},
+                        {'etiqueta': 'Nuevo paciente'}]) }}
+  <div class="gt-card">
+    {% with accion=url_for('pacientes.nuevo'), enviar='Registrar paciente', url_cancelar=url_for('pacientes.listar') %}
+      {% include "views/kine/CRUDpacientes/_formPaciente.html" %}
+    {% endwith %}
+  </div>
+</div>
+{% endblock %}

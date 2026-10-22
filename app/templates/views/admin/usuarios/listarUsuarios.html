@@ -1,0 +1,134 @@
+{% extends "layouts/base.html" %}
+{% from "components/page_header.html" import page_header %}
+{% from "components/avatar.html" import avatar %}
+{% from "components/chip.html" import chip %}
+{% from "components/form_field.html" import form_field %}
+{% from "components/data_table.html" import data_table with context %}
+{% from "components/confirm_modal.html" import modal_resultado %}
+
+{% macro celda(fila, col) -%}
+  {%- if col.clave == 'nombre' -%}
+    <span class="d-inline-flex align-items-center gap-2">{{ avatar(fila.nombre, 36) }}<span>{{ fila.nombre }}</span>{% if fila.es_propio %} {{ chip('estado', 'propio') }}{% endif %}</span>
+  {%- elif col.clave == 'username' -%}{{ fila.username }}
+  {%- elif col.clave == 'rol' -%}{{ chip('rol', fila.rol) }}
+  {%- elif col.clave == 'estado' -%}{{ chip('estado', fila.activo) }}
+  {%- elif col.clave == 'ultimo_acceso' -%}{{ fila.ultimo_acceso|fecha_hora }}
+  {%- endif -%}
+{%- endmacro %}
+
+{% block title %}Usuarios{% endblock %}
+
+{% block body %}
+<div class="gt-container">
+  {% call page_header('Usuarios', 'Gestiona las cuentas de acceso al sistema.') %}
+    <a class="btn btn-primary" href="{{ url_for('usuarios.nuevo') }}"><i class="fa-solid fa-plus" aria-hidden="true"></i> Nuevo usuario</a>
+  {% endcall %}
+
+  <form method="get" action="{{ url_for('usuarios.listar') }}" class="gt-card mb-4" role="search" aria-label="Buscar y filtrar usuarios">
+    <div class="row g-3 align-items-end">
+      <div class="col-12 col-md-6">
+        {{ form_field('q', 'Buscar por nombre o usuario', tipo='search', valor=q, maxlength=100, autocomplete='off') }}
+      </div>
+      <div class="col-6 col-md-3">
+        {{ form_field('rol', 'Rol', tipo='select', valor=rol,
+                      opciones=[{'valor': '', 'etiqueta': 'Todos'}, {'valor': 'kinesiologo', 'etiqueta': 'Kinesiólogo'}, {'valor': 'administrador', 'etiqueta': 'Administrador'}]) }}
+      </div>
+      <div class="col-6 col-md-3">
+        {{ form_field('estado', 'Estado', tipo='select', valor=estado,
+                      opciones=[{'valor': '', 'etiqueta': 'Todos'}, {'valor': 'activo', 'etiqueta': 'Activo'}, {'valor': 'inactivo', 'etiqueta': 'Inactivo'}]) }}
+      </div>
+    </div>
+    <div class="d-flex flex-wrap gap-2 mt-3">
+      <button type="submit" class="btn btn-primary" data-loading-text="Buscando...">Buscar</button>
+      {% if hay_filtros %}<a class="btn btn-outline-secondary" href="{{ url_limpiar }}">Limpiar filtros</a>{% endif %}
+    </div>
+  </form>
+
+  {% if error_carga %}
+  <div class="gt-card">
+    <p>No pudimos cargar los usuarios. Intenta de nuevo.</p>
+    <a class="btn btn-primary" href="{{ url_for('usuarios.listar') }}">Reintentar</a>
+  </div>
+  {% else %}
+  <p class="gt-text-muted">Mostrando {{ filas|length }} de {{ total }} usuario{{ '' if total == 1 else 's' }}</p>
+
+  {% if hay_filtros %}
+    {% set vacio = {'icono': 'fa-solid fa-user-slash', 'titulo': 'No hay usuarios que coincidan',
+                    'texto': 'Prueba con otra búsqueda o quita los filtros.',
+                    'accion': {'etiqueta': 'Limpiar filtros', 'url': url_limpiar}} %}
+  {% else %}
+    {% set vacio = {'icono': 'fa-solid fa-user-slash', 'titulo': 'Aún no hay usuarios.',
+                    'accion': {'etiqueta': 'Crear usuario', 'url': url_for('usuarios.nuevo')}} %}
+  {% endif %}
+
+  {% call(fila) data_table(
+       columnas=[
+         {'clave': 'nombre', 'etiqueta': 'Nombre', 'ordenable': True, 'url_orden': url_orden_nombre},
+         {'clave': 'username', 'etiqueta': 'Usuario'},
+         {'clave': 'rol', 'etiqueta': 'Rol', 'ocultar_bajo': 'xl'},
+         {'clave': 'estado', 'etiqueta': 'Estado', 'ocultar_bajo': 'xl'},
+         {'clave': 'ultimo_acceso', 'etiqueta': 'Último acceso', 'ordenable': True, 'url_orden': url_orden_ultimo, 'ocultar_bajo': 'xl'}],
+       filas=filas, caption='Lista de usuarios', orden=orden, vacio=vacio, celda=celda) %}
+    <div class="d-flex flex-wrap gap-2 justify-content-end">
+      <a class="btn btn-outline-secondary" href="{{ url_for('usuarios.editar', id_usuario=fila.id) }}" aria-label="Editar a {{ fila.nombre }}">Editar</a>
+      {% if fila.es_propio %}
+        <span class="gt-text-muted align-self-center">No puedes desactivar tu propia cuenta.</span>
+      {% else %}
+        <button type="button" class="btn btn-outline-secondary"
+                data-confirm-target="#confirmar-restablecer"
+                data-confirm-title="¿Restablecer la contraseña de {{ fila.nombre }}?"
+                data-confirm-body="Se creará una contraseña temporal y la actual dejará de funcionar. Se mostrará una sola vez."
+                data-confirm-action="{{ url_for('usuarios.restablecer', id_usuario=fila.id) }}"
+                data-confirm-label="Restablecer"
+                aria-label="Restablecer contraseña de {{ fila.nombre }}">Restablecer contraseña</button>
+        {% if fila.activo %}
+        <button type="button" class="btn btn-outline-danger"
+                data-confirm-target="#confirmar-desactivar"
+                data-confirm-title="¿Desactivar a {{ fila.nombre }}?"
+                data-confirm-body="{{ fila.nombre }} no podrá iniciar sesión. Sus pacientes y sesiones se conservan. Puedes reactivar la cuenta cuando quieras."
+                data-confirm-action="{{ url_for('usuarios.desactivar', id_usuario=fila.id) }}"
+                data-confirm-label="Desactivar"
+                aria-label="Desactivar a {{ fila.nombre }}">Desactivar</button>
+        {% else %}
+        <button type="button" class="btn btn-outline-primary"
+                data-confirm-target="#confirmar-reactivar"
+                data-confirm-title="¿Reactivar a {{ fila.nombre }}?"
+                data-confirm-body="{{ fila.nombre }} podrá volver a iniciar sesión con su contraseña actual."
+                data-confirm-action="{{ url_for('usuarios.reactivar', id_usuario=fila.id) }}"
+                data-confirm-label="Reactivar"
+                aria-label="Reactivar a {{ fila.nombre }}">Reactivar</button>
+        {% endif %}
+      {% endif %}
+    </div>
+  {% endcall %}
+
+  {% if paginas_total > 1 %}
+  <nav class="mt-4" aria-label="Paginación de usuarios">
+    <ul class="pagination justify-content-center flex-wrap">
+      <li class="page-item{% if not url_anterior %} disabled{% endif %}">
+        {% if url_anterior %}<a class="page-link" href="{{ url_anterior }}">Anterior</a>{% else %}<span class="page-link" aria-disabled="true">Anterior</span>{% endif %}
+      </li>
+      {% for pg in paginas %}
+      <li class="page-item{% if pg.actual %} active{% endif %}">
+        <a class="page-link" href="{{ pg.url }}"{% if pg.actual %} aria-current="page"{% endif %}>{{ pg.n }}</a>
+      </li>
+      {% endfor %}
+      <li class="page-item{% if not url_siguiente %} disabled{% endif %}">
+        {% if url_siguiente %}<a class="page-link" href="{{ url_siguiente }}">Siguiente</a>{% else %}<span class="page-link" aria-disabled="true">Siguiente</span>{% endif %}
+      </li>
+    </ul>
+  </nav>
+  {% endif %}
+  {% endif %}
+</div>
+
+{% include "views/admin/usuarios/_modalesUsuario.html" %}
+
+{% if clave_temporal %}
+{% call modal_resultado(id='clave-temporal', titulo='Contraseña temporal creada', valor=clave_temporal,
+                        valor_etiqueta='Contraseña temporal', cerrar_etiqueta='Ya la copié, cerrar') %}
+  <p>Entrégasela a {{ usuario_clave }}. Esta es la única vez que podrás verla.</p>
+  <p>La persona deberá cambiarla al iniciar sesión.</p>
+{% endcall %}
+{% endif %}
+{% endblock %}

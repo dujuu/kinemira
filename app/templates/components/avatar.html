@@ -1,0 +1,11 @@
+{#
+  Avatar de iniciales (decorativo: el nombre ya se lee en texto contiguo).
+  Uso:
+    {% from "components/avatar.html" import avatar %}
+    {{ avatar(current_user.nombre_completo, tamano=36) }}
+  Parámetros: nombre (str), tamano (32|36|48|64, por defecto 36).
+  Usa los filtros `iniciales` y `tono_avatar` registrados en app/context.py.
+#}
+{% macro avatar(nombre, tamano=36) -%}
+<span class="gt-avatar gt-avatar--{{ tamano }} gt-avatar--tono-{{ nombre|tono_avatar }}" aria-hidden="true">{{ nombre|iniciales }}</span>
+{%- endmacro %}

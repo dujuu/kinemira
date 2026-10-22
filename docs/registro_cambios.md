@@ -1,0 +1,773 @@
+# Registro de cambios — Adult-Trainer
+
+Bitácora de cada mejora implementada sobre el código original (rama
+`main`, commit `01e7b5a`), para sustentar el informe de esta etapa del
+proyecto. Cada entrada indica: qué problema del diagnóstico resuelve
+(ver `informe_estado_adult_trainer.md`), qué se cambió, en qué archivos,
+y cómo se verificó.
+
+Formato de cada entrada:
+
+```
+## [fecha] Título del cambio
+- Problema que resuelve: código(s) del diagnóstico (ej. D1, N2, L1...)
+- Cambio realizado: descripción técnica
+- Archivos afectados: rutas
+- Verificación: cómo se comprobó que funciona
+```
+
+---
+
+## [2026-07-06] Control de versiones del proyecto
+- Problema que resuelve: no existía ningún repositorio git; imposible rastrear cambios o volver al estado original.
+- Cambio realizado: se inicializó git en `GerontoApp-Modular/GerontoApp-Modular/`, se hizo un commit único con el estado exacto entregado en diciembre de 2023 (rama `main`), y se creó la rama de trabajo `feature/mejoras-cv-y-registro` donde se realizan todas las mejoras de esta etapa.
+- Archivos afectados: `.gitignore` (nuevo).
+- Verificación: `git log` muestra el commit base; `git branch` muestra ambas ramas.
+
+## [2026-07-06] Corrección de requirements.txt (D2)
+- Problema que resuelve: D2 del diagnóstico — el archivo estaba guardado en codificación UTF-16 con saltos de línea CRLF, por lo que `pip install -r requirements.txt` fallaba de inmediato en cualquier sistema.
+- Cambio realizado: se reconvirtió el archivo a UTF-8 plano sin BOM, con saltos de línea Unix.
+- Archivos afectados: `requirements.txt`.
+- Verificación: `file requirements.txt` reporta `ASCII text`; el archivo se pudo instalar con `pip install -r`.
+
+## [2026-07-06] Portabilidad de la apertura de cámara entre sistemas operativos (D1)
+- Problema que resuelve: D1 del diagnóstico — `cv.VideoCapture(0, cv.CAP_MSMF)` forzaba el backend de Windows (Media Foundation) y la aplicación no abría la cámara en ningún otro sistema operativo.
+- Cambio realizado: se creó `app/camera_utils.py` con la función `open_camera()`, que detecta el sistema operativo (`platform.system()`) y selecciona el backend nativo correspondiente: `CAP_DSHOW` en Windows, `CAP_V4L2` en Linux (Manjaro, CachyOS, y distribuciones similares), `CAP_AVFOUNDATION` en macOS, con reintento automático en `CAP_ANY` si el backend específico no abre el dispositivo. Windows sigue usando su backend nativo (DirectShow), por lo que no se afecta ni se degrada el comportamiento en ese sistema operativo.
+- Archivos afectados: `app/camera_utils.py` (nuevo), `app/controllers.py` (rutas `/video_feed` y `/dibujar_articulacion`, que ahora llaman a `open_camera(0)` en vez de instanciar `cv.VideoCapture` directamente).
+- Verificación: la app importa y arranca sin errores en Manjaro; pendiente probar la apertura real de cámara con hardware conectado.
+
+## [2026-07-06] Migración de la detección de pose a la Tasks API de MediaPipe
+- Problema que resuelve: bloqueo no listado originalmente en el diagnóstico, descubierto durante el trabajo de portabilidad — mediapipe retiró por completo la API legacy `mp.solutions.pose` de sus paquetes recientes (necesarios para instalar en Python 3.14, la versión que trae Manjaro/CachyOS por defecto). Sin este cambio, la detección de pose no podía ejecutarse en ningún sistema operativo con un Python moderno.
+- Cambio realizado: se reescribió `app/functions.py` para usar `mp.tasks.vision.PoseLandmarker` (la API vigente y con soporte activo de Google) en modo `RunningMode.VIDEO`, que procesa cuadro a cuadro con timestamp creciente de forma equivalente al `with mp_pose.Pose(...) as pose:` original. Se descargó el modelo oficial `pose_landmarker_lite.task` (mismo modelo BlazePose de 33 puntos). La lógica de cálculo de ángulos (ley de cosenos) y de conteo de repeticiones de `squat` y `pushup` se mantuvo exactamente igual; solo cambió la forma de obtener los landmarks (`landmarks[i].x` en vez de `results.pose_landmarks.landmark[i].x`). El dibujo del esqueleto en `dibujar_articulaciones` (que antes usaba `mp_drawing.draw_landmarks`, también retirado) se reimplementó manualmente con `cv.line`/`cv.circle` usando la misma tabla de conexiones (`POSE_CONNECTIONS`) que exponía la API anterior.
+- Archivos afectados: `app/functions.py` (reescrito), `app/models/pose_landmarker_lite.task` (nuevo, no versionado en git por tamaño; se descarga con `app/models/descargar_modelo.sh`), `.gitignore` (excluye `*.task`), `requirements.txt` (`mediapipe>=0.10.30`).
+- Verificación: la nueva API se probó de forma aislada con un frame sintético antes de integrarla; los imports de `functions.py` cargan sin error y el servidor Flask arranca correctamente con el módulo importado.
+
+## [2026-07-06] Actualización del stack de Supabase y Flask para Python moderno
+- Problema que resuelve: bloqueo descubierto durante la instalación — las versiones exactas fijadas en 2023 (`supabase==1.2.0`, `gotrue==1.2.0`, `postgrest==0.11.0`, `httpx==0.24.1`, `Flask==2.3.0`, `Werkzeug==2.3.0`, etc.) dependen internamente de código que ya no es compatible con Python 3.14 (`httpcore` viejo falla con los objetos `typing.Union` nuevos; `Werkzeug` 2.3.0 usa `ast.Str`, eliminado del módulo `ast`).
+- Cambio realizado: se actualizaron a versiones modernas todo el stack de Supabase (`supabase`, `gotrue`, `postgrest`, `storage3`, `supafunc`, `realtime`, `httpx`, `httpcore`) y de Flask (`Flask`, `Flask-Login`, `Flask-WTF`, `Werkzeug`, `WTForms`, `Jinja2`, `MarkupSafe`, `itsdangerous`, `click`, `blinker`). Se verificó primero, antes de tocar nada, que el patrón de desempaquetado usado en 3 lugares del código original (`data, count = supabase.table(...).execute()` seguido de `data[1]`) sigue funcionando de forma idéntica con la librería moderna, porque el objeto de respuesta (`APIResponse`, un modelo pydantic con campos `data` y `count`) es iterable en pares `(nombre_campo, valor)` en el mismo orden — por lo tanto **no fue necesario modificar ninguna línea de lógica de negocio** en `controllers.py` ni `models.py`.
+- Archivos afectados: `requirements.txt` (pines relajados a mínimas versiones compatibles con wheels modernos, en vez de versiones exactas de 2023).
+- Verificación: se probó explícitamente en una consola Python que `data, count = APIResponse(...)` seguido de `data[1]` produce el mismo resultado que con la librería antigua, antes de aplicar el cambio. Luego se confirmó con `from app import app` (sin errores) y arrancando el servidor (`python app.py`), con `curl` respondiendo `HTTP 200` en `/login` y `HTTP 302` en `/`.
+
+## [2026-07-06] Corrección de posible fallo si la cámara devuelve un frame vacío
+- Problema que resuelve: hallazgo menor durante la migración — el bucle original de `squat`, `pushup` y `dibujar_articulaciones` accedía a `frame.shape` inmediatamente después de `cap.read()` sin comprobar si `ret` era `True`, lo que provoca una excepción si la cámara entrega un frame vacío (algo más frecuente justo al abrir el dispositivo, especialmente con el backend V4L2 en Linux).
+- Cambio realizado: se agregó `if not ret: continue` antes de acceder a `frame.shape` en las tres funciones.
+- Archivos afectados: `app/functions.py`.
+- Verificación: revisión de código; pendiente de probar con cámara física conectada.
+
+## [2026-07-07] Investigación previa: Docker vs. passthrough de webcam
+- Contexto: antes de dockerizar, se investigó si pasar la cámara física al contenedor (`--device /dev/video0`) era la mejor opción, para no repetir el problema de compatibilidad entre sistemas operativos ya resuelto.
+- Hallazgo 1: en Linux, el passthrough de dispositivos (`--device`) a un contenedor es estándar y funciona bien.
+- Hallazgo 2: en **Windows, Docker Desktop no soportó passthrough USB hasta la versión 4.35 (fines de 2025)**, y el propio proveedor lo describe como una función "de los primeros días, con muchas salvedades". Dockerizar la captura de cámara server-side habría solucionado la reproducibilidad de dependencias en Linux, pero **reintroducido** el problema de portabilidad a Windows que se acababa de resolver.
+- Decisión: en vez de intentar el passthrough, se adoptó el patrón usado por aplicaciones de visión computacional en navegador (confirmado en la documentación oficial de MediaPipe Web y en los tutoriales de referencia de Miguel Grinberg, autor de Flask, sobre streaming de video): la cámara se captura en el **navegador** del cliente con `getUserMedia()` (API estándar, igual en cualquier sistema operativo) y los frames se envían al backend por WebSocket. El contenedor Docker nunca necesita tocar hardware de cámara.
+- Fuentes consultadas: blog.golioth.io (USB passthrough en Docker Desktop), github.com/docker/for-win issue #3926, ai.google.dev/edge/mediapipe (Pose Landmarker para Web), blog.miguelgrinberg.com (streaming de video con Flask).
+
+## [2026-07-07] Migración de la captura de cámara del servidor al navegador (arquitectura para Docker)
+- Problema que resuelve: preparar el sistema para poder dockerizarse sin heredar el problema de passthrough de cámara en Windows (ver entrada anterior), y de paso dejar de depender de que el proceso de Flask tenga acceso directo a un dispositivo `/dev/video*`.
+- Cambio realizado:
+  - Se agregó **Flask-SocketIO** para abrir un canal WebSocket (`app/socket_events.py`).
+  - `app/functions.py` se refactorizó: las funciones `squat`, `pushup` y `dibujar_articulaciones` (que antes eran generadores con su propio `while True: cap.read()`) se convirtieron en funciones puras que procesan **un frame a la vez**, y se agregó la clase `EjercicioSession`, que mantiene el `PoseLandmarker` y el estado de conteo (`up`/`down`/`count`) de cada cliente conectado.
+  - Se agregó `app/static/js/camara.js`: captura el video con `getUserMedia()`, dibuja cada frame en un `<canvas>` oculto, lo codifica a JPEG en base64 y lo envía por WebSocket; recibe de vuelta el frame ya anotado (esqueleto, ángulos, contador) y lo muestra.
+  - `app/templates/views/kine/cam.html` se reescribió para usar este flujo, agregando además un selector de ejercicio (sentadilla/flexión/debug) que el kinesiólogo puede elegir antes de iniciar — de paso soluciona el hallazgo N3 del diagnóstico original (el ejercicio evaluado estaba hardcodeado).
+  - Se eliminaron las rutas `/video_feed` y `/dibujar_articulacion` (`app/controllers.py`), que abrían la cámara del lado del servidor con `cv.VideoCapture`; y por consiguiente `app/camera_utils.py` (creado en una entrada anterior de este registro para portar esa apertura de cámara entre sistemas operativos) quedó sin uso y se eliminó — superado por esta arquitectura, que no necesita abrir cámara en el servidor bajo ningún sistema operativo.
+  - Se vendorizó localmente el cliente de Socket.IO (`app/static/js/socket.io.min.js`) en vez de depender de un CDN, para que la app siga funcionando sin conexión a internet durante una sesión con un paciente.
+- Archivos afectados: `app/__init__.py`, `app/socket_events.py` (nuevo), `app/functions.py` (reescrito), `app/controllers.py`, `app/templates/views/kine/cam.html`, `app/static/js/camara.js` (nuevo), `app/static/js/socket.io.min.js` (nuevo), `app.py` (usa `socketio.run()` en vez de `app.run()`), `requirements.txt` (agrega `Flask-SocketIO`); se eliminó `app/camera_utils.py`.
+- Verificación: se probó el pipeline de principio a fin dentro del contenedor Docker (ver siguiente entrada) con un cliente WebSocket real (`python-socketio`), confirmando que el servidor rechaza correctamente una sesión sin autenticar (`error_sesion: "No autenticado"`) y que `EjercicioSession.procesar()` corre la inferencia de MediaPipe sobre un frame sintético sin errores. Pendiente: prueba con navegador real + webcam física + usuario autenticado.
+
+## [2026-07-07] Restaurados el video tutorial y el botón toggle que se habían quitado de cam.html
+- Contexto: al reescribir `cam.html` para el nuevo flujo de cámara (entrada anterior), se eliminaron sin necesidad el video tutorial embebido, el botón que alternaba entre tutorial y cámara en vivo, y el título fijo del ejercicio. Como este es un proyecto heredado con un cliente real (SENAMA), esos elementos correspondían a requisitos originales del informe de alcance ("Instrucciones Detalladas... videos demostrativos para una comprensión visual completa", sección 4 del informe final) y no debían quitarse solo por conveniencia de la reescritura.
+- Cambio realizado: se restauraron ambos elementos en `cam.html`, adaptados a la arquitectura nueva:
+  - El botón toggle ("Ver retroalimentación en vivo" / "Ver video tutorial") vuelve a alternar entre la sección de video tutorial y la de cámara en vivo, igual que en el original.
+  - El video tutorial ya no apunta a la URL del Supabase Storage de 2023 (que dejó de existir junto con el resto del proyecto original — ver entrada de este registro sobre la base de datos), sino a los archivos de video que ya estaban incluidos en el repositorio sin usarse (`app/static/videos/squat2.mp4`, `push1.mp4`, `abs3.mp4`) y coinciden con los nombres que el código original ya esperaba.
+  - El video tutorial ahora cambia según el ejercicio elegido en el selector (agregado en la reescritura anterior), en vez de mostrar siempre un único video fijo sin relación con el ejercicio real (el original mostraba el video de abdominales `abs3.mp4` con el título fijo "Push ups:" — una inconsistencia que ya traía el proyecto original).
+- Archivos afectados: `app/templates/views/kine/cam.html`.
+- Verificación: se autenticó una sesión real contra el servidor (`kine`/`kine123`) y se pidió `/video_template`: la respuesta HTML contiene el selector, el botón toggle y las tres referencias de video; los tres archivos de video responden `HTTP 200` en `/static/videos/`.
+
+## [2026-07-07] Dockerización de la aplicación
+- Problema que resuelve: evitar que la resolución de dependencias (Python 3.14, mediapipe, Supabase, Flask — ver entradas anteriores) tenga que resolverse de nuevo en cada máquina nueva (Manjaro, CachyOS, Windows, etc.).
+- Cambio realizado: se creó `Dockerfile` (basado en `python:3.12-slim`, con `libgl1`, `libglib2.0-0`, `libgles2` y `libegl1` como dependencias nativas de OpenCV/MediaPipe) y `docker-compose.yml`. Se fija Python 3.12 dentro de la imagen — de haber dockerizado desde el principio, se habría evitado por completo la incompatibilidad con Python 3.14 documentada en las entradas anteriores de este registro, ya que el contenedor no depende de qué Python tenga instalado el sistema anfitrión. El modelo de MediaPipe (`pose_landmarker_lite.task`) se descarga durante el build de la imagen (`app/models/descargar_modelo.sh`), no se versiona en git. Gracias a la migración de la cámara al navegador (entrada anterior), el contenedor no necesita `--device` ni modo `privileged`: solo expone el puerto 5000.
+- Archivos afectados: `Dockerfile` (nuevo), `docker-compose.yml` (nuevo), `.dockerignore` (nuevo).
+- Verificación: `docker build` completa sin errores; el contenedor responde `HTTP 200` en `/login`; el endpoint de Socket.IO responde correctamente al *handshake* (`GET /socket.io/?EIO=4&transport=polling`); `EjercicioSession.procesar()` se probó exitosamente `docker exec`-ando dentro del contenedor ya corriendo. Primera build falló por faltar `libGLESv2.so.2` (dependencia nativa de MediaPipe no documentada en los tutoriales genéricos de OpenCV+Docker consultados); se agregó `libgles2`/`libegl1` y quedó resuelto.
+
+## [2026-07-07] El proyecto de Supabase original (2023) dejó de existir
+- Hallazgo: al verificar si la base de datos original seguía activa, `iwzzyjvqvbgmkaybieeh.supabase.co` **no resuelve en DNS** (`getent hosts` no encuentra el host), mientras que `supabase.com` sí responde — confirma que es el proyecto específico el que fue eliminado o pausado por inactividad, no un problema de red local. Esto significa que, aunque el resto de la aplicación funcione, el login y todo el CRUD fallarían por no haber backend de base de datos al otro lado.
+- Decisión: en vez de crear un proyecto nuevo en Supabase Cloud (mismo riesgo de pausa/eliminación futura por inactividad, y depende de una cuenta), se optó por correr **Supabase localmente con Docker** (`supabase start`, CLI oficial de Supabase), coherente con la arquitectura ya dockerizada del backend y sin depender de ningún servicio externo para desarrollar o presentar el proyecto.
+
+## [2026-07-07] Recreación de la base de datos con Supabase local (Docker)
+- Problema que resuelve: reemplazar la base de datos de 2023 que dejó de existir, sin reintroducir el riesgo de depender de un proyecto en la nube que puede pausarse.
+- Cambio realizado:
+  - Se instaló la CLI oficial de Supabase (`supabase` v2.109.0) y se inicializó el proyecto (`supabase init`), generando `supabase/config.toml`.
+  - Se reconstruyó el esquema de tablas (`supabase/migrations/20260707000000_init_schema.sql`) a partir de los campos que ya usaban `app/models.py` y `app/controllers.py`: `Usuarios`, `Pacientes`, `Limitaciones`, `Ejercicios`, `Sesiones`, `Rutinas`, `Registros` (esta última no tenía rutas que la usaran — hallazgo N2 del diagnóstico original — pero se crea la tabla para cuando se implemente el seguimiento de progreso).
+  - RLS deshabilitado y permisos abiertos al rol `anon` (`grant ... to anon`), para reproducir el mismo comportamiento del proyecto original (usaba la anon key directamente sin autenticación a nivel de Postgres). Deshabilitar RLS por sí solo no bastó: Postgres seguía negando el acceso hasta agregar los `GRANT` explícitos — quedó documentado en el propio SQL para quien continúe el proyecto.
+  - Se agregaron datos de prueba (`supabase/seed.sql`): un usuario Administrador, un Kinesiólogo, dos ejercicios y un paciente, para poder loguearse y probar el CRUD sin partir de una base vacía.
+  - Se sacaron del código las credenciales hardcodeadas (D4 y D8 del diagnóstico): `app/__init__.py` ahora lee `FLASK_SECRET_KEY`, `SUPABASE_URL` y `SUPABASE_KEY` desde variables de entorno (`python-dotenv` + archivo `.env`, no versionado; `.env.example` sí se versiona como plantilla).
+  - `docker-compose.yml` se actualizó para que el contenedor de la app alcance el Supabase local (que corre en el host, fuera del compose) vía `host.docker.internal`, con `extra_hosts: host-gateway` para que funcione igual en Linux (donde ese hostname no existe por defecto) que en Docker Desktop de Windows/Mac (donde sí).
+- Archivos afectados: `supabase/config.toml`, `supabase/migrations/20260707000000_init_schema.sql` (nuevos), `supabase/seed.sql` (nuevo), `app/__init__.py`, `docker-compose.yml`, `.env.example` (nuevo), `requirements.txt` (agrega `python-dotenv`).
+- Verificación: `supabase start` levanta Postgres + API REST + Auth en contenedores Docker sin errores; `curl` contra `http://127.0.0.1:54321/rest/v1/Usuarios` devuelve los usuarios sembrados; login real (`POST /login` con `nombreUsuario=kine&password=kine123`, extrayendo el token CSRF de la página) responde `HTTP 302` a `/kinesiologo_main`; una sesión autenticada puede listar pacientes reales (`GET /listar_pacientes/2` devuelve "Paciente de Prueba"). Se repitió la misma prueba de login **corriendo la app dentro de `docker compose up`** (no solo con el venv local) contra el Supabase local, confirmando que el contenedor alcanza la base de datos vía `host.docker.internal` — también con `HTTP 302` exitoso.
+
+## [2026-07-09] Suavizado temporal de landmarks con filtro OneEuro (L1)
+- Problema que resuelve: L1 del diagnóstico — los landmarks de MediaPipe fluctúan frame a frame (jitter) incluso con la persona quieta, porque cada frame se procesa de forma independiente. Ese ruido se propaga a los ángulos (ley de cosenos) y de ahí a los umbrales duros del contador de repeticiones, produciendo falsos positivos/negativos. Este es el primer aporte de visión computacional del ramo sobre el proyecto heredado (no un fix de infraestructura).
+- Cambio realizado: se implementó el filtro **OneEuro** (Casiez, Roussel & Vogel, CHI 2012), un pasa-bajos exponencial con cutoff adaptativo a la velocidad de la señal: suaviza fuerte cuando el punto está casi quieto (elimina jitter) y suaviza poco cuando se mueve rápido (evita lag perceptible). Se implementó `OneEuroFilter` (filtra una señal escalar 1D) y `LandmarkSmoother` (banco de 33×2 filtros, uno por coordenada x/y de cada landmark BlazePose), con reinicio automático del estado del filtro si hay un hueco de tracking mayor a 500 ms (persona sale de cuadro y vuelve, o se atrasa la red) para no arrastrar un "barrido" fantasma desde la última posición conocida. `EjercicioSession` aplica el suavizado sobre los landmarks crudos **antes** de pasarlos a `_procesar_squat`/`_procesar_pushup`/`_procesar_dibujar_articulaciones`, que no fueron modificados: heredan el suavizado sin cambios en su lógica de ángulos ni de conteo. Se agregó además un toggle (`set_filtro()`) para activar/desactivar el filtro en caliente, pensado para hacer un estudio de ablación (comparar el conteo con/sin filtro) en el informe.
+- Archivos afectados: `app/vision_filters.py` (nuevo), `app/functions.py` (`EjercicioSession` ahora instancia y aplica `LandmarkSmoother`).
+- Verificación: revisión de código y de la fórmula contra el paper original; pendiente cuantificar la mejora con un estudio de ablación (grabar una sesión con y sin filtro sobre el mismo video y comparar varianza de los ángulos calculados y conteo de repeticiones).
+
+## [2026-07-09] Exposición de asimetría izquierda/derecha (L3)
+- Problema que resuelve: L3 del diagnóstico — `_procesar_squat` y `_procesar_pushup` ya calculaban el ángulo de cada lado del cuerpo por separado (cadera izquierda/derecha en sentadilla, codo izquierdo/derecho en flexión), pero solo usaban el promedio (`angleHip`, `angleElbow`) para dibujar y contar repeticiones, descartando la información de asimetría — clínicamente relevante en rehabilitación de adultos mayores (puede indicar compensación de un lado más fuerte, dolor o lesión no diagnosticada en el otro).
+- Cambio realizado: se agregó una constante `ASIMETRIA_UMBRAL_GRADOS = 15.0` (umbral heurístico de este proyecto, no tomado de una guía clínica específica) en `app/functions.py`. `_procesar_squat` y `_procesar_pushup` ahora calculan la diferencia absoluta entre el ángulo izquierdo y derecho ya existentes y la exponen en el `info` dict que vuelve por WebSocket (`angulo_cadera_izq`/`angulo_cadera_der`/`asimetria_cadera`/`alerta_asimetria` en sentadilla; `angulo_codo_izq`/`angulo_codo_der`/`asimetria_codo`/`alerta_asimetria` en flexión). Cuando la asimetría supera el umbral, se dibuja además un texto de alerta sobre el frame. La lógica heredada de conteo de repeticiones (máquina de estados `up`/`down`/`count` sobre el ángulo promedio) **no se modificó**: sigue funcionando exactamente igual que antes, igual que se hizo con L1 sobre `EjercicioSession`.
+- Archivos afectados: `app/functions.py` (`_procesar_squat`, `_procesar_pushup`).
+- Verificación: `ast.parse` confirma que el archivo compila; `from app import app` importa sin errores. Pendiente (se deja para el final del proyecto, junto con el resto de las pruebas end-to-end): probar con landmarks reales que la asimetría calculada y la alerta visual se vean correctamente durante un ejercicio real, y decidir si el umbral de 15° es adecuado con datos reales.
+
+## [2026-07-09] Calidad de repetición: rango de movimiento y velocidad angular (L2)
+- Problema que resuelve: L2 del diagnóstico — el contador original mide únicamente CANTIDAD de repeticiones (máquina de estados `up`/`down`/`count` sobre un ángulo promedio), sin evaluar CALIDAD: un adulto mayor puede hacer una repetición incompleta (rango de movimiento insuficiente) o un movimiento demasiado brusco, y el sistema los cuenta exactamente igual que una repetición completa y controlada.
+- Cambio realizado: se agregaron a `app/functions.py` dos funciones auxiliares independientes del ejercicio, `_actualizar_calidad()` (calcula velocidad angular entre frames y mantiene el mínimo/máximo del ángulo principal desde la última repetición contada) y `_finalizar_repeticion_calidad()` (cierra la ventana de rango de movimiento justo cuando el contador incrementa, y arranca una ventana nueva). Se llaman desde `_procesar_squat` (sobre `angleHip`) y `_procesar_pushup` (sobre `angleElbow`), en el mismo punto donde ya se calculaba el ángulo promedio, sin modificar la máquina de estados heredada de conteo. Se agregaron tres constantes heurísticas (`RANGO_MINIMO_CADERA_GRADOS=30`, `RANGO_MINIMO_CODO_GRADOS=40`, `VELOCIDAD_ANGULAR_MAXIMA_GRADOS_SEG=300`), documentadas explícitamente como valores de partida propios de este proyecto y no de una guía clínica — deben revisarse con datos reales antes de darlas por definitivas. El `info` dict que vuelve por WebSocket ahora incluye `velocidad_angular`, `movimiento_brusco`, `rango_movimiento` y `repeticion_incompleta` (de la última repetición contada) en ambos ejercicios; en el frame se dibuja un aviso "Movimiento brusco" cuando corresponde. Para poder calcular la velocidad, `EjercicioSession.procesar()` ahora pasa `timestamp_ms` a los procesadores de ejercicio (antes solo lo usaba `_detectar`); se agregó el parámetro también a `_procesar_dibujar_articulaciones` para mantener la misma interfaz en `_PROCESADORES`, aunque esa función no lo usa.
+- Archivos afectados: `app/functions.py` (`_actualizar_calidad`, `_finalizar_repeticion_calidad` nuevas; `_procesar_squat`, `_procesar_pushup`, `_procesar_dibujar_articulaciones`, `EjercicioSession.procesar` modificadas).
+- Verificación: `ast.parse` confirma que el archivo compila; `from app import app` importa sin errores. Pendiente (agrupado con el resto de las pruebas end-to-end para el final del proyecto): probar con landmarks reales que el rango de movimiento y la velocidad angular se calculen correctamente durante un ejercicio real, y decidir si los tres umbrales heurísticos son adecuados con datos reales.
+
+## [2026-07-09] Máquina de estados de sesión: validación de postura inicial y robustez de detección (L6 + L5)
+- Problema que resuelve: L6 y L5 del diagnóstico, que a diferencia de L1/L2/L3 (aditivos) son de CONTROL del conteo y están acoplados entre sí, por lo que se resolvieron con una sola pieza. L6: el conteo empezaba en cualquier postura, sin verificar que el paciente estuviera en la posición inicial correcta (podía arrancar contando repeticiones inválidas). L5: no había manejo explícito de "sin persona" (solo se devolvía `detectado: False`, sin feedback al usuario) ni de "múltiples personas" (con `num_poses=1`, MediaPipe elegía una pose sin criterio; problemático si el kinesiólogo entra a cuadro a asistir al paciente); además el estado up/down y las ventanas de calidad de L2 no se reiniciaban si la persona salía y volvía, quedando inconsistentes.
+- Cambio realizado: se agregó a `EjercicioSession` (`app/functions.py`) una **máquina de estados de sesión** que gobierna el ciclo de vida de un seguimiento válido, con cuatro estados: `SIN_PERSONA` → `VALIDANDO_POSTURA` → `CONTANDO` → `PERSONA_PERDIDA` (y de vuelta a validación al reaparecer). El conteo solo corre en `CONTANDO`. Los procesadores `_procesar_squat`/`_procesar_pushup` recibieron un parámetro `contar: bool` que envuelve **únicamente** el bloque de máquina de estados up/down + incremento en un `if contar:`; el cálculo de ángulos, el dibujo del esqueleto y las métricas de calidad (L1/L2/L3) no se gatean y siguen dando feedback siempre. Detalle por punto del diagnóstico:
+  - **L6 (validación de postura, decisiones):** la postura inicial se considera válida cuando el ángulo principal (cadera en sentadilla, codo en flexión) supera un mínimo de "postura de partida" (`POSTURA_INICIAL_SQUAT_MIN_GRADOS`/`POSTURA_INICIAL_PUSHUP_MIN_GRADOS = 150°`, heurísticos, a revisar con datos reales) **y** los landmarks clave del ejercicio son visibles (`visibility >= VISIBILIDAD_MINIMA = 0.5`, cubre oclusión). Debe sostenerse `POSTURA_FRAMES_ESTABLES = 8` frames (~0.3 s) seguidos antes de armar el conteo, para no armar en una postura pasajera.
+  - **L5 (detección robusta, decisiones):** se subió `num_poses` de 1 a 2 en el PoseLandmarker; `_detectar_personas()` devuelve la lista de personas y `_seleccionar_persona()` elige de forma determinista a la más cercana a la cámara (bounding box de mayor área = el paciente), mostrando un aviso en pantalla cuando hay más de una persona ("se evalúa a la más cercana"). El conteo continúa sobre el target seleccionado (decisión acordada: no interrumpir la sesión si el kinesiólogo entra a corregir). Al perder el seguimiento se pasa a `PERSONA_PERDIDA` con un margen de gracia (`PERSONA_PERDIDA_FRAMES_GRACIA = 15` frames, ~0.5 s) antes de dar la sesión por caída; al reaparecer la persona se **re-valida la postura** antes de seguir contando, se descarta la repetición a medias y se preservan el contador acumulado. Un nuevo `_reset_transiente()` reinicia limpio el estado up/down, las ventanas de calidad de L2 y el filtro OneEuro de L1 en cada corte/re-validación (corrige de paso la inconsistencia de estado que quedaba tras un hueco de tracking).
+  - El `info` dict que vuelve por WebSocket ahora incluye `estado_sesion`, `multiples_personas` y `mensaje` (texto para la UI: "Colócate en la posición inicial", "No se detecta a nadie en cuadro", etc.), dándole por fin feedback al kinesiólogo sobre por qué el sistema cuenta o no. El modo de depuración (`dibujar_articulaciones`) no pasa por la máquina de estados (no cuenta repeticiones).
+- Archivos afectados: `app/functions.py` (`EjercicioSession` reescrita con la máquina de estados y métodos `_reset_transiente`, `_postura_valida`, `_on_sin_persona`, `_avanzar_estado_sesion`, `_dibujar_estado`; `_crear_landmarker` con `num_poses=2`; `_detectar` reemplazada por `_detectar_personas` + nuevas `_area_bounding_box`, `_seleccionar_persona`; `_procesar_squat`/`_procesar_pushup`/`_procesar_dibujar_articulaciones` con parámetro `contar`; constantes y config de L5/L6).
+- Verificación: `ast.parse` y `from app import app` sin errores. Se probó la máquina de estados de forma **determinista** con landmarks sintéticos (sin depender de MediaPipe): transiciones SIN_PERSONA→VALIDANDO→CONTANDO con postura estable; que la oclusión (visibilidad baja) impide armar; que al perder la persona se conserva el contador y tras la gracia se cae a SIN_PERSONA; y que `_seleccionar_persona` elige el bounding box mayor. También se verificó el flujo `procesar()` con frame sin persona para squat y modo depuración. Pendiente (agrupado para el final del proyecto): probar con una persona real que la validación de postura, la selección del target y las alertas se comporten bien en vivo, y ajustar los umbrales heurísticos (150°, 8 frames, 0.5 de visibilidad, 15 frames de gracia) con datos reales.
+
+## [2026-07-09] Estudio de ablación del filtro OneEuro — verificación cuantitativa de L1
+- Problema que resuelve: hasta ahora L1 (filtro OneEuro) estaba verificado solo por revisión de código y de la fórmula; faltaba cuantificar la mejora con datos, como pide un ramo de visión computacional.
+- Cambio realizado: se agregó `scripts/ablacion_filtro.py`, un harness offline que reprocesa un video fijo por `EjercicioSession` dos veces (filtro OFF vs ON) de forma **determinista y repetible** — usa timestamps derivados del propio video (frame/fps) en vez del reloj de pared, para lo cual `EjercicioSession.procesar()` acepta ahora un parámetro opcional `timestamp_ms` (el streaming en vivo sigue usando el reloj de pared, sin cambios). Para aislar el efecto de L1, el harness fuerza el estado CONTANDO (saltea el gating de postura/persona de L5+L6, ortogonal al experimento). Mide el jitter del ángulo principal (desviación de la diferencia frame a frame) y el conteo de repeticiones. Resultados completos y CSV por frame en `docs/ablacion/` (`resultados.md`, `*_sin_filtro.csv`, `*_con_filtro.csv`).
+- Archivos afectados: `scripts/ablacion_filtro.py` (nuevo), `docs/ablacion/resultados.md` + CSVs (nuevos), `app/functions.py` (`procesar()` acepta `timestamp_ms` opcional).
+- Verificación / resultados: sobre `squat2.mp4` (395 frames) el jitter del ángulo baja 19-33 % con el filtro y el conteo se mantiene (8 = 8, no introduce artefactos); sobre `push1.mp4` (1016 frames) el jitter baja 38-50 % y el conteo pasa de 14 (sin filtro, con falsos positivos por ruido cruzando los umbrales) a 4 (con filtro). La reducción de jitter es un resultado sólido y cuantificado.
+
+## [2026-07-09] Verificación de ground truth del conteo (cierre de la ablación de L1)
+- Problema que resuelve: confirmar que la caída de conteo 14→4 con el filtro en `push1.mp4` se debe a eliminar falsos positivos y no a sobre-suavizar y perder repeticiones reales.
+- Cambio realizado: se agregó `scripts/verificar_conteo.py`, que sobre los CSV ya generados (a) hace un conteo robusto independiente sobre la señal suavizada con barrido de umbrales, (b) extrae los frames de los fondos de flexión detectados en un montaje para verificación visual, y (c) grafica el ángulo crudo vs filtrado en el tiempo.
+- Archivos afectados: `scripts/verificar_conteo.py` (nuevo); `docs/ablacion/push1_fondos.png`, `docs/ablacion/push1_crudo_vs_filtrado.png` (nuevos); `docs/ablacion/resultados.md` (actualizado con el ground truth cerrado).
+- Verificación / resultados: el conteo robusto sobre la señal **filtrada** es estable (5 en down_th 80-90), contra 14-16 e inestable sobre la **cruda** → el filtro estabiliza el conteo. La inspección visual del montaje muestra que de los 5 fondos detectados, 4 son flexiones reales (#240, #614, #874, #933) y el 5º (#101) es la fase de preparación (persona arrodillada), que en la app real **L6 excluiría** (aquí se contó solo porque el harness fuerza CONTANDO para aislar L1). **Conclusión: el número real es 4 flexiones; el filtro OneEuro recupera el conteo correcto eliminando ~10-12 falsos positivos por jitter.** L1 queda verificado cuantitativamente de punta a punta. Se hizo la misma verificación sobre `squat2.mp4` (caso control): conteo 8 estable en todos los umbrales, crudo y filtrado por igual, con 8 sentadillas reales confirmadas en el montaje — el filtro no introduce artefactos en un caso ya limpio. Los dos videos se complementan: el filtro corrige lo ruidoso (flexión) sin dañar lo limpio (sentadilla).
+
+## [2026-07-10] Corrección de la validación de postura (L6): visibilidad por pares para vista de perfil
+- Problema que resuelve: bug de L6 detectado al calibrar el Aporte A con datos reales. La validación de postura exigía que **todos** los landmarks clave (ambos lados del cuerpo) superaran el umbral de visibilidad. Pero los ejercicios se filman de **perfil** (para medir los ángulos sagitales), y en esa vista el lado más lejano del cuerpo queda ocluido: sobre `squat2.mp4`, la rodilla izquierda (lm26) es visible en solo el 1 % de los frames y el tobillo izquierdo (lm28) en el 32 %. Consecuencia: la sesión **nunca armaba** para la sentadilla (0 frames en estado CONTANDO), es decir, en la app real la sentadilla no habría contado nunca.
+- Cambio realizado: `_LANDMARKS_REQUERIDOS` pasó de una lista plana de índices a una lista de **pares izquierda/derecha**; el nuevo helper `_pares_visibles()` exige que al menos UN lado de cada par sea visible (hombro izq o der, cadera izq o der, etc.), apropiado para vista de perfil. Se aplica en `_postura_valida` (L6) y en los chequeos de forma del Aporte A.
+- Archivos afectados: `app/functions.py` (`_LANDMARKS_REQUERIDOS`, `_pares_visibles` nuevo en reemplazo de `_landmarks_visibles`, `_postura_valida`).
+- Verificación: tras el cambio, sobre `squat2.mp4` la sesión arma en el frame 8 y cuenta con 387 frames armados (antes 0); sobre `push1.mp4`, 874 frames armados (arma en el frame 142, después de la fase de preparación). Test unitario del helper con un solo lado visible.
+
+## [2026-07-10] Detección de errores de forma / seguridad (Aporte A de CV)
+- Problema que resuelve: nuevo aporte de visión computacional más allá de L1-L6: detectar ejecuciones potencialmente riesgosas para el adulto mayor y avisar, no solo contar (L1) y medir calidad (L2/L3). Elegido junto con equilibrio/sway como los dos aportes nuevos.
+- Cambio realizado: se agregó a `app/functions.py` una capa de detección de errores de forma con diseño de piezas puras y testeables (mismo criterio que la máquina de estados L5/L6): cada error es una función pura `(landmarks, width, height) -> {nombre, valor, alerta, mensaje}` o `None` si no es confiable (baja visibilidad); un registro `_ERRORES_FORMA` por ejercicio; un evaluador `_evaluar_errores_forma`. La integración es a nivel `EjercicioSession` (no se tocan los procesadores): se evalúa **solo cuando la sesión está armada** (`contar`), porque la calidad de forma es sobre la ejecución del ejercicio y durante la preparación la métrica no tiene sentido (verificado al calibrar). Se dibujan las alertas activas y se agregan `errores_forma` y `alerta_forma` al `info` dict. Reglas de esta primera tanda (robustas en vista lateral): **squat → inclinación de tronco** (línea hombros-caderas vs vertical) y **pushup → alineación del cuerpo** (desviación del ángulo hombro-cadera-tobillo respecto a 180°, cadera hundida/elevada). Valgo de rodilla (vista frontal) y rodilla-sobre-punta (sagital estricta) se dejan como extensión futura por depender del plano de cámara. Los ángulos se calculan en píxeles (no en coords normalizadas) para no distorsionar por el aspect ratio, con clamp de acos y guarda contra vectores nulos.
+- Umbrales calibrados con datos: se midió la distribución de cada métrica sobre los videos de reps correctas (solo frames armados) y se puso el umbral por encima del máximo observado en ejecución correcta: inclinación de tronco máx correcta 35.9° -> umbral **50°**; desviación de alineación máx correcta 34.6° (p95 18.3°) -> umbral **40°** (el valor inicial tentativo de 25° habría dado falsas alarmas, quedó descartado por la calibración). Heurísticos de un solo sujeto, a re-validar con más datos.
+- Archivos afectados: `app/functions.py` (constantes de umbral, helpers `_punto_medio_px`, `_pares_visibles`, chequeos `_error_inclinacion_tronco` / `_error_alineacion_cuerpo`, registro `_ERRORES_FORMA`, evaluador `_evaluar_errores_forma`; `EjercicioSession._dibujar_errores_forma` y la integración en `procesar`; import de `atan2`).
+- Verificación: tests unitarios de cada chequeo con landmarks sintéticos de geometría conocida (tronco vertical 0°, inclinado 45°, colapso 64.7°>umbral; cuerpo recto 0°, cadera hundida 61.9°>umbral; gate de visibilidad por pares). Sobre los videos de reps correctas: **cero frames con falsa alerta de forma** (squat 387 armados, push1 874 armados), es decir el sistema no marca como error una ejecución correcta. Pendiente (agrupado con las pruebas del final): probar con reps deliberadamente mal ejecutadas (video con defectos) que las alertas disparan cuando deben, y re-validar los umbrales con varios sujetos.
+
+## [2026-07-10] Cierre de alcance de esta etapa: trabajo futuro documentado (validación con reps defectuosas + Aporte B equilibrio)
+- Decisión: se cierra esta etapa de visión computacional con L1-L6 (implementados y verificados) + Aporte A (detección de errores de forma, implementado y calibrado con los videos existentes del repo). Se evaluó continuar con el Aporte B (equilibrio/riesgo de caída, sway) y con la validación de L2/L3 contra repeticiones defectuosas, y ambos quedan como trabajo futuro en vez de implementarse ahora.
+- Justificación (validación L2/L3): requiere grabar un video nuevo con repeticiones deliberadamente mal ejecutadas; se decidió agrupar toda grabación nueva para el próximo curso en vez de esta entrega.
+- Justificación (Aporte B, más profunda — por qué no se implementa ni se define un umbral de riesgo): (1) el sway se mide sobre una serie temporal, un dataset de imágenes estáticas no serviría, y no existe ningún video de prueba de equilibrio en el repo para siquiera un caso de verificación (n=1), a diferencia de L1-L3 que sí tenían videos reales disponibles; (2) los datasets públicos de riesgo de caída (SisFall, UP-FALL, etc.) fueron capturados con su propia cámara y pipeline de detección — sus umbrales publicados no son transferibles a esta implementación sin reprocesar su video crudo con este mismo pipeline, y la mayoría no distribuye el video crudo por privacidad de los pacientes; (3) un umbral de "riesgo de caída" con n=1 o pocas personas sanas no tiene validez clínica — requiere una muestra con variabilidad real y, idealmente, contraste contra un gold standard (plataforma de fuerza); publicar un número inventado sería irresponsable en un tema de seguridad de adultos mayores.
+- La arquitectura del Aporte B quedó diseñada (no implementada) para no partir de cero en el próximo curso: clase dedicada `PruebaEquilibrioSession` (ciclo de vida propio, distinto de `EjercicioSession` por ser una tarea estática de duración fija, no un conteo de repeticiones), centro de masa aproximado como punto medio de caderas, normalización de métricas por ancho de hombros, métricas análogas a posturografía clínica (longitud de trayectoria, dispersión RMS, área de elipse de balanceo, velocidad media), sin clasificación de riesgo.
+- Archivos afectados: `docs/trabajo_futuro.md` (nuevo, detalle completo de ambos puntos pendientes y su justificación).
+
+## [2026-07-10] Revisión de frontend: fuga de temporizador en reconexión y texto de estado inconsistente
+- Problema que resuelve: revisión pedida por Juan del frontend de la vista de cámara (`cam.html`/`camara.js`) por errores y fluidez. Dos problemas reales encontrados:
+  1. **Fuga de `setInterval` en reconexiones.** Socket.IO reconecta automáticamente ante un corte de red breve (típico en wifi doméstico o de una consulta), lo que vuelve a disparar el evento `connect` → el cliente reemite `iniciar_sesion` → el servidor responde `sesion_lista` de nuevo → el handler de `sesion_lista` creaba un `setInterval` **nuevo sin limpiar el anterior**. Cada corte de conexión dejaba un temporizador extra enviando frames en paralelo (a 10 fps cada uno), degradando progresivamente la fluidez con cada reconexión — el problema opuesto a lo que se pidió revisar.
+  2. **Texto de estado desactualizado.** El backend ya arma un `mensaje` legible según el estado de la máquina de sesión (L5/L6: "Colócate en la posición inicial...", "No se detecta a nadie...", "Más de una persona...") y lo dibuja sobre el frame de video, pero el texto de estado debajo del video (`estadoTexto`) lo ignoraba por completo y siempre mostraba "Persona detectada" genérico mientras hubiera alguien en cuadro — contradiciendo lo que el propio video mostraba quemado en la imagen.
+- Cambio realizado: en `app/static/js/camara.js`, el handler de `sesion_lista` ahora limpia el intervalo anterior (`if (intervaloEnvio) clearInterval(intervaloEnvio)`) antes de crear uno nuevo; el handler de `disconnect` también lo limpia. El handler de `frame_procesado` ahora usa `data.mensaje` (con un texto por defecto de respaldo) en vez del texto fijo "Persona detectada" / "No se detecta a la persona en cámara", así el texto de estado coincide siempre con lo que la máquina de sesión (L5/L6) está comunicando. Se agregó además un handler de `reconnect_attempt` para mostrar "Conexión perdida, reconectando..." en vez de dejar la última imagen congelada sin explicación.
+- Archivos afectados: `app/static/js/camara.js`.
+- Verificación: `node --check` confirma sintaxis válida. Se simuló el flujo real por WebSocket (login autenticado como `kine`, `iniciar_sesion`, `frame`, y una **reconexión simulada** reemitiendo `iniciar_sesion` sobre el mismo socket, como haría el navegador al reconectar) contra el servidor corriendo: el backend responde `mensaje`/`estado_sesion` consistentemente en cada frame y no se rompe nada con la doble inicialización de sesión.
+- Revisión adicional del resto del frontend (`cam.html`, plantillas restantes, `socket.io.min.js`): sin errores de sintaxis (`node --check` en todo el JS), sin referencias colgantes a las rutas `/video_feed`/`/dibujar_articulacion` eliminadas en una etapa anterior, sin URLs rotas al Supabase Storage de 2023, versión del cliente Socket.IO (4.7.5) compatible con el servidor (`python-socketio` 5.16.3 / `python-engineio` 4.13.3), y el link de navegación a `/video_template` intacto.
+
+## [2026-07-10] Mejora visual: texto del video movido a HTML/CSS, pantalla más grande, panel de alertas
+- Problema que resuelve: pedido de Juan de mejorar la fluidez/estética del frontend para adultos mayores. Diagnóstico: (1) todo el texto sobre el video (contador, ángulos, mensajes de estado, alertas de asimetría/calidad/forma) se dibujaba con `cv.putText` de OpenCV — fuente bitmap sin antialiasing, además "cocinada" dentro de la compresión JPEG — se ve mal a cualquier tamaño y peor al agrandar; (2) el video ocupaba poco espacio en pantalla.
+- Decisión de alcance (conversada con Juan): se evaluaron dos opciones — mover TODO el dibujo al navegador (esqueleto, flechas, halos, semáforo de codo, reimplementados en Canvas) vs. un híbrido que solo saca el TEXTO del servidor y deja el dibujo heredado (líneas, círculos, flechas, halos, semáforo) intacto en el servidor. Se descartó la opción completa por el riesgo/esfuerzo de reimplementar en JS decoraciones del código heredado (mayor probabilidad de bugs visuales para un beneficio mayormente cosmético) y se optó por el híbrido, de bajo riesgo.
+- Cambio realizado:
+  - `app/functions.py`: se eliminaron todas las llamadas a `cv.putText`/`cv.rectangle` en `_procesar_squat`, `_procesar_pushup` y `_procesar_dibujar_articulaciones` (contador, ángulo principal, ángulos de rodilla/codo por lado, alertas de asimetría y movimiento brusco) — toda esa información ya viajaba o se agregó al `info` dict que vuelve por WebSocket. Se eliminaron los métodos `_dibujar_estado` y `_dibujar_errores_forma` de `EjercicioSession` (código propio de esta etapa, no heredado) y sus llamadas en `procesar()`, ya que solo dibujaban texto (mensaje de estado, aviso de múltiples personas, alertas de forma) que también viaja en el `info` dict. El dibujo heredado que no es texto (círculos de articulaciones, líneas del esqueleto, flechas de dirección de repetición, halos/elipses de color, semáforo de círculos del codo) **no se tocó**.
+  - `app/static/js/camara.js`: nueva función `actualizarAlertas(data)` que arma un panel de badges de Bootstrap (asimetría, movimiento brusco, repetición incompleta, errores de forma del Aporte A, aviso de múltiples personas) a partir de los campos ya presentes en `frame_procesado`; se llama en cada frame recibido y se limpia al detener la sesión.
+  - `app/templates/views/kine/cam.html`: columna del video ampliada (`col-md-8`/`col-md-4` → `col-lg-9`/`col-lg-3`), tamaño máximo de la imagen subido a 960px, tamaños de fuente y botones aumentados para legibilidad (`fs-3`/`fs-4`, `btn-lg`), nuevo contenedor `#alertasContenedor` para el panel de badges.
+  - Se decidió explícitamente **no** subir la resolución de captura de cámara (sigue en 640x480): agrandar con CSS implica una imagen algo menos nítida al estirarse, pero se prefirió ese compromiso a subir el consumo de red/CPU, dado el requisito de que la app corra en equipos modestos.
+- Archivos afectados: `app/functions.py`, `app/static/js/camara.js`, `app/templates/views/kine/cam.html`.
+- Verificación: `ast.parse`/`node --check` sin errores; render real de la plantilla vía `Flask test_client` con login autenticado confirma que todos los elementos HTML nuevos están presentes; `actualizarAlertas()` probado en aislamiento con campos ausentes (sin persona) y con las 5 alertas activas a la vez, sin errores; se repitieron los tests unitarios de la máquina de estados L5/L6 y del Aporte A (sin cambios); **se corrió de nuevo el harness de ablación completo (`scripts/ablacion_filtro.py`) y dio números idénticos a la corrida anterior a este cambio** (jitter, conteo 8=8 en squat y 14→4 en pushup) — confirma que remover el dibujo de texto no afectó en nada la lógica de detección/conteo/filtrado. Servidor reiniciado desde cero y probado de punta a punta (`/login` 200, login autenticado 302, `/video_template` 200, handshake de socket.io 200).
+
+## [2026-07-21] Calibración de L2/L3 con datos reales (cierre del bloque de pruebas, sin video de defectos)
+- Problema que resuelve: el PPT de avance (10-14 jul) dejó "calibrar umbrales con datos reales" como pendiente para el final del proyecto. No se grabó video con reps deliberadamente defectuosas (esa recolección de datos queda para el próximo curso, ver `docs/trabajo_futuro.md`), pero sí se podía validar los umbrales de L2 (rango, velocidad) y L3 (asimetría) contra las reps reales ya disponibles en `squat2.mp4`/`push1.mp4`, reutilizando los CSV de la ablación de L1 (filtro ON, modo real de la app).
+- Cambio realizado: nuevo script `scripts/analizar_l2_l3.py` que segmenta los CSV existentes por repetición real (transición de `count`) y calcula rango de movimiento, velocidad angular máxima y asimetría máxima por repetición, comparándolas contra los umbrales heurísticos actuales. Resultados en `docs/ablacion/analisis_l2_l3.md`.
+- Hallazgos: squat — 0 falsas alarmas en 8 reps reales, umbrales con margen amplio (incluso conservadores). Pushup — rango OK, velocidad al límite (270-320°/s contra umbral 300°/s, esperable en rep 1 por la fase de armado del movimiento), y **asimetría mal calibrada para este video**: las 4 reps correctas disparan la alerta (28°-130° contra umbral 15°), muy probablemente porque `push1.mp4` no está grabado en ángulo frontal estricto y MediaPipe ve los codos a distancia de cámara distinta (artefacto de perspectiva, no asimetría real). No se subió el umbral a ciegas para no sobreajustarlo a un solo video; queda documentado como limitación conocida a resolver con más sujetos y vista frontal controlada.
+- Archivos afectados: `scripts/analizar_l2_l3.py` (nuevo), `docs/ablacion/analisis_l2_l3.md` (nuevo).
+- Verificación: script corre sobre los CSV ya generados (deterministas, sin necesidad de reprocesar video); resultados cruzados a mano contra los umbrales de `app/functions.py`.
+- Pendiente (no alcanzado en esta etapa, sigue igual que antes): Fases 1-2 (pruebas en vivo con navegador+webcam) y Fase 4 (robustez en vivo: oclusión, desconexión, múltiples personas) del plan de pruebas — requieren sesión con Juan frente a la cámara, no se pueden hacer solo con los videos existentes del repo.
+
+## [2026-07-28] Selector de cámara (detección de todas las cámaras conectadas)
+- Problema que resuelve: la captura vive en el navegador (`getUserMedia`), que hasta ahora siempre pedía la cámara por defecto del sistema operativo sin dejar elegir. Con un equipo que tiene más de una cámara conectada (p. ej. la webcam integrada del notebook + una Obsbot USB recién conectada), no había forma de elegir cuál usar desde la UI; el sistema operativo decidía.
+- Cambio realizado: nuevo selector `#selectorCamara` en `cam.html`, junto al de ejercicio, con botón "Detectar cámaras". En `camara.js`: `listarCamaras()` usa `navigator.mediaDevices.enumerateDevices()` para poblar el selector con todas las cámaras (`kind === "videoinput"`), usando `label` cuando está disponible o "Cámara N" de respaldo; `detectarCamaras()` (enganchado al botón) pide permiso de cámara una vez y corta el stream de inmediato, solo para que el navegador revele los nombres reales de los dispositivos (por diseño de la Web API, `enumerateDevices()` no entrega `label` sin permiso previo concedido); `iniciar()` ahora arma las constraints de `getUserMedia` con `deviceId: {exact: ...}` si hay una cámara elegida en el selector (si no, usa la cámara por defecto, comportamiento idéntico al anterior). Se agregó también un listener de `devicechange` para refrescar la lista sola si se conecta/desconecta una cámara con la página abierta, y se llama a `listarCamaras()` apenas se obtiene el stream en `iniciar()` como respaldo si el usuario no apretó "Detectar cámaras" antes. El selector y el botón se deshabilitan mientras hay una sesión activa, igual que el selector de ejercicio.
+- Archivos afectados: `app/templates/views/kine/cam.html`, `app/static/js/camara.js`.
+- Verificación: `node --check` sobre `camara.js` sin errores. Pendiente probar en vivo con Juan (elegir la Obsbot desde el selector y confirmar que el stream efectivamente viene de ella y no de la webcam integrada) — se agrupa con el resto de las pruebas en vivo pendientes (Fases 1-2).
+
+## [2026-07-28] Optimización de fluidez (fps bajos, sensación "no fluida") — cualquier cámara
+- Problema que resuelve: tras conectar la Obsbot, Juan reportó que el video se sentía "meh", poco fluido, con fps bajos. Se diagnosticó con un benchmark real (`EjercicioSession.procesar` sobre un frame con una persona real, no ruido sintético — el ruido sintético subestima el costo real porque MediaPipe descarta rápido un frame sin candidato de pose) antes de optimizar a ciegas.
+- Diagnóstico (medido en este equipo, CPU, sin GPU delegate):
+  1. **El techo real era el propio backend, no la red ni el frontend.** El frontend tenía un `setInterval` fijo a 10 fps pase lo que pase, sin adaptarse a lo rápido o lento que respondiera el backend.
+  2. **`num_poses=2` (L5) casi duplica el costo de inferencia de MediaPipe** aunque solo haya una persona real en cuadro: 93.5ms/frame (10.7 fps) contra 53.5ms/frame (18.7 fps) con `num_poses=1`, mismo frame, mismo modelo (`pose_landmarker_lite`). Confirmado que con 1 persona real en cuadro, `num_poses=2` igual detecta solo 1 pose (no hay 2 personas reales) — el costo extra es puro overhead de presupuestar una segunda pose candidata que nunca se usa.
+  3. La resolución de captura importa menos de lo esperado para la *detección* (MediaPipe reescala internamente para el modelo), pero sí importa mucho para *codificar y transmitir* el frame de vuelta: un frame real a 1280x720 pesa ~3x más en JPEG que a 640x480 (medido: ~213KB vs ~96KB en base64 a calidad 80). Como distintas cámaras (Obsbot incluida) pueden negociar con el navegador una resolución más alta que la pedida, esto varía según la cámara — de ahí el pedido de "que cualquier cámara se vea bien".
+- Decisión de Juan (con trade-off explícito, no autónoma): bajar `num_poses` de 2 a 1 para priorizar fluidez, aceptando perder el aviso de L5 "más de una persona en cámara" (`multiples_personas` queda siempre en `False`; la selección de la persona más cercana sigue funcionando igual, solo que ahora nunca hay una segunda pose que comparar). Documentado como limitación conocida, no como bug.
+- Cambios realizados:
+  - `app/functions.py`: `_crear_landmarker()` — `num_poses=2` → `num_poses=1`, comentario actualizado con la medición y la decisión; docstring de `_detectar_personas` actualizado.
+  - `app/socket_events.py`: `_decodificar_frame` ahora reduce cualquier frame entrante a un ancho máximo de 640px (`_ANCHO_MAX_PROCESAMIENTO`) antes de procesarlo — bounding defensivo para que el costo de detección/dibujo no dependa de qué resolución negoció la cámara del cliente con el navegador. `_codificar_frame` ahora usa calidad JPEG 80 explícita en vez del default de OpenCV (95) para el frame de salida — ~2x menos peso sin diferencia visible perceptible en un video con overlay de esqueleto.
+  - `app/static/js/camara.js`: se reemplazó el `setInterval` fijo a `FPS_ENVIO=10` por un envío autoadaptativo — el siguiente frame se agenda apenas llega la respuesta del anterior (`programarSiguienteFrame`), respetando solo un piso mínimo (techo `FPS_MAX_ENVIO=24`, no una tasa fija), así la cadencia real se ajusta sola a lo que el backend/red puedan sostener en cada momento en vez de quedar fija en 10 fps aunque hubiera margen. Las constraints de `getUserMedia` pasaron de valores fijos (`width: 640, height: 480`, interpretados como "ideal" mudo) a `{ ideal: ... }` explícito más `frameRate: { ideal: 30 }`, para guiar a cualquier cámara (sobre todo USB con varios modos, como la Obsbot) hacia un modo rápido en vez de dejar que elija su resolución máxima por defecto (que suele venir con menos fps).
+- Archivos afectados: `app/functions.py`, `app/socket_events.py`, `app/static/js/camara.js`.
+- Verificación: benchmarks con `EjercicioSession.procesar` sobre frames reales (no sintéticos) del propio repo, antes/después de cada cambio (ver arriba). Reprocesado completo de `squat2.mp4` con `num_poses=1`: **8/8 sentadillas contadas**, igual que el ground truth ya verificado en la ablación de L1 — el cambio no rompe el conteo ni la máquina de estados L5/L6. `ast.parse`/`node --check` sin errores. Servidor reconstruido (`docker compose up -d --build`) y respondiendo (`/login` 200). **Pendiente**: confirmar en vivo con Juan que se siente fluido con la Obsbot conectada (fps real depende del hardware donde corra el contenedor, no solo de este equipo de desarrollo).
+
+## [2026-07-28] Diagnóstico de fps en pantalla (cámara predeterminada seguía sintiéndose lenta tras la optimización)
+- Problema que resuelve: tras la optimización de fluidez, la Obsbot quedó fluida pero la cámara predeterminada (webcam integrada) seguía con pocos fps. Sin instrumentación no hay forma de saber si el techo está en la cámara/driver (p. ej. una webcam barata que alarga el tiempo de exposición con poca luz y baja el fps sola, algo que ninguna constraint de `getUserMedia` puede forzar a cambiar) o si sigue siendo el pipeline — así que en vez de seguir optimizando a ciegas se agregó visibilidad.
+- Cambio realizado: nuevo texto `#diagnosticoCamaraTexto` bajo el estado de la sesión en `cam.html`. En `camara.js`, al iniciar se lee `stream.getVideoTracks()[0].getSettings()` para mostrar la resolución/fps que la cámara **realmente negoció** con el navegador (nominal, según su driver — puede diferir de lo pedido con `ideal`), y en cada `frame_procesado` se actualiza además el **fps real medido** de punta a punta (captura + red + backend), calculado con una ventana deslizante de 2s sobre los timestamps de llegada de respuestas.
+- Cómo se interpreta: si el fps nominal ya es bajo (p. ej. <20), el techo está en la cámara/driver/luz, no en el software de la app — no hay optimización de backend que lo arregle. Si el nominal es alto pero el medido es mucho más bajo, el cuello de botella sigue en el pipeline (red/backend) para esa cámara en particular.
+- Archivos afectados: `app/templates/views/kine/cam.html`, `app/static/js/camara.js`.
+- Verificación: `node --check` sin errores; servidor reconstruido y respondiendo. **Pendiente**: que Juan lea los números en pantalla con la webcam integrada para confirmar la causa antes de decidir el siguiente paso (no se puede seguir optimizando el backend sin saber si el límite está ahí).
+
+## [2026-07-28] Diagnóstico con la webcam integrada + transporte binario (fin del bloque de optimización de fluidez)
+- Problema que resuelve: con la webcam predeterminada el diagnóstico mostró "640x480 @ 30 fps (nominal) — 11.2 fps reales" — la cámara negocia bien (no es un problema de resolución/driver), pero el fps real de punta a punta seguía bajo. Se agregó a `frame_procesado` el campo `tiempo_backend_ms` (tiempo exacto de ese frame dentro del backend) para que el frontend pueda restarlo del tiempo total medido y aislar cuánto es backend vs. captura/red del lado del navegador.
+- Hallazgo con el desglose (una muestra real de Juan): **captura navegador 22ms, backend 77ms, red/otros 17ms** — el backend seguía siendo el tramo más grande (~66%), pero captura+red sumaban ~1/3 del tiempo total, y ese tramo tenía una causa concreta y arreglable: los frames viajaban como texto base64 en ambas direcciones (payload ~33% más pesado que en binario) y el navegador los codificaba con `canvas.toDataURL()`, una llamada **síncrona** que bloquea el hilo principal mientras comprime a JPEG.
+- Cambio realizado — transporte binario de punta a punta, sin más base64:
+  - `app/socket_events.py`: `_decodificar_frame` ahora recibe `bytes` JPEG crudos directamente (ya no un data URL, se eliminó `base64.b64decode`); `_codificar_frame` devuelve `bytes` crudos (`buffer.tobytes()`) en vez de un data URL en base64. `on_frame` recibe el payload binario directo (`datos_jpeg: bytes`, ya no un dict `{"image": ...}"`) y emite `{"image": bytes, "tiempo_backend_ms": ..., **info}` — Flask-SocketIO empaqueta automáticamente los `bytes` como adjunto binario del evento, sin necesidad de codificar a texto.
+  - `app/static/js/camara.js`: `enviarFrame()` cambió de `canvasEntrada.toDataURL()` (síncrono) a `canvasEntrada.toBlob()` (asíncrono, no bloquea el hilo principal mientras comprime), y el `Blob` resultante se manda directo por el socket (`socket.emit("frame", blob)`), no envuelto en un objeto con base64. El handler de `frame_procesado` arma un blob URL (`URL.createObjectURL`) para el `<img>` a partir del binario recibido y **revoca la URL anterior** en cada frame para no acumular una fuga de memoria de objetos URL en una sesión larga. El diagnóstico en pantalla ahora muestra el desglose de tres tramos (captura navegador / backend / red-otros) usando `tiempo_backend_ms`.
+- Archivos afectados: `app/socket_events.py`, `app/static/js/camara.js`.
+- Verificación: **prueba end-to-end real por WebSocket** (no simulada) — login autenticado como `kine` vía `requests` + CSRF token, cliente `python-socketio` conectado con la cookie de sesión, `iniciar_sesion` con `dibujar_articulaciones`, y un frame real de `squat2.mp4` codificado a JPEG y mandado como `bytes` crudos (igual que haría `camara.js` con `toBlob`): el servidor respondió `frame_procesado` con `image` como `bytes` (148KB), que decodifica como JPEG válido, más `tiempo_backend_ms` (114.8ms en esa corrida) y el resto de los campos esperados (`count`, `detectado`, `angulo_codo`). Confirma que el empaquetado binario automático de Flask-SocketIO funciona igual que antes con base64, de punta a punta. `node --check`/`ast.parse` sin errores. Servidor reconstruido y respondiendo.
+## [2026-07-28] Bug: tras "Detener" e "Iniciar" de nuevo, la sesión quedaba congelada en el último frame
+- Problema que resuelve: bug reportado por Juan en las pruebas en vivo — al detener la retroalimentación y volver a iniciarla, la imagen quedaba "pegada" con el último frame de la sesión anterior y no volvía a actualizarse nunca. Se encontraron **tres defectos acumulados** en el ciclo de vida de la sesión del lado del cliente (el backend maneja el ciclo correctamente, ver verificación):
+  1. **Causa raíz de la congelación:** `detener()` nunca reiniciaba la bandera `enviandoFrame`. Como se envía un frame cada ~90ms, detener casi siempre ocurre con un frame en vuelo, dejando `enviandoFrame = true` de forma permanente; al reiniciar, `enviarFrame()` cortaba en su primera línea (`if (enviandoFrame ...) return`) en cada intento y **no se enviaba ni un solo frame**, así que la imagen mostrada nunca se actualizaba.
+  2. **Handlers duplicados por sesión:** `iniciar()` hacía `socket = io()`, pero Socket.IO cachea el Manager por URL y devuelve **el mismo objeto Socket** en cada llamada; los `socket.on(...)` se apilaban sobre los de las sesiones anteriores. Tras N ciclos Detener/Iniciar, cada `frame_procesado` se procesaba N veces (N blob URLs creadas por frame) y `iniciar_sesion` se emitía N veces al conectar — degradación progresiva.
+  3. **Referencias muertas no anuladas:** `detener()` paraba los tracks y desconectaba el socket pero no anulaba `stream` ni `socket`, y revocaba el blob URL del `<img>` sin quitar el `src` — el último frame seguía visible, que es lo que hacía percibir el bug como "se quedó pegado en esa imagen".
+- Cambio realizado (`app/static/js/camara.js`):
+  - `detener()`: reinicia `enviandoFrame` y `cicloInicioMs`, anula `socket` y `stream`, llama `socket.off()` antes de `disconnect()` (si no, el handler de "disconnect" de la sesión que se cierra pisa el texto "Detenido" con "Desconectado"), limpia el temporizador y quita el `src` de la imagen.
+  - `iniciar()`: guarda de reentrada (`if (stream || socket) return`) más deshabilitar el botón **al principio** en vez de al final — sin eso, un doble clic durante el `await` del permiso de cámara abría dos streams y dos sockets; reinicia el estado de transporte al arrancar; rehabilita el botón en la rama de error de permiso denegado.
+  - `socket = io({ forceNew: true })` para garantizar un Socket nuevo por sesión y eliminar la acumulación de handlers.
+  - Robustez extra de cámara: se escucha `ended` en el track de video, de modo que desenchufar la cámara en caliente (p. ej. la Obsbot en plena sesión) corta la sesión de forma ordenada y avisa en pantalla, en vez de dejar la imagen congelada sin explicación.
+  - `app/templates/views/kine/cam.html`: el `<img>` recibe `min-height:360px` + fondo oscuro, porque al quitarle el `src` un `<img>` vacío colapsa a 0px de alto y saltaba todo el layout de la página.
+- Archivos afectados: `app/static/js/camara.js`, `app/templates/views/kine/cam.html`.
+- Verificación: `node --check` sin errores. **Prueba end-to-end real del ciclo contra el servidor corriendo** (`scripts` de sesión con login autenticado + CSRF, cliente `python-socketio`): tres ciclos consecutivos Iniciar → 3 frames binarios → Detener, cada uno con un socket nuevo (equivalente a `forceNew`), verificando que los tres reciban `sesion_lista` sin error y procesen los 3 frames devolviendo imágenes JPEG válidas — **los 3 ciclos OK, sin degradación entre ciclos**. Esto confirma además que el backend siempre manejó bien el ciclo (crea una `EjercicioSession` nueva por `sid`): el defecto era exclusivamente del cliente. **Pendiente**: que Juan confirme en el navegador que Detener/Iniciar ya no congela la imagen.
+
+- **Balance del bloque completo de optimización de fluidez** (todas las entradas de este día): backend `num_poses=2→1` (~2x fps de detección, decisión de Juan con trade-off de perder el aviso de L5), resize defensivo a 640px + calidad JPEG 80 en la salida (cualquier cámara, no solo la que se probó), envío autoadaptativo en vez de techo fijo de 10fps, transporte binario en vez de base64 con `toBlob` asíncrono. Diagnóstico en pantalla (`diagnosticoCamaraTexto`) y en logs del contenedor (`[diagnostico-fps]`) quedan permanentes para poder medir en cualquier máquina/cámara futura sin volver a instrumentar. **Pendiente**: que Juan confirme el nuevo desglose con la webcam integrada tras este último cambio.
+
+## [2026-07-29] Auditoría del flujo de cámara/conteo/postura: 3 bugs encontrados y corregidos
+- Problema que resuelve: a pedido de Juan, revisión completa del flujo de cámara (captura, cambio de cámara, postura, conteo, feedback de forma) buscando errores antes de seguir con las pruebas en vivo. Se encontraron y corrigieron tres defectos, ninguno relacionado con el selector de cámara en sí (que quedó bien en su implementación del 2026-07-28) sino con la interpretación de esos datos ya del lado de la máquina de estados y del overlay.
+- **Bug 1 (el más serio) — flecha de dirección "sube/baja" invertida o ausente en el overlay del navegador.** Al mover el dibujo de la flecha de OpenCV (backend) al canvas del navegador se perdió la semántica de los flags heredados `estado["up"]`/`estado["down"]`: en sentadilla `down=True` marca "arriba, confirmado, toca bajar", pero en flexión ese mismo significado lo marca `up=True` (nombres invertidos entre ejercicios en el código de 2023, nunca antes expuestos al frontend). `camara.js` asumía un significado único para ambos ejercicios, así que en sentadilla mostraba la flecha roja "sube" durante la fase en que había que bajar (instrucción literalmente al revés), y en ambos ejercicios no mostraba ninguna flecha durante toda la fase de regreso a la posición inicial (combinación `up && down` simultáneos, que el `if/else if` no contemplaba).
+  - Fix: nueva función `_direccion_sugerida(top_confirmado, abajo_confirmado)` en `app/functions.py`, llamada desde `_procesar_squat`/`_procesar_pushup` con sus propios flags ya traducidos a ese significado común; el resultado (`"bajar"` / `"subir"` / `None`) viaja en `info["direccion_sugerida"]`. Se eliminaron los campos ambiguos `fase_up`/`fase_down` que antes recibía `camara.js`. `camara.js` ahora solo lee ese string, sin tener que conocer la semántica interna de cada ejercicio.
+- **Bug 2 — el semáforo de estado nunca se ponía amarillo en "persona perdida".** `claseSemaforo()` en `camara.js` cortaba en `if (!data.detectado) return "rojo"` antes de llegar a revisar `estado_sesion`; como el backend siempre manda `detectado: false` durante los ~15 frames de gracia de L5 (persona perdida), la rama `"persona_perdida" → amarillo` era código muerto — el semáforo quedaba rojo sólido, indistinguible de "nunca se detectó a nadie", perdiendo la señal de que el conteo sigue ahí esperando que la persona reaparezca.
+  - Fix: `claseSemaforo()` reescrita para decidir primero por `estado_sesion` (contando=verde, validando_postura/persona_perdida=amarillo, sin_persona=rojo) y usar `detectado` solo como respaldo en el modo debug (`dibujar_articulaciones`, que no tiene máquina de estados de sesión).
+- **Bug 3 — excepción no capturada en el cálculo de ángulos podía congelar la sesión en silencio.** La ley de cosenos heredada en `_procesar_squat`/`_procesar_pushup` no protegía contra lados de longitud ~0 (landmarks casi coincidentes tras truncarlos a píxel entero, más probable con el downscale a 640px de `socket_events.py`) ni contra el coseno saliéndose de `[-1, 1]` por precisión de punto flotante — cualquiera de los dos casos lanza `ZeroDivisionError`/`ValueError` sin capturar en `on_frame` (`socket_events.py`), que entonces nunca emite `frame_procesado`; como `enviandoFrame` en `camara.js` solo se resetea en ese evento, el envío de frames quedaba congelado para siempre sin ningún aviso en pantalla.
+  - Fix: nueva función `_angulo_ley_cosenos(lado_a, lado_b, lado_opuesto)` en `app/functions.py` con guarda de denominador y clamp del coseno (verificado numéricamente idéntica a la fórmula original en 200k casos aleatorios válidos — no cambia ningún resultado previo, solo blinda los casos degenerados). Además, `on_frame` en `socket_events.py` ahora envuelve `sesion.procesar(frame)` en try/except: descarta el frame problemático, loguea el traceback y emite un evento nuevo `error_frame` (distinto de `error_sesion`, que sigue siendo para errores fatales de sesión). `camara.js` agrega un handler de `error_frame` que resetea `enviandoFrame` y reprograma el siguiente envío, para que la sesión se recupere sola en vez de quedar pegada.
+- Archivos afectados: `app/functions.py`, `app/static/js/camara.js`, `app/socket_events.py`.
+- Verificación: `ast.parse`/`node --check` sin errores. Tests dirigidos con `venv/bin/python`: `_direccion_sugerida` contra las tres combinaciones de flags posibles en cada ejercicio (incluida la transición completa de una repetición), `_angulo_ley_cosenos` contra un triángulo 3-4-5 (ángulo recto exacto) y contra denominador ~0; comparación numérica de `_angulo_ley_cosenos` contra la fórmula original sin clamp en 200 000 triángulos aleatorios válidos → **diferencia máxima 0.0** (el refactor no altera ningún resultado previamente correcto). Se corrió de nuevo el harness completo de ablación (`scripts/ablacion_filtro.py`): **squat2 sigue en 8/8** (mismo ground truth de siempre, confirma que el fix de ángulos y el de dirección no tocaron la lógica de conteo). `push1` dio 15→6 (antes 14→4 en el registro del 2026-07-09); la diferencia es anterior a este cambio — no se había vuelto a correr `push1` desde que `num_poses` bajó de 2 a 1 el 2026-07-28 (esa entrada solo reverificó `squat2`), así que queda como pendiente separado, no causado por este fix.
+- **Pendiente**: los tres fixes son de lógica pura (verificados por código y por harness offline); falta la confirmación visual en vivo con cámara real — que la flecha ahora apunte para el lado correcto durante una sentadilla/flexión real, y que el semáforo se vea amarillo al taparse brevemente frente a la cámara — agrupada con el resto de las pruebas en vivo Fases 1-2. También queda pendiente revalidar el conteo de `push1.mp4` contra el nuevo ground truth visual (15→6), separado de este fix.
+
+## [2026-07-29] Nueva postura terapéutica: sentarse y pararse (sit-to-stand)
+- Problema que resuelve: pedido explícito de Juan de agregar otra postura terapéutica reusando lo ya implementado (no un mecanismo nuevo), previa investigación de respaldo bibliográfico — no una postura inventada.
+- Respaldo bibliográfico (por qué esta postura y no otra):
+  - Es uno de los ejercicios de fuerza/equilibrio del **Programa de Ejercicios Otago** (Otago Exercise Programme), el protocolo de prevención de caídas en adultos mayores que **SENAMA promueve activamente en Chile** (junto con Vivifrail) — mismo público objetivo que Adult-Trainer.
+  - Es también el movimiento del **"30-second chair stand test"**, parte del Short Physical Performance Battery / Senior Fitness Test (Rikli & Jones), la prueba clínica estándar de fuerza funcional de tren inferior en geriatría: se cuentan ciclos completos sentado→de pie→sentado en 30 segundos.
+  - La estimación de pose 2D para este movimiento específico en adultos mayores ya está validada en la literatura reciente: **Hwang et al., "Sit-to-Stand Power From 2D Pose Estimation as an Indicator of Muscle Strength in Older Adults", Journal of Cachexia, Sarcopenia and Muscle (2026), DOI 10.1002/jcsm.70208** — ICC de 0.83-0.89 en los ángulos articulares (cadera/rodilla/tobillo) y 0.94 en la potencia pico, contra una referencia clínica, en adultos mayores reales.
+- Por qué esta postura en particular encaja con "lo que ya tenemos": usa exactamente los mismos landmarks y el mismo ángulo de cadera (ley de cosenos sobre hombro-cadera-rodilla-tobillo) que ya calcula `_procesar_squat` — es el mismo movimiento articular, solo que el ciclo arranca sentado (cadera muy flexionada) en vez de de pie, así que se pudo reusar toda la arquitectura existente (L1 filtro, L2 calidad, L3 asimetría, L5/L6 máquina de estados, `_direccion_sugerida`) sin construir nada nuevo.
+- Cambio realizado (`app/functions.py`):
+  - `EJERCICIOS_VALIDOS` incluye `"sit_to_stand"`.
+  - Nueva función `_procesar_sit_to_stand`, geometría idéntica a `_procesar_squat` (mismos 8 landmarks, mismo `_angulo_ley_cosenos`), con la máquina de conteo invertida: registra `estado["sentado"]` cuando la cadera está muy flexionada (≤100°, `POSTURA_INICIAL_SIT_TO_STAND_MAX_GRADOS`) y `estado["de_pie"]` cuando se extiende (≥160°, `SIT_TO_STAND_DE_PIE_GRADOS`); cuenta al volver a sentado. Deliberadamente **no reusa los nombres `up`/`down`** (usa `sentado`/`de_pie` explícitos) para no repetir la confusión de nombres que causó el Bug 1 de la entrada anterior.
+  - `_direccion_sugerida()` generalizada: ahora recibe las palabras de cue (`cue_hacia_llegada`/`cue_hacia_partida`) en vez de asumir siempre "bajar"/"subir" fijo — para sentadilla/flexión los defaults reproducen el comportamiento anterior sin cambios; sit-to-stand la llama con `("subir", "bajar")` porque el punto de partida ahí es "sentado", no "arriba". No hizo falta tocar `camara.js`: literalmente son las mismas dos palabras.
+  - L6 (postura inicial) generalizado: `_POSTURA_MIN_GRADOS` (un mínimo fijo) se reemplazó por `_POSTURA_VALIDA_FN` (una función comparadora por ejercicio), porque sit-to-stand necesita validar un **máximo** (sentado) en vez de un mínimo (de pie). `_postura_valida()` ahora llama `_POSTURA_VALIDA_FN[self.tipo](angulo)`.
+  - `_reset_transiente()` ahora también limpia `sentado`/`de_pie` además de `up`/`down` (si no, quedarían pegados de una sesión anterior tras perder a la persona — mismo tipo de bug que L5/L6 ya previene para squat/pushup).
+  - L2 (calidad): nueva constante `RANGO_MINIMO_SIT_TO_STAND_GRADOS = 50.0`, reusa `_actualizar_calidad`/`_finalizar_repeticion_calidad` sin cambios y el `VELOCIDAD_ANGULAR_MAXIMA_GRADOS_SEG` genérico ya existente. L3 (asimetría): reusa `ASIMETRIA_UMBRAL_GRADOS` sin cambios (misma pareja de ángulos cadera izq/der).
+  - Aporte A (errores de forma) **deliberadamente NO habilitado** para sit_to_stand todavía: `_error_inclinacion_tronco` está calibrado sobre el rango de inclinación normal de una sentadilla, pero en sit-to-stand inclinarse hacia adelante es una estrategia biomecánica NORMAL y necesaria para pararse (desplaza el centro de masa sobre los pies) — aplicar el mismo umbral de 50° probablemente daría falsos positivos constantes. Sin video propio de este ejercicio para calibrar un umbral específico (a diferencia de squat2.mp4/push1.mp4), se prefirió dejarlo fuera antes que adivinar un número. Queda como trabajo futuro.
+  - Todos los umbrales nuevos (100°/160°/50°) son heurísticos de partida, sin video propio para calibrar — mismo criterio de honestidad que el resto del proyecto (ver umbrales de L2/L3/Aporte A).
+- Cambios realizados (frontend):
+  - `app/templates/views/kine/cam.html`: nueva opción "Sentarse y pararse (sit-to-stand)" en `#selectorEjercicio`; como no hay video tutorial propio grabado para esta postura (a diferencia de squat2.mp4/push1.mp4), se agregó un aviso `#videoTutorialAviso` ("Video tutorial pendiente de grabar...") que reemplaza al `<video>` en vez de mostrar uno equivocado o un `<source>` roto — `actualizarVideoTutorial()` alterna entre ambos según si `VIDEO_POR_EJERCICIO[tipo]` existe.
+  - `app/static/js/camara.js`: `sit_to_stand` agregado a `JOINTS_DESTACADOS`/`SEGMENTOS_PRINCIPALES`/`ARCOS_ANGULO` reusando exactamente los mismos landmarks que sentadilla (cadera/rodilla/hombro) — el resto del overlay (esqueleto, semáforo de estado, panel de alertas, guía por voz) funciona sin cambios porque ya lee los campos genéricos del `info` dict (`angulo_cadera`, `asimetria_cadera`, `direccion_sugerida`, etc.) que `_procesar_sit_to_stand` también produce.
+- Archivos afectados: `app/functions.py`, `app/static/js/camara.js`, `app/templates/views/kine/cam.html`.
+- Verificación: `ast.parse`/`node --check` sin errores. Test dirigido de `_procesar_sit_to_stand` en aislamiento (landmarks sintéticos sentado/de pie): ángulo sentado ≈90° valida como postura inicial, ángulo de pie ≈180° supera el umbral de conteo, un ciclo sentado→de_pie→sentado cuenta exactamente 1 repetición con los cues `direccion_sugerida` correctos en cada fase (`"subir"` sentado, `"bajar"` de pie). **Test de integración completo contra `EjercicioSession('sit_to_stand')`** (con `_detectar_personas` interceptado para inyectar landmarks sintéticos, igual técnica que las pruebas L5/L6 previas): sin persona → `sin_persona`; persona **de pie** (postura inválida para este ejercicio) → se queda esperando en `validando_postura` indefinidamente, **nunca arma** (confirma que el chequeo de postura invertido funciona: rechaza correctamente un inicio que no es "sentado"); persona se sienta y sostiene → arma (`contando`); ciclo completo → cuenta 1; persona desaparece → `persona_perdida` con el conteo preservado. Regresión: se corrió de nuevo `scripts/ablacion_filtro.py` completo tras tocar código compartido (`_direccion_sugerida`, `_reset_transiente`, `_postura_valida`) — **squat2 sigue 8/8, push1 sigue 15/6** (idéntico a la corrida de la entrada anterior), confirma que sentadilla y flexión no se vieron afectadas.
+- **Pendiente**: no hay video propio de sit-to-stand para calibrar Aporte A ni para validar visualmente el conteo contra ground truth real (como sí existe para squat2.mp4/push1.mp4) — grabar uno queda para el bloque de pruebas en vivo. El contenedor Docker corre desde una imagen construida antes de este cambio (`docker-compose.yml` sin bind mount de código); hace falta `docker compose up -d --build` para que la postura nueva aparezca en la app real.
+
+## [2026-07-29] Segunda postura terapéutica: extensión de rodilla sentado
+- Problema que resuelve: continuación del pedido de Juan de sumar posturas de Otago reusando la arquitectura existente. Se confirmó primero que el paper de sit-to-stand (Hwang et al. 2026) es monotemático — no cubre otro ejercicio con visión por computador, las demás mediciones del estudio (fuerza de agarre, marcha, TUG, SPPB, masa muscular) son solo validadores clínicos, no ejercicios rastreados con cámara — así que para la segunda postura se evaluaron las otras opciones de Otago por viabilidad técnica con la cámara única en vista lateral que ya usa la app: abducción de cadera y elevación de talones se descartaron (movimiento frontal/rango muy chico, mal servidos por una sola cámara lateral 2D), equilibrio en un pie se descartó por ser una prueba de tiempo sostenido, no de repeticiones (ya identificado como Aporte B / trabajo futuro en una entrada anterior). **Extensión de rodilla sentado** sí encaja: mismo patrón de ángulo que sube y baja, vista lateral, landmarks ya usados.
+- Encaje con lo existente, incluso más directo que sit-to-stand: `_procesar_squat` YA calculaba el ángulo de rodilla (ley de cosenos sobre cadera-rodilla-tobillo, variables `angle1`/`angle2`) pero lo descartaba — solo se usaba para dibujar los óvalos decorativos, nunca viajaba en el `info` dict. Extensión de rodilla reutiliza ese mismo cálculo como métrica principal.
+- **Decisión de diseño importante**: a diferencia de sentadilla/sit-to-stand (bilaterales, donde ambos lados deberían moverse juntos), la extensión de rodilla de Otago es **unilateral** (una pierna a la vez) — extender una sola rodilla mientras la otra sigue flexionada es la ejecución CORRECTA, no una asimetría a alertar. Por eso `_procesar_knee_extension` (a propósito) NO calcula `alerta_asimetria`/`asimetria_cadera` como sí hacen squat/pushup/sit_to_stand, y sigue el ángulo de la rodilla MÁS extendida en cada frame (`max` de ambos lados) en vez de un promedio, para no necesitar que el kinesiólogo indique de antemano qué pierna está trabajando la persona (promediar habría mezclado una rodilla extendida con una flexionada y dado un número que no representa a ninguna de las dos).
+- Cambio realizado (`app/functions.py`):
+  - `EJERCICIOS_VALIDOS` incluye `"knee_extension"`.
+  - Nueva función `_procesar_knee_extension`: mismos landmarks cadera-rodilla-tobillo que sentadilla, sin necesitar hombros. Máquina de conteo con el mismo patrón que sit-to-stand (arranca en ángulo bajo/flexionada, cuenta al volver tras pasar por extendida) pero con nombres de flag propios (`estado["flexionada"]`/`estado["extendida"]`) — ni `up`/`down` ni `sentado`/`de_pie`, para que cada ejercicio tenga su propio vocabulario sin ambigüedad.
+  - `POSTURA_INICIAL_KNEE_EXTENSION_MAX_GRADOS = 110.0` (L6, rodilla flexionada de partida) y `KNEE_EXTENSION_EXTENDIDA_GRADOS = 160.0` (cuenta la repetición); `RANGO_MINIMO_KNEE_EXTENSION_GRADOS = 40.0` (L2). Heurísticos de partida, sin video propio para calibrar, mismo criterio del resto del proyecto.
+  - `_ANGULO_PRINCIPAL_KEY`, `_POSTURA_VALIDA_FN`, `_LANDMARKS_REQUERIDOS` extendidos con la entrada `"knee_extension"` (landmarks requeridos: solo caderas/rodillas/tobillos, sin hombros).
+  - `_reset_transiente()` ahora también limpia `flexionada`/`extendida`.
+  - `_direccion_sugerida()` se reusa sin cambios (llamada con las mismas palabras `"subir"`/`"bajar"` que sit-to-stand, ya generalizada en la entrada anterior).
+- Cambios realizados (frontend):
+  - `app/templates/views/kine/cam.html`: opción "Extensión de rodilla sentado" en el selector; sin video propio, usa el mismo aviso "pendiente de grabar" ya construido para sit-to-stand.
+  - `app/static/js/camara.js`: `knee_extension` agregado a `JOINTS_DESTACADOS`/`SEGMENTOS_PRINCIPALES`/`ARCOS_ANGULO` (cadera-rodilla-tobillo, sin hombros; el arco reusa exactamente la misma geometría que ya tenía sentadilla para la rodilla). **Bug encontrado y corregido de paso**: `actualizarPanel()` armaba el ángulo mostrado en el medidor con `data.angulo_cadera ?? data.angulo_codo`, sin contemplar `angulo_rodilla` — con este ejercicio el medidor se habría quedado siempre en "-". Fix: `data.angulo_cadera ?? data.angulo_codo ?? data.angulo_rodilla`.
+- Archivos afectados: `app/functions.py`, `app/static/js/camara.js`, `app/templates/views/kine/cam.html`.
+- Verificación: `ast.parse`/`node --check` sin errores. Test dirigido de `_procesar_knee_extension` en aislamiento: ángulo flexionado ≈90° valida como postura inicial, ángulo extendido ≈180° supera el umbral de conteo, ciclo bilateral (ambas rodillas juntas) cuenta 1, **ciclo unilateral (solo una rodilla se extiende, la otra se queda flexionada — la ejecución correcta real de Otago) también cuenta 1 y no aparece ningún campo de asimetría en el `info` dict**. Test de integración completo contra `EjercicioSession('knee_extension')` (con `_detectar_personas` interceptado): rechaza un inicio con rodillas ya extendidas (postura inválida para este ejercicio, se queda esperando en `validando_postura`), arma solo con rodillas flexionadas sostenido, cuenta bien el ciclo unilateral, preserva el conteo al perder a la persona. Regresión: se corrió de nuevo `scripts/ablacion_filtro.py` completo (tocó `_reset_transiente`, compartido) y se re-verificó `sit_to_stand` con un ciclo completo tras el cambio — **squat2 sigue 8/8, push1 sigue 15/6, sit_to_stand sigue contando 1 por ciclo**, sin regresión en ninguna de las posturas anteriores.
+- **Pendiente**: mismo que sit-to-stand — no hay video propio de extensión de rodilla para calibrar umbrales ni validar contra ground truth visual real; el contenedor Docker necesita `docker compose up -d --build` para que ambas posturas nuevas aparezcan en la app real.
+
+---
+
+## [2026-09-08] Congelar la cadena de visión: versiones, imagen base y modelo de pose
+
+- Problema que resuelve: **reproducibilidad del motor de evaluación** (frente
+  F0 del estándar de ingeniería del equipo). No estaba en el diagnóstico
+  original porque no es un defecto de comportamiento: es un riesgo de que el
+  comportamiento cambie solo.
+
+  El proyecto declaraba `mediapipe>=0.10.30`, `opencv-python>=4.8.1.78` y
+  `numpy>=1.26.0`, y el `Dockerfile` partía de la etiqueta móvil
+  `python:3.12-slim`. Peor: `app/models/descargar_modelo.sh` descargaba el
+  modelo de pose desde la ruta **`/latest/`** del repositorio de Google, es
+  decir, cada `docker build` traía el modelo publicado ese día.
+
+  Los umbrales clínicos de `app/functions.py` (`RANGO_MINIMO_*`,
+  `VELOCIDAD_ANGULAR_MAXIMA_GRADOS_SEG`, `ASIMETRIA_UMBRAL_GRADOS`,
+  `POSTURA_INICIAL_*`) están calibrados contra un detector concreto. Con la
+  cadena abierta de punta a punta, el detector podía cambiar —modelo, versión
+  de MediaPipe o de OpenCV— e invalidar en silencio toda la calibración de la
+  etapa de Visión Computacional, sin que nadie modificara una línea de código.
+  De hecho ya había pasado: lo instalado era **OpenCV 5.0.0.93 y NumPy 2.5.1**,
+  saltos de versión mayor respecto de los mínimos declarados.
+
+- Cambios realizados:
+  - `requirements.txt`: las 54 dependencias directas pasan de `>=` a `==`, con
+    las versiones verificadas funcionando en la imagen del contenedor.
+    Cabecera que explica la política y por qué no es una decisión de estilo.
+  - `requirements.lock.txt` (nuevo): las 70 dependencias resueltas, incluidas
+    las transitivas, generadas con `pip freeze` dentro del contenedor. Permite
+    reconstruir el entorno exacto.
+  - `Dockerfile`: la imagen base se fija por digest
+    (`python:3.12-slim@sha256:423ed6ab…`) en vez de por etiqueta móvil, que
+    Docker reapunta en cada actualización de Debian o de Python.
+  - `app/models/descargar_modelo.sh`: la URL del modelo pasa de `/latest/` a la
+    versión explícita `/1/`, y se **verifica el checksum SHA-256** del archivo
+    descargado contra el del modelo validado
+    (`59929e1d1ee95287735ddd833b19cf4ac46d29bc7afddbbf6753c459690d574a`). Si no
+    coincide, el build **falla** con un mensaje que explica qué revalidar antes
+    de aceptar el modelo nuevo, en vez de continuar en silencio con un detector
+    distinto al calibrado.
+
+- Archivos afectados: `requirements.txt`, `requirements.lock.txt` (nuevo),
+  `Dockerfile`, `app/models/descargar_modelo.sh`.
+
+- Verificación: se comprobó primero que la URL versionada `/1/` entrega el
+  mismo modelo que `/latest/` (mismo SHA-256), para que fijarla no cambiara
+  nada. Reconstrucción completa de la imagen desde cero con
+  `docker build -t adult-trainer:pinned .` → exit 0. Dentro de la imagen
+  resultante: Python 3.12.13, mediapipe 0.10.35, OpenCV 5.0.0, NumPy 2.5.1 y
+  el modelo con el checksum esperado — idénticos a los del entorno local y a
+  los de la imagen previa, o sea que congelar no alteró el comportamiento
+  actual, solo lo dejó fijo.
+
+- **Pendiente**: la batería de pruebas automatizadas del motor (habilitador
+  HT-03, Sprint 5) es lo que convertirá esta congelación en una garantía
+  verificable: hoy protege de cambios accidentales, pero todavía no hay una
+  prueba que falle automáticamente si el conteo cambia.
+
+## 2026-10-15 — HT-05: separación en capas (blueprints, formularios, servicios)
+
+`app/controllers.py` (1270 líneas, todo mezclado) se dividió en módulos con una
+responsabilidad cada uno. Comportamiento y URLs sin cambios; **412 pruebas
+pasan** (390 previas adaptadas + 22 nuevas).
+
+- `app/__init__.py`: fábrica `create_app()`; las extensiones viven en `app/extensions.py`.
+- `app/blueprints/`: `auth`, `perfil`, `admin`, `usuarios`, `ejercicios`, `kine`,
+  `pacientes`, `sesiones`, `rutinas`, `vision`, `errores`, `legacy` (redirecciones
+  de rutas 2023). Los endpoints ahora llevan prefijo (`usuarios.listar`).
+- `app/forms/`: validación con **WTForms** (ya instalado vía Flask-WTF) en lugar de
+  los `_validar_*` escritos a mano.
+- `app/services/usuarios.py`: filtrado, orden y paginación sin Flask.
+- `app/utils/formato.py`: fechas y números con **Babel** + `python-dateutil`
+  (`relativedelta` para la edad) en lugar de tablas de meses propias.
+- `app/repositories.py`: escritura de sesiones, rutinas y ejercicios (antes
+  ejercicios usaba el cliente de Supabase directo desde la vista).
+- Cambios de comportamiento intencionales: el autor de un ejercicio es el usuario
+  en sesión (antes se confiaba en el formulario); editar un ejercicio inexistente
+  da 404 (antes 500); se eliminó un `print` de depuración.
+- Dependencias: `Babel==2.18.0` (runtime); `pytest-cov` y `ruff` (solo desarrollo).
+
+## 2026-10-21 — Seguridad: base de datos cerrada, servidor y WebSocket endurecidos
+
+Hallazgo: RLS deshabilitado en las 7 tablas y la app usaba la anon key (pública),
+así que cualquiera con esa clave leía y escribía pacientes y sesiones por
+PostgREST sin pasar por la aplicación. Verificado: antes `anon` recibía 200 con
+datos; ahora 401.
+
+- `supabase/migrations/20261021000000_seguridad_rls.sql`: RLS activo sin
+  políticas, permisos de `anon`/`authenticated` revocados, permisos para
+  `service_role`. Idempotente.
+- La app usa `SUPABASE_SERVICE_ROLE_KEY` (solo servidor; reemplaza a
+  `SUPABASE_KEY`). Actualizar el `.env` de cada equipo: `supabase status`.
+- `app.py`: sin depurador de Werkzeug ni bind a `0.0.0.0` por defecto
+  (`FLASK_DEBUG=true`, `APP_HOST`). Se eliminó `config.py` (clave secreta en el código).
+- Contenedor servido con gunicorn (`gthread`, 1 worker: las sesiones de cámara
+  viven en memoria) y puerto publicado solo en 127.0.0.1.
+- Socket.IO acepta solo el mismo origen (`ALLOWED_ORIGINS` para ampliar).
+  Verificado: origen ajeno → 400.
+- `tests/test_seguridad.py`: 11 pruebas; las de integración se saltan si no hay
+  Supabase local (`SUPABASE_ANON_KEY` en el entorno).
+
+## 2026-10-21 — Seguridad (2): límite de intentos, cabeceras y configuración validada
+
+Bibliotecas existentes, sin código propio para lo que ya resuelven:
+
+- **Flask-Limiter 4.1.1**: `/login` limita por IP (5/min, 30/h) y por nombre de
+  usuario (20/h, frena el ataque repartido en varias IP sin bloquear la cuenta
+  tras pocos errores); cambio de contraseña 10/h; global 300/min; estáticos
+  exentos. Responde 429 con `Retry-After` y página propia. Almacenamiento en
+  memoria (1 worker); con más de uno, `RATELIMIT_STORAGE_URI=redis://…`.
+- **Flask-Talisman 1.1.0**: CSP (scripts solo de `self`, jsDelivr, kit de Font
+  Awesome o con nonce; sin `unsafe-inline` en scripts; `object-src 'none'`,
+  `frame-ancestors 'none'`), X-Frame-Options, Referrer-Policy y
+  Permissions-Policy (cámara solo propia). (`style-src` conservó `'unsafe-inline'`
+  hasta la entrada «CSP estricta» de más abajo.)
+  `FORZAR_HTTPS=true` activa redirección, HSTS y cookies Secure.
+- Cookies de sesión HttpOnly + SameSite=Lax; `session_protection="strong"`;
+  sesión de 8 h; páginas con sesión con `Cache-Control: no-store`.
+- **pydantic-settings 2.16.1** (`app/settings.py`): configuración tipada que
+  valida al arrancar (clave secreta ≥ 32 caracteres, claves obligatorias,
+  secretos como `SecretStr`). Los tests fijan su propia configuración en
+  `conftest.py` y ya no leen el `.env`.
+- Verificado en navegador real (Chrome, app con gunicorn): login, Bootstrap, Font
+  Awesome, página de cámara y WebSocket sin violaciones de CSP; un `<script>`
+  inyectado fue bloqueado; el 5.º intento de login recibió 429.
+- Tests: 432 pasan (+7 que requieren Supabase local).
+- Aviso: `seed.sql` trae `admin/admin123` y `kine/kine123`; no usar fuera de desarrollo.
+- Pendiente: nada de este bloque (la auditoría de accesos se hizo; ver la entrada siguiente).
+
+## 2026-10-21 — HT-03 (pruebas del motor de visión) y HT-04 (integración continua)
+
+**HT-03.** `tests/vision/` (pytest, marcador `vision` para lo lento):
+- Filtro OneEuro y suavizado de landmarks, ley de cosenos (incluidos los casos que
+  antes rompían `on_frame`), calidad de repetición (L2), selección de persona (L5),
+  y la máquina de estados de sesión con detector simulado: 36 pruebas rápidas.
+- Conteo sobre los videos reales, en la misma ruta que la app (frames a 640 px,
+  timestamps de video, estados de sesión activos): `squat2.mp4` debe dar 8 exactas.
+- **Hallazgo, `push1.mp4`:** el conteo varía con el entorno (4 en la ablación
+  documentada, 6 en el equipo de desarrollo y en Docker, 7 en el runner de CI) porque
+  varias flexiones bajan justo cerca del umbral de 90°. *(La primera versión de esta
+  entrada lo llamaba «defecto de sobreconteo»; era un diagnóstico equivocado, corregido
+  en la entrada «push1.mp4: la referencia de 4 repeticiones no era válida».)*
+- **Hallazgo, sentadilla sin filtro:** da 7, no 8. Sin OneEuro el ángulo de cadera
+  oscila, la postura inicial se valida en el frame ~49 y la primera repetición
+  (frame ~42) ya pasó. Con filtro se arma en el frame ~8. Está cubierto por un test.
+
+**HT-04.** `.github/workflows/ci.yml` (Python 3.12, como la imagen Docker), 4 jobs:
+`calidad` (ruff, bandit severidad media+, pip-audit), `pruebas` (cobertura; 69 %),
+`vision` (videos reales) y `base-de-datos` (Supabase local: la anon key no debe
+leer ni escribir). Permisos mínimos (`contents: read`). `ruff.toml` selecciona solo
+reglas de corrección. Se validó la sintaxis, se simuló cada paso sin `.env` y el
+workflow ya corre y pasa en GitHub.
+- **pip-audit encontró vulnerabilidades en las versiones fijadas** y se actualizaron:
+  Werkzeug 3.1.9, PyJWT 2.15.0, Pillow 13.0.0, cryptography 50.0.0, idna 3.15,
+  certifi 2026.10.19, anyio 4.14.2, h2 4.4.1, multidict 6.9.1. Sin tocar OpenCV,
+  MediaPipe ni NumPy; se repitieron las pruebas de video con el resultado igual.
+- Bandit: solo 6 avisos de severidad baja (falsos positivos por la palabra
+  "contraseña" en mensajes), fuera del umbral del CI.
+
+## 2026-10-21 — Marca: Hogar de Cristo como cliente de Proyecto 4
+
+- La interfaz ya mostraba Hogar de Cristo (`BRAND_DEFAULT` en `app/context.py`:
+  nombre, pie y enlace); se agregó `tests/test_marca.py` para que no vuelva a
+  aparecer SENAMA en las páginas.
+- `docs/contexto_equipo_proyecto4.md`: el cliente de esta etapa y el plazo (17
+  semanas, 17/08–14/12/2026) quedaron corregidos, con una nota en la sección 4
+  porque el plan de 4 meses que describe está superado. SENAMA se conserva donde
+  es históricamente correcto: cliente del proyecto de 2023 y promotor del
+  Programa Otago en Chile.
+- `app/functions.py`: un comentario ("mismo público SENAMA" → "público objetivo").
+  Solo comentario; el motor no cambia.
+- Pendiente del cliente: logo y favicon (`brand.logo`/`brand.favicon` en `None`
+  hasta que los entregue). `TerminosYCondiciones.txt` nombra a SENAMA como parte
+  de la exigencia de privacidad de 2023: es texto legal y no se modifica sin el
+  cliente. `docs/Adult-Trainer_Contexto_Equipo.pdf` es la versión PDF del documento
+  de contexto y sigue con el texto anterior hasta regenerarla.
+
+## 2026-10-21 — CSP estricta: sin estilos en línea ni recursos externos
+
+Se pagó la deuda de los `style=`: `style-src` ya no admite `'unsafe-inline'` y
+ninguna directiva admite orígenes externos (`default-src 'self'`).
+
+- Los 10 atributos `style=` y el bloque `<style>` de `cam.html` pasaron a CSS
+  (`static/css/camara.css`, clases `breadcrumb-flecha`, `selector-ancho`,
+  `video-tutorial`). El mostrar/ocultar de la cámara usa el atributo estándar
+  `hidden` en vez de `style.display`; el medidor de ángulo sigue con la API CSSOM
+  (`el.style.width = …`), que la CSP permite.
+- **Bootstrap 5.3.2 y Font Awesome Free 6.7.2 se sirven desde `static/vendor/`**
+  (ver su `README.md`): el kit de Font Awesome inyecta `<style>` desde JS y
+  obligaba a mantener `'unsafe-inline'`. Los archivos de Bootstrap se verificaron
+  contra los hashes SRI que ya declaraba la plantilla. Efecto adicional: la app
+  funciona sin internet, que importa para un despliegue local.
+- Se eliminó la regla `.four_zero_four_bg` (imagen de dribbble.com, sin uso).
+- Verificado en Chrome: 0 recursos externos, 0 atributos `style`, íconos y menús
+  funcionan, el botón de alternar vistas y el selector de ejercicio también; el
+  navegador bloquea un `style=` y un `<style>` inyectados y permite la API CSSOM.
+- Tests: bloque «CSP estricta» en `tests/test_seguridad.py` (plantillas sin
+  `style=`/`<style>`, JS sin escritura de estilos, sin URL externas en
+  plantillas ni CSS, bibliotecas servidas localmente).
+- Contrapartida: `pip-audit` no audita estas bibliotecas; actualizarlas a mano y
+  revisar sus avisos de seguridad (queda anotado en `static/vendor/README.md`).
+
+## 2026-10-21 — Auditoría de accesos
+
+Permite responder «¿quién abrió la ficha de este paciente y cuándo?» y ver intentos
+de acceso indebidos. No es una declaración de cumplimiento legal: es una herramienta
+que ayuda a demostrarlo (datos de salud, Ley 19.628 y Ley 21.719).
+
+- **Se registra en un solo punto** (`app/auditoria.py`, `before/after_request`): toda
+  petición a los blueprints `auth`, `perfil`, `usuarios`, `pacientes`, `sesiones`,
+  `rutinas`, `ejercicios` y `auditoria`. Una ruta nueva en esos blueprints queda
+  auditada sin que nadie lo recuerde. Las sesiones y rutinas se asocian al paciente
+  dueño (también cuando el acceso es denegado).
+- **Qué guarda:** fecha, usuario (id, nombre y rol), acción, método, ruta **sin query**,
+  paciente, código HTTP, resultado (`ok`, `fallido`, `denegado`, `bloqueado`, `error`),
+  IP y agente. En un login fallido, el usuario que se intentó (nunca la contraseña).
+- **Qué NO guarda:** contraseñas, cuerpos de formularios ni textos de búsqueda.
+- **Tabla `Auditoria` de solo agregar** (`20261021120000_auditoria_accesos.sql`): RLS
+  sin políticas; a `service_role` solo `select`/`insert`; trigger que rechaza
+  `UPDATE`, `DELETE` y `TRUNCATE` aun para el superusuario. Verificado en Supabase local:
+  `anon` 401, `UPDATE`/`DELETE` con la clave de servicio 403, `DELETE`/`TRUNCATE` como
+  `postgres` bloqueados por el trigger.
+- **Pantalla `/auditoria`** (solo Administrador, en el menú): filtros por usuario,
+  paciente, resultado y fechas, paginada, del más reciente al más antiguo. Consultarla
+  también queda auditado, y el intento de un kinesiólogo queda como `denegado`.
+- Si escribir el registro falla, la petición del usuario no falla (queda en el log).
+  Además cada evento sale por el logger `auditoria` a la salida estándar.
+- Tests: `tests/test_auditoria.py` (26) y 3 de integración de la tabla en
+  `tests/test_seguridad.py` (requieren `SUPABASE_TEST_SERVICE_KEY`, que el CI entrega).
+  El test de CSRF ahora excluye la tabla `Auditoria`: un POST rechazado no cambia datos
+  de negocio pero sí deja su registro.
+
+**Límites y decisiones que quedan abiertas**
+- **Retención:** la IP y el nombre de usuario son datos personales. Hay que definir con
+  el cliente cuánto tiempo se conservan y quién purga; la aplicación no puede borrar.
+  Purgar es una operación administrativa (deshabilitar el trigger).
+- **No es a prueba de un administrador de base de datos:** quien tenga acceso de
+  superusuario puede quitar el trigger. Para una garantía mayor hay que enviar el logger
+  `auditoria` a un almacén externo de solo escritura.
+- Registra la *acción* y su resultado HTTP, no el contenido de los cambios (qué campo
+  cambió de qué a qué). Para eso haría falta guardar el valor anterior de la ficha.
+- El `resultado` refleja la respuesta HTTP; un POST que vuelve a mostrar el formulario
+  con errores de validación (200) figura como `ok`, salvo en el login.
+- No audita el canal WebSocket de la cámara (no maneja datos de pacientes) ni las
+  redirecciones de rutas antiguas.
+- La escritura es síncrona (una inserción por petición auditada).
+- La base local de desarrollo conserva dos filas de prueba que ya no se pueden borrar
+  (efecto buscado de la tabla de solo agregar).
+
+## 2026-10-21 — push1.mp4: la referencia de «4 repeticiones» no era válida
+
+Se investigó el supuesto «sobreconteo de flexiones» del CI. **Resultó ser lo contrario:
+el motor subcuenta, y el valor de referencia de 4 estaba mal.** No se modificó el motor.
+
+- **Qué hay en el video** (hoja de contacto cada 0,5 s, `docs/ablacion/push1_hoja_de_contacto.jpg`):
+  es un compilado de variantes (carteles «Narrow», «Staggered», «Archer», «Hand Release
+  Push Ups»). Los primeros ~185 cuadros son la persona arrodillada hablando a cámara.
+  Después hay **más de 14 flexiones** (fondos visibles en los cuadros ~210, 240, 270, 315,
+  345, 390, 575, 615, 654, 696, 767, 870, 885, 930, 945, 975, 990, 1005).
+- **Precisión del motor: ninguna repetición contada es falsa.** Cada uno de los 6 ciclos
+  que cuenta contiene al menos un fondo real (13 en total). Los dos «extra» de este
+  entorno (cuadros 654 y 696/767) son flexiones reales, de ~86° de codo.
+- **El motor subcuenta por diseño:** cierra una repetición solo si el codo vuelve a
+  ≥ 150° (extensión completa). La persona encadena flexiones sin extender del todo (picos
+  de 117–147° entre una y otra), así que varias flexiones válidas quedan fuera: en los
+  cuadros 190–403 hay ~6 flexiones y se cuenta 1; en 850–1010 hay ~8 y se cuentan 2.
+- **Por qué la referencia de 4 era engañosa:** `scripts/verificar_conteo.py` arma el
+  montaje solo con los fondos que el propio motor detectó, así que comprueba que lo
+  detectado sea real (precisión), no que no falte nada (cobertura). «4 flexiones reales»
+  nunca se contó sobre el video.
+- **Lo que sigue siendo válido:** la reducción de jitter del filtro (19–50 %) y que sin
+  filtro el conteo se infla con falsos positivos (14); y el 8 de `squat2.mp4`, que sí se
+  verificó a mano (8 sentadillas profundas con extensión completa; `squat2_hoja_de_contacto.jpg`).
+- **Decisión pendiente (clínica, no técnica):** ¿una flexión sin extensión completa del
+  codo cuenta? Exigirla es defendible en rehabilitación (rango completo); aflojarla
+  (p. ej. subir la tolerancia a ~120–130°) cuenta más flexiones pero acepta repeticiones
+  parciales. Cualquiera de las dos exige calibrar con más sujetos y que el cliente la defina.
+- Tests: se retiró el `xfail` que afirmaba un sobreconteo inexistente. Ahora se exige
+  que el conteo quede entre 4 y 8, que no se cuente nada en la introducción arrodillado
+  y que las flexiones de mayor recorrido sigan contándose.
+- **Documentos que repiten la cifra y conviene revisar:** `docs/ablacion/resultados.md`,
+  `docs/ablacion/analisis_l2_l3.md` (con nota de corrección) y, fuera de este repositorio,
+  los generadores del paper y de las presentaciones de cierre en `proyectoVision/paper/`.
+
+## 2026-10-21 — Deuda visual: ejercicios y cámara al sistema de diseño
+
+`listarEjercicios.html`, `editarEjercicio.html` y `cam.html` seguían con el diseño
+anterior (Bootstrap suelto, fondo animado, varios `h1`, alertas propias). Ahora usan
+`layouts/base.html` y los componentes del sistema (`page_header`, `form_field`,
+`data_table`, `confirm_modal`).
+
+- **Ejercicios:** formulario compartido `_formEjercicio.html` (alta y edición); los
+  errores salen junto al campo y conservan lo escrito (antes: aviso + redirección que
+  perdía lo digitado); mensajes de éxito (antes «eliminado» salía como alerta roja).
+  Tabla responsiva con tarjetas en móvil.
+- **Dos errores reales corregidos en el camino:** (1) editar un ejercicio **reiniciaba
+  su limitación a 1** porque el formulario la enviaba fija; ahora se conserva; (2) las
+  listas «Elige una dificultad/tipo» enviaban ese texto como valor si no se elegía nada;
+  ahora van vacías. Los valores antiguos fuera del catálogo («Fuerza», «Básico» del
+  seed) se conservan como opción en vez de perderse al guardar. El formulario ya no
+  envía el autor (el servidor lo ignoraba).
+- **Cámara:** un solo `h1` (había tres), todos los controles con etiqueta (el selector de
+  ejercicio y de cámara no la tenían), botón de pantalla completa con nombre accesible,
+  estado y alertas en regiones `aria-live`. `camara.js` solo reescribe el estado y las
+  alertas cuando cambian: antes lo hacía en cada frame y un lector de pantalla lo habría
+  repetido sin parar. Los ids que usa el JS no cambiaron.
+- **Limpieza:** se eliminaron `kineLayout`/`adminLayout` y la opción `auto_flash`, los
+  tres CSS heredados (`styles.css`, `404.css`, `footer.css`; todos sus selectores estaban
+  sin uso) y diez imágenes de `static/assets/` sin ninguna referencia (incluidos los
+  logos de SENAMA). Siguen en el historial de git.
+- **Barra de navegación:** al sumar «Auditoría» el administrador tenía 4 ítems y el menú
+  de usuario desbordaba ~23 px a 774 px de ancho; en tablet ahora solo se muestra el
+  avatar (el nombre sigue en el `aria-label`).
+- Verificado en Chrome: las tres pantallas y el alternador de vistas; sin desborde
+  horizontal a 360 px ni a 768 px (páginas de ejercicios, edición, cámara, auditoría,
+  usuarios e inicio de administrador). **No se probó con una cámara real** (pide permiso
+  del navegador): la parte en vivo solo se comprobó a nivel de estructura y ids.
+
+## 2026-10-21 — Rama renombrada: `proyecto4-senama` → `proyecto4-hogar-de-cristo`
+
+SENAMA fue el cliente del proyecto de 2023, no el de Proyecto 4 (Hogar de Cristo). Se
+renombró con la función de GitHub (`branches/.../rename`), que conserva el historial y
+redirige las URL de la rama vieja; el commit no cambió (`6da656a`). No había PR abiertos
+ni protección de rama, y el CI (`proyecto4-*`) sigue disparándose con el nombre nuevo.
+Quien tenga el repo clonado debe actualizar su copia:
+`git fetch --prune && git branch -m proyecto4-senama proyecto4-hogar-de-cristo && git branch -u origin/proyecto4-hogar-de-cristo`.
+
+## 2026-10-22 — HU-01: ejercicios dentro de una rutina
+
+Antes las rutinas se creaban vacías (la pantalla solo listaba el catálogo). Ahora un
+kinesiólogo arma la rutina: agrega, quita y reordena ejercicios de la biblioteca.
+
+- **Datos** (`20261022100000_rutina_ejercicios.sql`): tabla `RutinaEjercicios` con `id`
+  propio, `fk_id_rutina`, `fk_id_ejercicio` y `orden`. La clave no es (rutina, ejercicio):
+  **el mismo ejercicio puede repetirse**. `orden` va en pasos de 10 y mover un ejercicio
+  entre dos vecinos cambia **una sola fila** (p. ej. 15); solo se renumera la rutina
+  cuando no queda hueco. Borrar la rutina o el paciente borra sus filas (cascada).
+  Borrar un ejercicio de la biblioteca que esté en una rutina lo **rechaza la base**
+  (`on delete restrict`) y la aplicación avisa antes («está en N rutinas»), para no
+  vaciar en silencio las rutinas de los kinesiólogos. RLS activo, igual que el resto.
+- **Código:** repositorio (`listar_ejercicios_de_rutina`, `agregar…`, `quitar…`,
+  `fijar_orden…`, `renumerar…`, conteos), servicio puro `app/services/rutinas.py`
+  (`plan_mover`, `orden_siguiente`), formularios WTForms (`app/forms/rutinas.py`) y tres
+  rutas POST (`agregar_ejercicio`, `quitar_ejercicio`, `mover_ejercicio`).
+- **Permisos:** solo el kinesiólogo dueño del paciente (403 para otro, 403 para el
+  administrador); un ítem que no pertenece a la rutina de la URL da 404 aunque la
+  rutina sea propia. Todo queda en la auditoría con el paciente.
+- **Pantalla** `seleccionar_ejercicio`: «En esta rutina» (lista numerada con Subir,
+  Bajar y Quitar, cuyos nombres accesibles incluyen el ejercicio y la posición) y la
+  biblioteca con «Agregar». La ficha del paciente muestra «Ejercicios (N)» por rutina.
+- **Pruebas:** `tests/test_rutina_ejercicios.py` (26, una o más por criterio de
+  aceptación) y `tests/test_integracion_rutinas.py` (6, contra Postgres real: repetición,
+  cascadas, restricción y el repositorio con el cliente real de Supabase).
+- Pendiente de Jira: marcar HU-01 (el backlog vive en Jira; no se actualiza desde aquí).
+
+## 2026-10-22 — HU-03: la cámara evalúa el ejercicio real de la rutina
+
+Antes `cam.html` fijaba el ejercicio en el navegador y el servidor aceptaba el que dijera
+el cliente. Ahora la evaluación nace de un ejercicio de la rutina y el servidor decide.
+
+- **Catálogo → motor** (`20261022110000_ejercicio_evaluacion_camara.sql`): cada ejercicio
+  de la biblioteca tiene `tipo_evaluacion` (`squat`, `pushup`, `sit_to_stand`,
+  `knee_extension` o vacío) con `check` en la base. El administrador lo elige en el
+  formulario de ejercicios; los dos del seed quedaron asociados. Un test comprueba que
+  esa lista y `EJERCICIOS_VALIDOS` del motor no se desalineen.
+- **Ruta** `/rutina/<id>/ejercicios/<id_item>/evaluar`: el `id_item` ya fija rutina,
+  paciente y ejercicio, así que no hay parámetro que cambiar para evaluar otro (un ítem
+  de otra rutina da 404; rutina ajena, 403). Si el ejercicio no tiene movimiento
+  asociado, avisa y vuelve a la rutina. La rutina muestra «Evaluar» solo cuando se puede.
+- **Token firmado** (`app/services/evaluacion.py`, `itsdangerous`, vigencia 6 h): ata
+  usuario, paciente, rutina, ejercicio y tipo. El canal de tiempo real lo exige y toma
+  el tipo **del token, no del navegador**; token inválido, vencido o de otro usuario
+  → «La sesión de evaluación no es válida». El selector de ejercicio queda fijo.
+  Es también lo que HU-04 necesita para guardar el resultado con el paciente correcto.
+- **Modo libre** (`/video_template`, «Tiempo real»): se conserva para probar la cámara,
+  con aviso de que no se asocia a ningún paciente ni se guarda.
+- `app/functions.py` y `EjercicioSession` **no se tocaron**.
+- Verificado en Chrome contra el servidor: con token válido y tipo falsificado en el
+  mensaje, la sesión usó el del token; con el token alterado se rechazó.
+- Pruebas: `tests/test_evaluacion_camara.py` (36; los cuatro movimientos, permisos,
+  token, formulario del administrador y el canal con un cliente Socket.IO de prueba) y
+  2 de integración contra Postgres real.
+- No probado: el flujo con una cámara real (pide permiso del navegador).
+
+## [2026-10-22] HU-04: guardar el resultado de una evaluación con cámara
+- **Qué:** cada sesión de cámara ligada a una rutina deja una fila en `Registros` con
+  paciente, rutina, ejercicio, repeticiones, duración, repeticiones incompletas,
+  movimientos bruscos y alertas de asimetría (contados como *episodios*, no como cuadros,
+  para no depender de los fps), rango medio, asimetría máxima y motivo de fin
+  (`finalizada` con el botón Detener; `desconexion` al cerrar la pestaña o cortarse la red,
+  que guarda lo realizado hasta ese punto).
+- **Idempotencia:** `sesion_camara` (uuid por sesión) con índice único parcial; finalizar y
+  desconectar, o un reintento, no duplican. Si la base falla se reintenta al desconectar.
+  Una sesión sin persona a la vista no se guarda; el modo libre tampoco.
+- **Dónde:** migración `20261022120000_registros_evaluacion.sql`; `app/services/resumen_sesion.py`
+  y `registros.py`; `app/repositories.py`; `app/socket_events.py` (evento `finalizar_sesion`
+  con acuse); `app/static/js/camara.js` (Detener espera el acuse hasta 2 s); auditoría
+  `evaluacion.guardada`. `functions.py` no se tocó.
+- **Limitación conocida:** una reconexión automática de Socket.IO crea otra sesión, así que
+  guarda la parcial anterior y abre un registro nuevo (dos filas).
+- **Pruebas:** `tests/test_registro_evaluacion.py` (15) y `tests/test_integracion_registros.py`
+  (3, Postgres real: unicidad, check de motivo, cascada). Suite: 583 pasan, ruff limpio.
+  Verificado de punta a punta contra Supabase local (token real, 4 cuadros, finalizar):
+  1 registro y 1 evento de auditoría.
+- **No probado:** el botón Detener en un navegador con cámara real (solo validado la sintaxis de `camara.js`).
+- No se construye vista de resultados (historias de evolución).
+
+## [2026-10-22] HT-04: construcción de la imagen en el CI y estado visible
+- **Imagen:** nuevo job «Imagen del contenedor» (`docker/build-push-action`, caché de GitHub
+  Actions, sin publicar). Prueba de humo: el motor de visión carga dentro de la imagen (modelo y
+  librerías nativas) y la app arranca y responde `GET /login` 200.
+- **Brecha corregida:** el job de base de datos no corría `tests/test_integracion_registros.py`
+  (HU-04); ahora toma `tests/test_integracion_*.py` por patrón.
+- **Reproducibilidad:** `ubuntu-24.04` fijo (ubuntu-latest migra a 26 y cambia los paquetes del
+  sistema); CLI de Supabase fijada en 2.109.0, la misma de desarrollo; acciones actualizadas a sus
+  versiones con Node 24 (checkout v7, setup-python v7, upload-artifact v7, setup-cli v3).
+- **Imagen más liviana:** `.dockerignore` deja fuera pruebas, documentos, migraciones, scripts,
+  configuración del CI y cachés (no se usan al ejecutar).
+- **Portada:** indicadores del CI de `main` y de la rama de desarrollo en el README.
+- Verificado en local: `docker build` y las dos pruebas de humo (el `curl` necesita
+  `--retry-all-errors`: mientras gunicorn arranca, Docker acepta y corta la conexión).
+- **Pendiente:** proteger `main` (ver la entrada del cierre del sprint).
+
+## [2026-10-22] HT-03: pruebas del motor con poses sintéticas
+- **Generador** `tests/vision/sintetico.py`: arma los 33 puntos con el ángulo articular pedido
+  (en píxeles de 640x480, error < 0,5°) y reemplaza solo la detección de MediaPipe; el resto del
+  motor es el real. No necesita modelo ni video: corre en ~3 s dentro de la batería normal.
+- **Pruebas** `tests/vision/test_motor_sintetico.py` (56): conteo de los 4 ejercicios (con y sin
+  filtro OneEuro), recorrido que no llega al umbral, nada antes de validar la postura, una prueba
+  dedicada por alerta (movimiento brusco, asimetría, repetición incompleta, errores de forma) y
+  la máquina de estados completa. Con `hypothesis` (determinista): profundidad, ritmo y pausas al
+  azar, el conteo es siempre el número de ciclos.
+- **Se verificó que las pruebas detectan cambios:** al alterar en memoria cada umbral del motor
+  (asimetría, velocidad, rango mínimo, inclinación de tronco, cuadros para armar, gracia al
+  perder a la persona) falla al menos una prueba.
+- **HALLAZGO:** la alerta de «repetición incompleta» no puede activarse en flexión, sit-to-stand
+  ni extensión de rodilla: para contar, el motor exige cruzar dos umbrales cuya distancia ya
+  supera el rango mínimo (150-90=60>40, 160-100=60>50, 160-110=50>40). En sentadilla solo se
+  activa si la persona no se vuelve a estirar entre repeticiones. Una repetición poco profunda no
+  se cuenta ni se marca. Queda escrito como `xfail` estricto contra el criterio del backlog;
+  `app/functions.py` no se tocó. Es una decisión clínica pendiente (consecuencia: la columna
+  `repeticiones_incompletas` de HU-04 queda casi siempre en 0).
+- **Tiempo:** la batería completa del motor (videos + sintéticas + unitarias) tarda 51 s en local;
+  los videos, 43 s en el CI.
+
+## [2026-10-22] HU-04 (cierre): verificación en navegador real
+- **Cerrar la pestaña** (`beforeunload`) ya no intenta esperar el acuse: corta la conexión y el
+  servidor guarda como `desconexion`, siempre igual.
+- **Arnés de punta a punta** `tests/e2e/` (Playwright con el Chrome instalado, sin descargar
+  navegadores): cámara falsa que reproduce `squat2.mp4` (escalado a 640x480 sin deformar), la
+  app real con gunicorn y la base local. Se activa con `E2E=1 pytest tests/e2e`; dependencias en
+  `requirements-e2e.txt`; no corre en el CI.
+- **Resultado (Chrome 154):** Detener muestra «Resultado guardado (N repeticiones)» y deja un
+  registro `finalizada` con las mismas N repeticiones; cerrar la pestaña tras contar deja un
+  registro `desconexion`. Quedan además cubiertos el token, el canal y la base reales.
+- Hallazgo del arnés: la política de seguridad de la app prohíbe evaluar texto como código, así
+  que las esperas se hacen desde Python (no con `wait_for_function`).
+- Suite: 635 pasan (4 `xfail` del hallazgo de HT-03), ruff limpio.
+
+## [2026-10-22] HT-27: medir el caudal real de una sesión
+- **Instrumentación:** el cliente, con `?medir=1`, registra por cuadro bytes enviados, tiempos de
+  captura/ciclo/backend (solo números; se descarga como JSON al detener). El servidor cuenta
+  bytes por conexión y deja una línea de resumen al cerrarla.
+- **Registro de eventos (resto de HT-05):** `app/logs.py` + `LOG_NIVEL`; el `print` de
+  diagnóstico de fps pasó a `logging`. Antes los registros de auditoría con nivel INFO no se veían.
+- **Medición:** `tests/e2e/test_caudal.py` (Chrome real + cámara falsa + Toxiproxy en Docker
+  para emular subida y latencia, también en WebSocket) y `scripts/analizar_caudal.py`;
+  resultados en `docs/caudal/`. `scripts/estimar_alternativas_caudal.py` estima las tres
+  alternativas con el motor real.
+- **Conclusiones (detalle en `docs/medicion_caudal.md`):** el envío es parar-y-esperar, así que
+  la latencia limita más que el ancho de banda (fibra con 20 ms: 14 fps; ADSL 3 Mbps: 4 fps; 1 Mbps:
+  2 fps). Video comprimido reduce ~35× y mantiene el conteo; el recorte ahorra poco o pierde
+  repeticiones. **Hallazgo:** el motor arma el conteo por *cuadros*, no por tiempo
+  (`POSTURA_FRAMES_ESTABLES = 8`): con la mitad de los cuadros no llega a armar ni una vez.
+- **Pendiente:** contrastar con una conexión domiciliaria real (criterio de HT-27).

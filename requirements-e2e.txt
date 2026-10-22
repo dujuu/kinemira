@@ -1,0 +1,4 @@
+# Pruebas de punta a punta (solo en local; ver tests/e2e/). Usa el Chrome instalado en el
+# equipo, no descarga navegadores: `pip install -r requirements-e2e.txt` y listo.
+-r requirements-dev.txt
+playwright==1.63.0

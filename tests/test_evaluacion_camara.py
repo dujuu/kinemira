@@ -1,0 +1,254 @@
+"""HU-03: la cámara evalúa el ejercicio real de la rutina, y el servidor decide cuál."""
+
+import os
+import re
+
+import pytest
+
+from app import app as flask_app
+from app import socket_events
+from app.constants import EJERCICIOS_CAMARA
+from app.extensions import socketio
+from app.functions import EJERCICIOS_VALIDOS
+from app.services import evaluacion
+from tests.conftest import KINE_A, KINE_B, texto
+
+SECRETO = "secreto-de-prueba-para-el-token"
+TIPOS = [k for k, _ in EJERCICIOS_CAMARA]
+
+
+def token_de(html):
+    return re.search(r'data-token="([^"]+)"', html).group(1)
+
+
+def nuevo_item(fake_db, tipo, rutina=1, nombre=None, id_ej=None):
+    """Agrega un ejercicio al catalogo (con ``tipo``) y a la rutina; devuelve el id del item."""
+    id_ej = id_ej or max(e["id"] for e in fake_db.rows("Ejercicios")) + 1
+    fake_db.rows("Ejercicios").append({"id": id_ej, "nombre": nombre or f"Ejercicio {tipo}", "tipo": "fuerza",
+                                       "dificultad": "baja", "tipo_evaluacion": tipo})
+    id_item = max(i["id"] for i in fake_db.rows("RutinaEjercicios")) + 1
+    fake_db.rows("RutinaEjercicios").append({"id": id_item, "fk_id_rutina": rutina, "fk_id_ejercicio": id_ej,
+                                             "orden": 100 + id_item})
+    return id_item
+
+
+@pytest.fixture
+def kine(login_as):
+    return login_as("kinea")
+
+
+# ------------------------------------------------------- catálogo ↔ motor
+def test_los_movimientos_del_catalogo_son_exactamente_los_del_motor():
+    assert set(TIPOS) == set(EJERCICIOS_VALIDOS) - {"dibujar_articulaciones"}
+
+
+# ------------------------------------------------------------------ token
+def _emitir(**cambios):
+    datos = dict(usuario=KINE_A, paciente=1, rutina=1, item=1, ejercicio=9, tipo="squat")
+    return evaluacion.emitir(SECRETO, **{**datos, **cambios})
+
+
+def test_token_valido_devuelve_los_datos_firmados():
+    datos = evaluacion.verificar(SECRETO, _emitir(), KINE_A)
+    assert datos == {"usuario": KINE_A, "paciente": 1, "rutina": 1, "item": 1, "ejercicio": 9, "tipo": "squat"}
+
+
+def test_token_de_otro_usuario_se_rechaza():
+    assert evaluacion.verificar(SECRETO, _emitir(), KINE_B) is None
+
+
+def test_token_manipulado_o_con_otra_clave_se_rechaza():
+    t = _emitir()
+    assert evaluacion.verificar(SECRETO, t[:-3] + "xxx", KINE_A) is None
+    assert evaluacion.verificar("otra-clave", t, KINE_A) is None
+
+
+def test_token_vencido_se_rechaza():
+    assert evaluacion.verificar(SECRETO, _emitir(), KINE_A, max_age=-1) is None
+
+
+@pytest.mark.parametrize("basura", [None, "", "abc", 123, b"bytes", {"a": 1}])
+def test_basura_en_lugar_de_token_se_rechaza(basura):
+    assert evaluacion.verificar(SECRETO, basura, KINE_A) is None
+
+
+def test_token_con_campos_faltantes_se_rechaza():
+    s = evaluacion._serializador(SECRETO).dumps({"usuario": KINE_A, "tipo": "squat"})
+    assert evaluacion.verificar(SECRETO, s, KINE_A) is None
+
+
+# -------------------------------------------------------- ruta de evaluación
+@pytest.mark.parametrize("tipo", TIPOS)
+def test_los_cuatro_movimientos_del_motor_se_pueden_evaluar_desde_la_rutina(kine, fake_db, tipo):
+    item = nuevo_item(fake_db, tipo, nombre=f"Mov {tipo}")
+    r = kine.get(f"/rutina/1/ejercicios/{item}/evaluar")
+    html = texto(r)
+    assert r.status_code == 200
+    assert f'data-tipo-fijo="{tipo}"' in html
+    assert "Evaluar: Mov " + tipo in html and "Paciente: " in html
+    assert f"<title>Evaluar: Mov {tipo} · " in html
+    datos = evaluacion.verificar(flask_app.secret_key, token_de(html), KINE_A)
+    assert (datos["tipo"], datos["paciente"], datos["rutina"], datos["item"]) == (tipo, 1, 1, item)
+
+
+def test_el_selector_de_ejercicio_queda_fijo_y_sin_otras_opciones(kine, fake_db):
+    html = texto(kine.get(f"/rutina/1/ejercicios/{nuevo_item(fake_db, 'pushup')}/evaluar"))
+    selector = html.split('id="selectorEjercicio"')[1].split("</select>")[0]
+    assert "disabled" in selector and selector.count("<option") == 1 and 'value="pushup"' in selector
+    assert 'value="squat"' not in selector
+
+
+def test_ya_no_hay_un_tipo_fijo_en_el_codigo_del_cliente():
+    ruta = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "app", "static", "js", "camara.js")
+    js = open(ruta, encoding="utf-8").read()
+    assert "token: tokenEvaluacion" in js and "tipoFijo" in js
+
+
+def test_ejercicio_sin_movimiento_asociado_avisa_y_vuelve_a_la_rutina(kine, fake_db):
+    item = nuevo_item(fake_db, None, nombre="Caminata guiada")
+    r = kine.get(f"/rutina/1/ejercicios/{item}/evaluar", follow_redirects=True)
+    assert "«Caminata guiada» aún no se evalúa con cámara" in texto(r)
+
+
+def test_la_url_no_permite_forzar_un_ejercicio_de_otra_rutina(kine, fake_db):
+    ajeno = nuevo_item(fake_db, "squat", rutina=2)
+    assert kine.get(f"/rutina/1/ejercicios/{ajeno}/evaluar").status_code == 404
+
+
+def test_rutina_ajena_inexistente_y_item_inexistente(kine):
+    assert kine.get("/rutina/2/ejercicios/3/evaluar").status_code == 403   # rutina de otro kinesiologo
+    assert kine.get("/rutina/999/ejercicios/1/evaluar").status_code == 404
+    assert kine.get("/rutina/1/ejercicios/9999/evaluar").status_code == 404
+
+
+def test_solo_el_kinesiologo_dueno_puede_evaluar(client, login_as, fake_db):
+    item = nuevo_item(fake_db, "squat")
+    assert client.get(f"/rutina/1/ejercicios/{item}/evaluar").status_code == 302
+    assert login_as("admin").get(f"/rutina/1/ejercicios/{item}/evaluar").status_code == 403
+    assert login_as("kineb").get(f"/rutina/1/ejercicios/{item}/evaluar").status_code == 403
+
+
+def test_la_pagina_con_token_no_se_guarda_en_cache(kine, fake_db):
+    r = kine.get(f"/rutina/1/ejercicios/{nuevo_item(fake_db, 'squat')}/evaluar")
+    assert r.headers["Cache-Control"] == "no-store"
+
+
+def test_la_rutina_ofrece_evaluar_solo_si_el_ejercicio_tiene_movimiento(kine, fake_db):
+    nuevo_item(fake_db, "squat", nombre="Con camara")
+    nuevo_item(fake_db, None, nombre="Sin camara")
+    html = texto(kine.get("/seleccionar_ejercicio/1"))
+    assert 'aria-label="Evaluar Con camara con la cámara' in html
+    assert "Evaluar Sin camara" not in html and "Sin evaluación por cámara" in html
+
+
+def test_el_modo_libre_no_se_asocia_a_nadie(kine):
+    html = texto(kine.get("/video_template"))
+    assert "configuracionCamara" not in html and "Modo libre" in html
+    assert 'value="dibujar_articulaciones"' in html
+
+
+def test_la_evaluacion_queda_auditada_con_el_paciente(kine, fake_db):
+    kine.get(f"/rutina/1/ejercicios/{nuevo_item(fake_db, 'squat')}/evaluar")
+    e = [x for x in fake_db.db["Auditoria"] if x["accion"] == "rutinas.evaluar"][-1]
+    assert (e["paciente_id"], e["resultado"], e["username"]) == (1, "ok", "kinea")
+
+
+# --------------------------------------------------------- formulario del admin
+DATOS = {"nombre": "Marcha", "tipo": "Movilidad", "dificultad": "Principiante", "fkIdLimitacion": "1"}
+
+
+def test_el_administrador_asocia_un_movimiento_al_ejercicio(login_as, fake_db):
+    login_as("admin").post("/listar_ejercicios", data={**DATOS, "tipoEvaluacion": "knee_extension"})
+    assert fake_db.rows("Ejercicios")[-1]["tipo_evaluacion"] == "knee_extension"
+
+
+def test_sin_movimiento_se_guarda_vacio_y_uno_invalido_se_rechaza(login_as, fake_db):
+    admin = login_as("admin")
+    admin.post("/listar_ejercicios", data={**DATOS, "tipoEvaluacion": ""})
+    assert fake_db.rows("Ejercicios")[-1]["tipo_evaluacion"] is None
+    antes = len(fake_db.rows("Ejercicios"))
+    r = admin.post("/listar_ejercicios", data={**DATOS, "tipoEvaluacion": "moonwalk"})
+    assert r.status_code == 200 and len(fake_db.rows("Ejercicios")) == antes
+    assert "Elige un movimiento de la lista." in texto(r)
+
+
+def test_editar_muestra_el_movimiento_actual(login_as, fake_db):
+    fake_db.rows("Ejercicios")[0]["tipo_evaluacion"] = "pushup"
+    html = texto(login_as("admin").get("/editar_ejercicio/9"))
+    assert '<option value="pushup" selected>' in html
+
+
+# ------------------------------------------------------- canal de tiempo real
+class _SesionFalsa:
+    def __init__(self, tipo, usar_filtro=True, incluir_landmarks=False):
+        self.tipo, self.cerrada = tipo, False
+
+    def cerrar(self):
+        self.cerrada = True
+
+
+@pytest.fixture
+def canal(app, login_as, monkeypatch):
+    monkeypatch.setattr(socket_events, "EjercicioSession", _SesionFalsa)
+    socket_events._sesiones.clear(), socket_events._contextos.clear()
+
+    def conectar(usuario="kinea"):
+        c = socketio.test_client(flask_app, flask_test_client=login_as(usuario))
+        c.get_received()
+        return c
+    yield conectar
+    socket_events._sesiones.clear(), socket_events._contextos.clear()
+
+
+def respuesta(cliente, evento):
+    return [m["args"][0] for m in cliente.get_received() if m["name"] == evento]
+
+
+def test_con_token_manda_el_tipo_del_servidor_aunque_el_navegador_declare_otro(canal):
+    c = canal()
+    token = evaluacion.emitir(flask_app.secret_key, usuario=KINE_A, paciente=1, rutina=1, item=1,
+                              ejercicio=9, tipo="squat")
+    c.emit("iniciar_sesion", {"token": token, "tipo_ejercicio": "pushup"})   # intento de forzar otro
+    assert respuesta(c, "sesion_lista")[0]["tipo_ejercicio"] == "squat"
+    (sesion,) = socket_events._sesiones.values()
+    assert sesion.tipo == "squat"
+    assert next(iter(socket_events._contextos.values()))["paciente"] == 1
+
+
+def test_token_invalido_o_de_otro_usuario_no_inicia_la_sesion(canal):
+    c = canal("kineb")
+    ajeno = evaluacion.emitir(flask_app.secret_key, usuario=KINE_A, paciente=1, rutina=1, item=1,
+                              ejercicio=9, tipo="squat")
+    for token in (ajeno, "token-falso"):
+        c.emit("iniciar_sesion", {"token": token, "tipo_ejercicio": "squat"})
+        assert "no es válida o venció" in respuesta(c, "error_sesion")[0]["mensaje"]
+    assert socket_events._sesiones == {} and socket_events._contextos == {}
+
+
+def test_sin_token_funciona_el_modo_libre_sin_contexto(canal):
+    c = canal()
+    c.emit("iniciar_sesion", {"tipo_ejercicio": "knee_extension"})
+    assert respuesta(c, "sesion_lista")[0]["tipo_ejercicio"] == "knee_extension"
+    assert socket_events._contextos == {}
+
+
+def test_sin_token_un_ejercicio_invalido_se_rechaza(canal):
+    c = canal()
+    c.emit("iniciar_sesion", {"tipo_ejercicio": "moonwalk"})
+    assert "Ejercicio inválido" in respuesta(c, "error_sesion")[0]["mensaje"]
+
+
+def test_sin_sesion_iniciada_no_hay_canal(client):
+    c = socketio.test_client(flask_app, flask_test_client=client)
+    c.emit("iniciar_sesion", {"tipo_ejercicio": "squat"})
+    assert respuesta(c, "error_sesion")[0]["mensaje"] == "No autenticado"
+
+
+def test_al_desconectar_se_limpia_el_contexto(canal):
+    c = canal()
+    token = evaluacion.emitir(flask_app.secret_key, usuario=KINE_A, paciente=1, rutina=1, item=1,
+                              ejercicio=9, tipo="pushup")
+    c.emit("iniciar_sesion", {"token": token})
+    assert socket_events._contextos
+    c.disconnect()
+    assert socket_events._contextos == {} and socket_events._sesiones == {}

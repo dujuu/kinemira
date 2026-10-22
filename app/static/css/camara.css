@@ -1,0 +1,98 @@
+/* Página de cámara en tiempo real (antes un bloque <style> en cam.html: la CSP no admite estilos en línea). */
+/*
+  MEJORA VISUAL: el video, el overlay del esqueleto y el HUD (marcador,
+  estado, ángulo) se apilan como capas absolutas dentro de un mismo
+  "escenario" de proporción fija, para que no salte el layout cuando
+  todavía no hay imagen y para poder pasar todo el bloque a pantalla
+  completa de una sola vez (modo paciente).
+*/
+.escenario {
+  position: relative;
+  width: 100%;
+  max-width: 960px;
+  aspect-ratio: 4 / 3;
+  background: #10141a;
+  border-radius: 1rem;
+  overflow: hidden;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .25);
+}
+.escenario-capa {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  /* `contain` deja bandas si la cámara no es 4:3; el overlay replica esta
+     misma geometría por JS para que el esqueleto calce con el video. */
+  object-fit: contain;
+}
+#canvasOverlay { pointer-events: none; }
+
+.hud {
+  position: absolute;
+  left: 0; right: 0;
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  padding: .75rem 1rem;
+  pointer-events: none;   /* el HUD no debe bloquear clics sobre el video */
+}
+.hud-arriba { top: 0; }
+.hud-abajo { bottom: 0; flex-direction: column; align-items: stretch; gap: .3rem; }
+.hud button { pointer-events: auto; }
+
+.marcador {
+  background: rgba(0, 0, 0, .6);
+  color: #fff;
+  border-radius: .75rem;
+  padding: .25rem .9rem;
+  display: flex;
+  align-items: baseline;
+  gap: .4rem;
+}
+.marcador-num {
+  font-size: 2.6rem;
+  font-weight: 700;
+  line-height: 1;
+  /* Cifras de ancho fijo: sin esto el marcador "salta" al pasar de 9 a 10. */
+  font-variant-numeric: tabular-nums;
+}
+.marcador-lbl { font-size: .85rem; opacity: .8; text-transform: uppercase; letter-spacing: .05em; }
+.marcador.pulso { animation: pulso .45s ease; }
+@keyframes pulso { 0% { transform: scale(1); } 40% { transform: scale(1.18); } 100% { transform: scale(1); } }
+
+.estado-pill {
+  flex: 1;
+  background: rgba(0, 0, 0, .6);
+  color: #fff;
+  border-radius: 2rem;
+  padding: .4rem 1rem;
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  font-size: 1.05rem;
+}
+.semaforo { width: .9rem; height: .9rem; border-radius: 50%; flex: 0 0 auto; transition: background-color .2s; }
+.semaforo.gris { background: #adb5bd; }
+.semaforo.rojo { background: #dc3545; }
+.semaforo.amarillo { background: #ffc107; }
+.semaforo.verde { background: #28a745; }
+
+.gauge { height: .6rem; background: rgba(255, 255, 255, .25); border-radius: 1rem; overflow: hidden; }
+.gauge-barra { height: 100%; width: 0%; background: linear-gradient(90deg, #28a745, #ffc107); transition: width .12s linear; }
+.gauge-txt { color: #fff; font-size: 1rem; text-align: right; text-shadow: 0 1px 3px rgba(0, 0, 0, .9); }
+
+.flash-rep { position: absolute; inset: 0; background: #28a745; opacity: 0; pointer-events: none; }
+.flash-rep.on { animation: flash .45s ease; }
+@keyframes flash { 0% { opacity: .35; } 100% { opacity: 0; } }
+
+/* Modo paciente: en pantalla completa todo el texto crece para que sea
+   legible a la distancia a la que se para el adulto mayor. */
+.escenario:fullscreen { border-radius: 0; max-width: none; height: 100%; aspect-ratio: auto; }
+.escenario:fullscreen .marcador-num { font-size: 5rem; }
+.escenario:fullscreen .marcador-lbl { font-size: 1.2rem; }
+.escenario:fullscreen .estado-pill { font-size: 1.8rem; }
+.escenario:fullscreen .gauge-txt { font-size: 1.5rem; }
+
+/* Ayudas de la plantilla (la CSP no admite atributos style=). */
+.cam-selector-camara { flex: 1 1 14rem; min-width: 0; width: auto; }
+.video-tutorial { display: block; width: 100%; max-width: 800px; height: auto; border-radius: var(--gt-radius-lg); background: #10141a; }

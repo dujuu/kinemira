@@ -1,0 +1,45 @@
+{#
+  Estado vacío centrado: icono, título, texto y hasta dos acciones.
+  Uso:
+    {% from "components/empty_state.html" import empty_state %}
+    {{ empty_state(
+         icono='fa-solid fa-user-slash',
+         titulo='No hay usuarios que coincidan',
+         texto='Prueba con otra búsqueda o quita los filtros.',
+         accion={'etiqueta': 'Limpiar filtros', 'url': url_for('legacy.listar_usuarios')}) }}
+  Parámetros:
+    icono   clases FA completas (decorativo, aria-hidden).
+    titulo  str. nivel=2 -> <h2>, nivel=3 -> <h3> (elige según el contexto de la página).
+    texto   str (el CSS limita la línea a ~60 caracteres).
+    accion / accion_secundaria  dict opcional:
+        {'etiqueta': str, 'url': str}                -> enlace (GET)
+        {'etiqueta': str, 'form_action': str}        -> botón que envía un POST con CSRF
+        'estilo': 'primary' (por defecto en accion) | 'secondary' (por defecto en secundaria)
+    anunciar  True solo cuando aparece tras una búsqueda dinámica (agrega role="status").
+#}
+{% macro _accion(a, estilo_defecto) -%}
+  {%- set estilo = a.get('estilo', estilo_defecto) -%}
+  {%- set clase = 'btn btn-primary' if estilo == 'primary' else 'btn btn-outline-secondary' -%}
+  {%- if a.get('form_action') -%}
+<form method="post" action="{{ a.form_action }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <button type="submit" class="{{ clase }}">{{ a.etiqueta }}</button>
+</form>
+  {%- else -%}
+<a class="{{ clase }}" href="{{ a.url }}">{{ a.etiqueta }}</a>
+  {%- endif -%}
+{%- endmacro %}
+
+{% macro empty_state(icono, titulo, texto=None, accion=None, accion_secundaria=None, nivel=2, anunciar=False) -%}
+<div class="gt-empty"{% if anunciar %} role="status"{% endif %}>
+  <span class="gt-empty__icon"><i class="{{ icono }}" aria-hidden="true"></i></span>
+  <h{{ nivel }} class="gt-empty__title">{{ titulo }}</h{{ nivel }}>
+  {% if texto %}<p class="gt-empty__text">{{ texto }}</p>{% endif %}
+  {% if accion or accion_secundaria %}
+  <div class="gt-empty__actions">
+    {% if accion %}{{ _accion(accion, 'primary') }}{% endif %}
+    {% if accion_secundaria %}{{ _accion(accion_secundaria, 'secondary') }}{% endif %}
+  </div>
+  {% endif %}
+</div>
+{%- endmacro %}

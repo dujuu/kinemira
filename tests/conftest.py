@@ -1,0 +1,330 @@
+"""Fixtures compartidas: Supabase se reemplaza por una base en memoria.
+
+Cada test recibe un ``fake_db`` nuevo (sin estado compartido). La aplicacion
+Flask es un singleton de modulo, asi que el fixture ``app`` guarda y restaura
+todo lo que toca (configuracion, repositorio inyectado ).
+"""
+
+import os
+import sys
+from datetime import datetime, timezone
+from types import SimpleNamespace
+
+import pytest
+
+# Permite ``pytest`` desde cualquier directorio: la raiz del proyecto va al path.
+RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if RAIZ not in sys.path:
+    sys.path.insert(0, RAIZ)
+
+# Configuracion de prueba: los tests no leen el .env real ni tocan Supabase.
+os.environ.setdefault("FLASK_SECRET_KEY", "clave-de-prueba-no-usar-en-produccion-0123456789")
+os.environ.setdefault("SUPABASE_URL", "http://127.0.0.1:54321")
+os.environ.setdefault(
+    "SUPABASE_SERVICE_ROLE_KEY",
+    "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoic2VydmljZV9yb2xlIn0.prueba",
+)
+
+from app import app as flask_app  # noqa: E402
+from app.auth import hash_password  # noqa: E402
+from app.extensions import limiter  # noqa: E402
+from app.repositories import Repositorio, set_repo  # noqa: E402
+
+# Ids y credenciales de los datos de prueba.
+ADMIN, KINE_A, KINE_B, INACTIVO, LEGADO = 1, 2, 3, 4, 5
+CLAVES = {
+    "admin": "admin12345",
+    "kinea": "kinea12345",
+    "kineb": "kineb12345",
+    "inactivo": "inactivo123",
+    "legado": "legado123",
+}
+# scrypt es lento a proposito: se calcula una sola vez por sesion de tests.
+_HASHES = {u: hash_password(c) for u, c in CLAVES.items() if u != "legado"}
+
+PK = {"Pacientes": "id_paciente"}
+
+
+class _Consulta:
+    def __init__(self, db, tabla):
+        self.db, self.tabla = db, tabla
+        self.filtros, self.op, self.payload = [], "select", None
+        self.rangos, self.ventana, self.contar, self.orden = [], None, False, []
+        self.filtros_in = []
+
+    def select(self, *_, count=None):
+        self.op, self.contar = "select", count == "exact"
+        return self
+
+    def gte(self, k, v):
+        self.rangos.append((k, "gte", v))
+        return self
+
+    def lt(self, k, v):
+        self.rangos.append((k, "lt", v))
+        return self
+
+    def range(self, desde, hasta):
+        self.ventana = (desde, hasta)
+        return self
+
+    def eq(self, k, v):
+        self.filtros.append((k, v))
+        return self
+
+    def or_(self, _expr):
+        return self
+
+    def ilike(self, _k, _v):
+        return self
+
+    def in_(self, k, valores):
+        self.filtros_in.append((k, list(valores)))
+        return self
+
+    def limit(self, _n):
+        return self
+
+    def order(self, k, desc=False, **_kw):
+        self.orden.append((k, desc))
+        return self
+
+    def insert(self, fila, **_kw):
+        self.op, self.payload = "insert", fila
+        return self
+
+    def update(self, cambios):
+        self.op, self.payload = "update", cambios
+        return self
+
+    def delete(self):
+        self.op = "delete"
+        return self
+
+    def execute(self):
+        filas = self.db.setdefault(self.tabla, [])
+        sel = [f for f in filas if all(f.get(k) == v for k, v in self.filtros)
+               and all(f.get(k) in vs for k, vs in self.filtros_in)]
+        pk = PK.get(self.tabla, "id")
+        if self.op == "insert":
+            nueva = dict(self.payload)
+            nueva[pk] = max([f.get(pk, 0) for f in filas] or [0]) + 1
+            if self.tabla == "Usuarios":
+                nueva.setdefault("activo", True)
+                nueva.setdefault("debe_cambiar_password", False)
+                nueva.setdefault("creado_en", "2026-10-03T12:00:00+00:00")
+                nueva.setdefault("ultimo_acceso", None)
+            if self.tabla == "Auditoria":  # default now() de la columna
+                nueva.setdefault("ocurrido_en", datetime.now(timezone.utc).isoformat())
+            filas.append(nueva)
+            return SimpleNamespace(data=[dict(nueva)])
+        if self.op == "update":
+            for f in sel:
+                f.update(self.payload)
+            return SimpleNamespace(data=[dict(f) for f in sel])
+        if self.op == "delete":
+            for f in sel:
+                filas.remove(f)
+                if self.tabla == "Pacientes":
+                    ids_rutinas = {r["id"] for r in self.db.get("Rutinas", []) if r.get("fk_id_paciente") == f[pk]}
+                    for hija in ("Sesiones", "Rutinas", "Registros"):
+                        self.db[hija] = [h for h in self.db.get(hija, []) if h.get("fk_id_paciente") != f[pk]]
+                    self._borrar_items(ids_rutinas)
+                if self.tabla == "Rutinas":
+                    self._borrar_items({f["id"]})
+            return SimpleNamespace(data=[dict(f) for f in sel])
+        for k, op, v in self.rangos:
+            sel = [f for f in sel if (str(f.get(k)) >= str(v) if op == "gte" else str(f.get(k)) < str(v))]
+        total = len(sel)
+        if self.tabla == "Auditoria":
+            for k, desc in reversed(self.orden):
+                sel = sorted(sel, key=lambda f: f.get(k) or 0, reverse=desc)
+        if self.ventana:
+            sel = sel[self.ventana[0]:self.ventana[1] + 1]
+        return SimpleNamespace(data=[dict(f) for f in sel], count=total if self.contar else None)
+
+
+def _borrar_items(self, ids_rutinas):
+    """on delete cascade de RutinaEjercicios al borrar rutinas."""
+    self.db["RutinaEjercicios"] = [i for i in self.db.get("RutinaEjercicios", [])
+                                   if i.get("fk_id_rutina") not in ids_rutinas]
+
+
+_Consulta._borrar_items = _borrar_items
+
+
+class FakeSupabase:
+    """Cliente supabase minimo en memoria (tablas = listas de dicts).
+
+    Emula el ``on delete cascade`` del esquema: borrar un paciente borra sus
+    filas de Sesiones y Rutinas (supabase/migrations/20260707000000_init_schema.sql).
+    """
+
+    def __init__(self):
+        base = {"creado_en": "2026-03-12T10:00:00+00:00", "ultimo_acceso": None,
+                "activo": True, "debe_cambiar_password": False}
+        self.db = {
+            "Usuarios": [
+                {**base, "id": ADMIN, "username": "admin", "password": _HASHES["admin"],
+                 "rol": "Administrador", "nombre_completo": "Ana Admin"},
+                {**base, "id": KINE_A, "username": "kinea", "password": _HASHES["kinea"],
+                 "rol": "Kinesiologo", "nombre_completo": "Kiko A"},
+                {**base, "id": KINE_B, "username": "kineb", "password": _HASHES["kineb"],
+                 "rol": "Kinesiologo", "nombre_completo": "Beto B"},
+                {**base, "id": INACTIVO, "username": "inactivo", "password": _HASHES["inactivo"],
+                 "rol": "Kinesiologo", "nombre_completo": "Ines Inactiva", "activo": False},
+                # Cuenta legada: contrasena en texto plano.
+                {**base, "id": LEGADO, "username": "legado", "password": CLAVES["legado"],
+                 "rol": "Kinesiologo", "nombre_completo": "Lola Legado"},
+            ],
+            "Pacientes": [
+                {"id_paciente": 1, "fk_id_kinesiologo": KINE_A, "fk_id_limitacion": 7,
+                 "fecha_nacimiento": "1948-03-14", "nombre_completo": "María González",
+                 "genero": "femenino", "peso": 62.5, "estatura": 1.55},
+                {"id_paciente": 2, "fk_id_kinesiologo": KINE_A, "fk_id_limitacion": 1,
+                 "fecha_nacimiento": "1950-01-01", "nombre_completo": "José Pérez",
+                 "genero": "masculino", "peso": None, "estatura": None},
+                {"id_paciente": 3, "fk_id_kinesiologo": KINE_B, "fk_id_limitacion": 1,
+                 "fecha_nacimiento": "1945-05-05", "nombre_completo": "Pedro Ajeno",
+                 "genero": "masculino", "peso": 70, "estatura": 1.7},
+            ],
+            "Sesiones": [
+                {"id": 1, "fk_id_paciente": 1, "fecha": "2026-09-28", "objetivo": "Equilibrio",
+                 "evaluacion": "No logrado", "comentarios": "c"},
+                {"id": 2, "fk_id_paciente": 3, "fecha": "2026-09-01", "objetivo": "Ajena",
+                 "evaluacion": "No logrado", "comentarios": ""},
+            ],
+            "Rutinas": [
+                {"id": 1, "fk_id_paciente": 1, "titulo": "RutinaDeMaria", "objetivo": "salud",
+                 "duracion": 30, "notas": "n"},
+                {"id": 2, "fk_id_paciente": 3, "titulo": "RutinaAjenaXYZ", "objetivo": "fuerza",
+                 "duracion": 20, "notas": ""},
+                {"id": 3, "fk_id_paciente": 2, "titulo": "RutinaDeJose", "objetivo": "flexibilidad",
+                 "duracion": 15, "notas": ""},
+            ],
+            # Rutina 1 (de kinea) tiene el mismo ejercicio dos veces; la rutina 2 es de kineb.
+            "RutinaEjercicios": [
+                {"id": 1, "fk_id_rutina": 1, "fk_id_ejercicio": 9, "orden": 10},
+                {"id": 2, "fk_id_rutina": 1, "fk_id_ejercicio": 9, "orden": 20},
+                {"id": 3, "fk_id_rutina": 2, "fk_id_ejercicio": 9, "orden": 10},
+            ],
+            "Ejercicios": [
+                {"id": 9, "nombre": "Sentadilla", "tipo": "fuerza", "dificultad": "baja",
+                 "grupo_muscular": "piernas", "descripcion": "d", "equipamiento": "ninguno",
+                 "link_video": "", "fk_id_usuario": 1, "fk_id_limitacion": 1},
+            ],
+        }
+        self.storage = SimpleNamespace(list_buckets=lambda: [])
+
+    def table(self, nombre):
+        return _Consulta(self.db, nombre)
+
+    def rows(self, tabla):
+        return self.db.setdefault(tabla, [])
+
+    def usuario(self, username):
+        return next((u for u in self.db["Usuarios"] if u["username"] == username), None)
+
+
+def crear_usuario(fake_db, username, password=None, rol="Kinesiologo", nombre="Usuario Prueba",
+                  activo=True, legado=False, debe_cambiar_password=False):
+    """Inserta un usuario; ``legado=True`` guarda la contrasena en texto plano."""
+    password = password or "clave12345"
+    fila = {
+        "id": max(u["id"] for u in fake_db.db["Usuarios"]) + 1,
+        "username": username, "password": password if legado else hash_password(password),
+        "rol": rol, "nombre_completo": nombre, "activo": activo,
+        "debe_cambiar_password": debe_cambiar_password,
+        "creado_en": "2026-03-12T10:00:00+00:00", "ultimo_acceso": None,
+    }
+    fake_db.db["Usuarios"].append(fila)
+    return fila
+
+
+def login(client, username, password, **extra):
+    """POST /login sin seguir redirecciones; devuelve la respuesta."""
+    datos = {"nombreUsuario": username, "password": password}
+    datos.update(extra)
+    return client.post("/login", data=datos)
+
+
+@pytest.fixture
+def fake_db():
+    return FakeSupabase()
+
+
+def _configurar_app(fake_db, monkeypatch, csrf):
+    anterior = {k: flask_app.config.get(k) for k in ("TESTING", "WTF_CSRF_ENABLED", "PROPAGATE_EXCEPTIONS")}
+    secreto = flask_app.secret_key
+    flask_app.config.update(TESTING=True, WTF_CSRF_ENABLED=csrf)
+    limiter.enabled = False
+    flask_app.secret_key = "clave-de-prueba-no-usar-en-produccion"
+    set_repo(Repositorio(fake_db))
+    try:
+        yield flask_app
+    finally:
+        set_repo(None)
+        flask_app.secret_key = secreto
+        flask_app.config.update(anterior)
+
+
+@pytest.fixture
+def app(fake_db, monkeypatch):
+    yield from _configurar_app(fake_db, monkeypatch, csrf=False)
+
+
+@pytest.fixture
+def app_csrf(fake_db, monkeypatch):
+    """Misma app con la proteccion CSRF activa (solo para tests/test_csrf.py)."""
+    yield from _configurar_app(fake_db, monkeypatch, csrf=True)
+
+
+@pytest.fixture
+def client(app):
+    return app.test_client()
+
+
+@pytest.fixture
+def client_csrf(app_csrf):
+    return app_csrf.test_client()
+
+
+@pytest.fixture
+def login_as(app):
+    """Fabrica de clientes ya autenticados: ``login_as('kinea')``."""
+    def _login(username):
+        c = app.test_client()
+        r = login(c, username, CLAVES[username])
+        assert r.status_code == 302, (username, r.status_code)
+        return c
+    return _login
+
+
+@pytest.fixture
+def kine_a(login_as):
+    return login_as("kinea")
+
+
+@pytest.fixture
+def kine_b(login_as):
+    return login_as("kineb")
+
+
+@pytest.fixture
+def admin(login_as):
+    return login_as("admin")
+
+
+def texto(respuesta):
+    return respuesta.get_data(as_text=True)
+
+
+@pytest.fixture
+def con_limite(app):
+    """Activa Flask-Limiter (apagado en el resto de los tests) y limpia contadores."""
+    from app.extensions import limiter
+    limiter.enabled = True
+    limiter.reset()
+    yield app
+    limiter.reset()
+    limiter.enabled = False

@@ -1,0 +1,190 @@
+/* Ficha de paciente, portada de kinesiólogo y listados asociados.
+   Usa solo tokens de tokens.css; no redefine componentes de la Fase 2. */
+
+.gt-tabs {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: var(--gt-space-1);
+  margin: 0 0 var(--gt-space-5);
+  padding: var(--gt-space-1) 0 0;
+  overflow-x: auto;
+  list-style: none;
+  border-bottom: var(--gt-border-width) solid var(--gt-border);
+}
+
+.gt-tabs__link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--gt-target-min);
+  padding-inline: var(--gt-space-4);
+  color: var(--gt-text);
+  font-weight: var(--gt-font-weight-medium);
+  text-decoration: none;
+  white-space: nowrap;
+  border-bottom: 3px solid transparent;
+}
+
+.gt-tabs__link:focus-visible {
+  outline-offset: -3px !important;
+}
+
+.gt-tabs__link:hover {
+  background-color: var(--gt-tint);
+}
+
+.gt-tabs__link[aria-current="page"] {
+  color: var(--gt-primary);
+  font-weight: var(--gt-font-weight-semibold);
+  border-bottom-color: var(--gt-primary);
+}
+
+@media (max-width: 575.98px) {
+  .gt-tabs__item {
+    flex: 1 1 0;
+  }
+
+  .gt-tabs__link {
+    width: 100%;
+    padding-inline: var(--gt-space-2);
+  }
+}
+
+.gt-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gt-space-3);
+  margin-bottom: var(--gt-space-4);
+}
+
+.gt-section-head__title {
+  margin: 0;
+  font-size: var(--gt-font-size-xl);
+}
+
+.gt-summary {
+  display: flex;
+  align-items: center;
+  gap: var(--gt-space-4);
+  margin-bottom: var(--gt-space-5);
+}
+
+.gt-dl {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--gt-space-2) var(--gt-space-5);
+  margin: 0;
+}
+
+.gt-dl dt {
+  color: var(--gt-text-muted);
+  font-weight: var(--gt-font-weight-semibold);
+}
+
+.gt-dl dd {
+  margin: 0 0 var(--gt-space-3);
+}
+
+@media (min-width: 768px) {
+  .gt-dl {
+    grid-template-columns: 14rem 1fr;
+  }
+
+  .gt-dl dd {
+    margin: 0;
+  }
+}
+
+.gt-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
+  gap: var(--gt-space-4);
+  margin-bottom: var(--gt-space-5);
+}
+
+.gt-cards-grid__title {
+  margin: 0 0 var(--gt-space-2);
+  font-size: var(--gt-font-size-lg);
+}
+
+.gt-cards-grid__meta {
+  margin: 0 0 var(--gt-space-2);
+  color: var(--gt-text-muted);
+}
+
+.gt-actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gt-space-2);
+}
+
+.gt-actions-row--end {
+  justify-content: flex-end;
+}
+
+.gt-form-legend {
+  margin-bottom: var(--gt-space-4);
+  color: var(--gt-text-muted);
+}
+
+.gt-person-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--gt-space-2);
+  min-height: var(--gt-target-min);
+  color: var(--gt-text-link);
+  font-weight: var(--gt-font-weight-medium);
+}
+
+.gt-more {
+  max-width: 28rem;
+}
+
+.gt-more summary {
+  cursor: pointer;
+  min-height: var(--gt-target-min);
+}
+
+/* Ejercicios dentro de una rutina (HU-01). */
+.gt-ejercicios-rutina {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.gt-ejercicio-rutina {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--gt-space-3);
+  padding: var(--gt-space-3) 0;
+  border-bottom: var(--gt-border-width) solid var(--gt-border);
+}
+
+.gt-ejercicio-rutina:last-child {
+  border-bottom: 0;
+}
+
+.gt-ejercicio-rutina__pos {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  background: var(--gt-tint);
+  font-weight: var(--gt-font-weight-medium);
+}
+
+.gt-ejercicio-rutina__texto {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+.gt-ejercicio-rutina__meta {
+  display: block;
+  color: var(--gt-text-muted);
+}

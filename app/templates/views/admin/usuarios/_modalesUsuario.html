@@ -1,0 +1,11 @@
+{# Modales de confirmación compartidos por el listado y la edición de usuarios (uno por acción, reutilizado por fila). #}
+{% from "components/confirm_modal.html" import confirm_modal %}
+{{ confirm_modal(id='confirmar-desactivar', titulo='¿Desactivar usuario?',
+                 cuerpo='La persona no podrá iniciar sesión. Sus pacientes y sesiones se conservan. Puedes reactivar la cuenta cuando quieras.',
+                 confirmar_etiqueta='Desactivar', confirmar_estilo='danger') }}
+{{ confirm_modal(id='confirmar-reactivar', titulo='¿Reactivar usuario?',
+                 cuerpo='La persona podrá volver a iniciar sesión con su contraseña actual.',
+                 confirmar_etiqueta='Reactivar', confirmar_estilo='primary') }}
+{{ confirm_modal(id='confirmar-restablecer', titulo='¿Restablecer la contraseña?',
+                 cuerpo='Se creará una contraseña temporal y la actual dejará de funcionar. Se mostrará una sola vez.',
+                 confirmar_etiqueta='Restablecer', confirmar_estilo='primary') }}

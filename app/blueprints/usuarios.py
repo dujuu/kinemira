@@ -1,0 +1,246 @@
+"""Administracion de cuentas (solo Administrador)."""
+
+import logging
+from dataclasses import replace
+
+from flask import Blueprint, flash, make_response, redirect, render_template, request, url_for
+from flask_login import current_user, login_required
+
+from app import forms
+from app.auth import hash_password, roles_required
+from app.constants import MSG_GUARDADO_ERROR, MSG_REVISA, MSG_USUARIO_NO_ENCONTRADO
+from app.forms.usuarios import UsuarioEditarForm, UsuarioNuevoForm
+from app.repositories import get_repo
+from app.services import usuarios as servicio
+from app.services.usuarios import ParametrosListado
+from app.utils.web import sin_cache
+
+log = logging.getLogger(__name__)
+bp = Blueprint("usuarios", __name__, url_prefix="/usuarios")
+
+_PLANTILLA_LISTA = "views/admin/usuarios/listarUsuarios.html"
+_OPCIONES_ROL = (
+    {"valor": "Kinesiologo", "etiqueta": "Kinesiólogo", "descripcion": "Gestiona pacientes y sesiones."},
+    {"valor": "Administrador", "etiqueta": "Administrador", "descripcion": "Gestiona usuarios y ejercicios."},
+)
+
+
+def _url_listado(p, **cambios):
+    p = replace(p, **cambios)
+    valores = {"q": p.q, "rol": p.rol, "estado": p.estado, "orden": p.orden,
+               "pagina": "" if p.pagina == 1 else p.pagina}
+    return url_for("usuarios.listar", **{k: v for k, v in valores.items() if v not in ("", None)})
+
+
+def _url_orden(p, clave):
+    activo_asc = (p.clave, p.direccion) == (clave, "asc")
+    return _url_listado(p, pagina=1, orden=f"-{clave}" if activo_asc else clave)
+
+
+def _fila(u, yo, admins_activos):
+    es_admin_activo = u.get("rol") == "Administrador" and u.get("activo", True)
+    return {
+        "id": u["id"], "nombre": u.get("nombre_completo") or u.get("username"),
+        "username": u.get("username"), "rol": u.get("rol"), "activo": bool(u.get("activo", True)),
+        "ultimo_acceso": u.get("ultimo_acceso"), "es_propio": str(u["id"]) == yo,
+        "es_ultimo_admin": bool(es_admin_activo and admins_activos <= 1),
+    }
+
+
+def _contexto_listado():
+    repo = get_repo()
+    p = ParametrosListado.desde_args(request.args)
+    resultado = servicio.listar_usuarios(repo, p)
+    p = replace(p, pagina=resultado.pagina)
+    admins_activos = repo.contar_admins_activos()
+    yo = str(current_user.id)
+    n, total = resultado.pagina, resultado.paginas_total
+    return {
+        "filas": [_fila(u, yo, admins_activos) for u in resultado.usuarios],
+        "total": resultado.total, "q": p.q, "rol": p.rol, "estado": p.estado,
+        "orden": {"clave": p.clave, "dir": p.direccion},
+        "hay_filtros": bool(p.q or p.rol or p.estado),
+        "url_orden_nombre": _url_orden(p, "nombre"),
+        "url_orden_ultimo": _url_orden(p, "ultimo_acceso"),
+        "url_limpiar": url_for("usuarios.listar"),
+        "pagina": n, "paginas_total": total,
+        "paginas": [{"n": i, "url": _url_listado(p, pagina=i), "actual": i == n} for i in range(1, total + 1)],
+        "url_anterior": _url_listado(p, pagina=n - 1) if n > 1 else None,
+        "url_siguiente": _url_listado(p, pagina=n + 1) if n < total else None,
+    }
+
+
+def _contexto_listado_vacio():
+    return {
+        "filas": [], "total": 0, "q": "", "rol": "", "estado": "", "orden": {"clave": "", "dir": "asc"},
+        "hay_filtros": False, "url_orden_nombre": "#", "url_orden_ultimo": "#",
+        "url_limpiar": url_for("usuarios.listar"), "pagina": 1, "paginas_total": 1, "paginas": [],
+        "url_anterior": None, "url_siguiente": None, "error_carga": True,
+    }
+
+
+def _render_listado(clave_temporal=None, usuario_clave=None):
+    """Lista de usuarios; con ``clave_temporal`` la respuesta no se guarda en cache."""
+    status = 200
+    try:
+        contexto = _contexto_listado()
+    except Exception:
+        log.exception("Error al listar usuarios")
+        contexto = _contexto_listado_vacio()
+        if clave_temporal:
+            flash("La cuenta ya se actualizó, pero no pudimos mostrar la lista. Anota la contraseña temporal.", "warning")
+        else:
+            flash("No pudimos cargar los usuarios. Intenta de nuevo.", "danger")
+            status = 500
+    respuesta = make_response(render_template(
+        _PLANTILLA_LISTA, clave_temporal=clave_temporal, usuario_clave=usuario_clave, **contexto), status)
+    return sin_cache(respuesta) if clave_temporal else respuesta
+
+
+def _render_form(modo, valores, errores=None, usuario=None, status=200):
+    es_ultimo = bool(usuario) and servicio.es_admin_unico(get_repo(), usuario)
+    return render_template(
+        "views/admin/usuarios/formUsuario.html", modo=modo, valores=valores, errores=errores or {},
+        usuario=usuario, es_propio=bool(usuario) and str(usuario["id"]) == str(current_user.id),
+        es_ultimo_admin=es_ultimo, rol_bloqueado=es_ultimo, opciones_rol=list(_OPCIONES_ROL),
+    ), status
+
+
+def _usuario_o_aviso(id_usuario):
+    usuario = get_repo().get_usuario(id_usuario)
+    if usuario is None:
+        flash(MSG_USUARIO_NO_ENCONTRADO, "warning")
+    return usuario
+
+
+def _nombre(usuario):
+    return usuario.get("nombre_completo") or usuario.get("username")
+
+
+@bp.route("", methods=["GET"])
+@login_required
+@roles_required("Administrador")
+def listar():
+    return _render_listado()
+
+
+@bp.route("/nuevo", methods=["GET", "POST"])
+@login_required
+@roles_required("Administrador")
+def nuevo():
+    if request.method == "GET":
+        return _render_form("nuevo", {"nombre_completo": "", "username": "", "rol": ""})
+    form = UsuarioNuevoForm(request.form)
+    form.validate()
+    errores = forms.errores(form)
+    repo = get_repo()
+    if "username" not in errores and repo.username_existe(form.username.data):
+        errores["username"] = "Ese usuario ya existe. Elige otro."
+    valores = forms.valores(form)
+    if errores:
+        flash(MSG_REVISA, "danger")
+        return _render_form("nuevo", valores, errores, status=400)
+    nombre, username = form.nombre_completo.data, form.username.data
+    clave = servicio.contrasena_temporal_para(username)
+    try:
+        repo.crear_usuario(username, hash_password(clave), form.rol.data, nombre, debe_cambiar_password=True)
+    except Exception:
+        log.exception("Error al crear el usuario %s", username)
+        flash(MSG_GUARDADO_ERROR, "danger")
+        return _render_form("nuevo", valores, status=500)
+    flash(f"Usuario creado: {nombre}.", "success")
+    return _render_listado(clave_temporal=clave, usuario_clave=nombre)
+
+
+@bp.route("/<int:id_usuario>/editar", methods=["GET", "POST"])
+@login_required
+@roles_required("Administrador")
+def editar(id_usuario):
+    usuario = _usuario_o_aviso(id_usuario)
+    if usuario is None:
+        return redirect(url_for("usuarios.listar"))
+    if request.method == "GET":
+        return _render_form("editar", {"nombre_completo": usuario.get("nombre_completo") or "",
+                                       "username": usuario.get("username"), "rol": usuario.get("rol")},
+                            usuario=usuario)
+    datos = request.form.copy()
+    if not datos.get("rol"):
+        datos["rol"] = usuario.get("rol") or ""
+    form = UsuarioEditarForm(datos)
+    valores = {**forms.valores(form), "username": usuario.get("username")}
+    if not form.validate():
+        flash(MSG_REVISA, "danger")
+        return _render_form("editar", valores, forms.errores(form), usuario=usuario, status=400)
+    nombre, rol = form.nombre_completo.data, form.rol.data
+    if rol != "Administrador" and servicio.es_admin_unico(get_repo(), usuario):
+        flash("Debe quedar al menos un administrador activo.", "warning")
+        return redirect(url_for("usuarios.editar", id_usuario=id_usuario))
+    try:
+        get_repo().actualizar_usuario(id_usuario, nombre_completo=nombre, rol=rol)
+    except Exception:
+        log.exception("Error al editar el usuario %s", id_usuario)
+        flash(MSG_GUARDADO_ERROR, "danger")
+        return _render_form("editar", valores, usuario=usuario, status=500)
+    flash("Cambios guardados.", "success")
+    if str(id_usuario) == str(current_user.id) and rol != "Administrador":
+        return redirect(url_for("perfil.ver"))
+    return redirect(url_for("usuarios.listar"))
+
+
+def _cambiar_estado(id_usuario, activo, error_log):
+    try:
+        get_repo().set_activo(id_usuario, activo)
+    except Exception:
+        log.exception(error_log, id_usuario)
+        flash(MSG_GUARDADO_ERROR, "danger")
+        return False
+    return True
+
+
+@bp.route("/<int:id_usuario>/desactivar", methods=["POST"])
+@login_required
+@roles_required("Administrador")
+def desactivar(id_usuario):
+    usuario = _usuario_o_aviso(id_usuario)
+    if usuario is None:
+        return redirect(url_for("usuarios.listar"))
+    if str(id_usuario) == str(current_user.id):
+        flash("No puedes desactivar tu propia cuenta.", "warning")
+    elif servicio.es_admin_unico(get_repo(), usuario):
+        flash("No puedes desactivar al único administrador activo.", "warning")
+    elif _cambiar_estado(id_usuario, False, "Error al desactivar el usuario %s"):
+        flash(f"Usuario desactivado: {_nombre(usuario)}.", "success")
+    return redirect(url_for("usuarios.listar"))
+
+
+@bp.route("/<int:id_usuario>/reactivar", methods=["POST"])
+@login_required
+@roles_required("Administrador")
+def reactivar(id_usuario):
+    usuario = _usuario_o_aviso(id_usuario)
+    if usuario is None:
+        return redirect(url_for("usuarios.listar"))
+    if _cambiar_estado(id_usuario, True, "Error al reactivar el usuario %s"):
+        flash(f"Usuario reactivado: {_nombre(usuario)}.", "success")
+    return redirect(url_for("usuarios.listar"))
+
+
+@bp.route("/<int:id_usuario>/restablecer", methods=["POST"])
+@login_required
+@roles_required("Administrador")
+def restablecer(id_usuario):
+    usuario = _usuario_o_aviso(id_usuario)
+    if usuario is None:
+        return redirect(url_for("usuarios.listar"))
+    if str(id_usuario) == str(current_user.id):
+        flash("Para cambiar tu contraseña ve a Mi perfil.", "warning")
+        return redirect(url_for("usuarios.listar"))
+    clave = servicio.contrasena_temporal_para(usuario.get("username"))
+    try:
+        get_repo().actualizar_password(id_usuario, hash_password(clave), debe_cambiar=True)
+    except Exception:
+        log.exception("Error al restablecer la contrasena del usuario %s", id_usuario)
+        flash("No pudimos restablecer la contraseña. No se hizo ningún cambio.", "danger")
+        return redirect(url_for("usuarios.listar"))
+    flash(f"Contraseña restablecida para {_nombre(usuario)}.", "success")
+    return _render_listado(clave_temporal=clave, usuario_clave=_nombre(usuario))

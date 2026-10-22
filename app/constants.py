@@ -1,0 +1,40 @@
+"""Constantes de dominio y mensajes de usuario compartidos por la aplicacion.
+
+No importa Flask ni la app: se puede usar desde formularios, servicios y tests.
+"""
+
+ROLES = ("Administrador", "Kinesiologo")
+ROL_POR_PARAMETRO = {"administrador": "Administrador", "kinesiologo": "Kinesiologo"}
+
+GENEROS = (("femenino", "Femenino"), ("masculino", "Masculino"))
+EVALUACIONES = ("No logrado", "Medianamente logrado", "Cumple las expectativas")
+OBJETIVOS_RUTINA = (
+    ("salud", "Mejorar la salud física"),
+    ("fuerza", "Aumentar la fuerza muscular"),
+    ("flexibilidad", "Mejorar la flexibilidad"),
+)
+# Movimientos que el motor de visión sabe evaluar (claves de app/functions.EJERCICIOS_VALIDOS, sin
+# la de depuración «dibujar_articulaciones»); un test comprueba que no se desalineen.
+EJERCICIOS_CAMARA = (
+    ("squat", "Sentadilla"),
+    ("pushup", "Flexión de brazos"),
+    ("sit_to_stand", "Sentarse y pararse (sit-to-stand)"),
+    ("knee_extension", "Extensión de rodilla sentado"),
+)
+PESTANAS_FICHA = ("datos", "sesiones", "rutinas")
+
+LARGO_NOMBRE = 100
+POR_PAGINA = 10
+PESO_RANGO = (20, 300)
+ESTATURA_RANGO = (1.0, 2.2)
+ANIO_NACIMIENTO_MINIMO = 1900
+
+MSG_REVISA = "Revisa los campos marcados."
+MSG_CARGA_ERROR = "No pudimos cargar la información. Intenta de nuevo."
+MSG_GUARDADO_ERROR = "No pudimos guardar los cambios. Intenta de nuevo."
+MSG_CREDENCIALES = "Usuario o contraseña incorrectos."
+MSG_CUENTA_DESACTIVADA = "Tu cuenta está desactivada. Contacta a un administrador."
+MSG_ROL_INVALIDO = "Tu cuenta no tiene un rol válido. Contacta a un administrador."
+MSG_LOGIN_ERROR = "No pudimos iniciar tu sesión. Intenta de nuevo en un momento."
+MSG_PASSWORD_TEMPORAL = "Tu contraseña es temporal. Cámbiala para continuar."
+MSG_USUARIO_NO_ENCONTRADO = "No encontramos a ese usuario."
