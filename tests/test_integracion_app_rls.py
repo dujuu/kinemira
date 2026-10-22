@@ -8,7 +8,7 @@ Requiere `supabase start` y SUPABASE_TEST_SERVICE_KEY, SUPABASE_TEST_ANON_KEY y 
 
 import logging
 import os
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 
 import httpx
 import pytest
@@ -262,3 +262,37 @@ def test_la_consulta_de_cada_peticion_lleva_la_identidad_y_sin_identidad_no_hay_
     with flask_app.test_request_context():                               # sin sesion: como anon, sin ningun permiso
         with pytest.raises(APIError):
             get_repo().listar_ejercicios(None, None)
+
+
+def test_evolucion_observaciones_y_ajuste_del_plan_con_la_app_real(cuentas):
+    kine = entrar("kine")
+    kine.post("/pacientes/nuevo", data=PACIENTE)
+    pid = uno("Pacientes", "nombre_completo=eq.Paciente APP HU30")["id_paciente"]
+    ej = servicio("GET", "Ejercicios?select=id&limit=1").json()[0]["id"]
+    capsula = servicio("POST", "Capsulas", json={"fk_id_usuario": cuentas["kine"]["id"], "nombre": "Capsula APP HU30", "objetivo": "salud"}).json()[0]
+    servicio("POST", "CapsulaEjercicios", json={"fk_id_capsula": capsula["id"], "fk_id_ejercicio": ej, "orden": 10, "series": 1, "cantidad": 5})
+    hoy = formato.hoy()
+    assert kine.post(f"/paciente/{pid}/programa", data={"fkIdCapsula": str(capsula["id"]), "fechaInicio": (hoy - timedelta(days=3)).isoformat(),
+                                                       "fechaTermino": (hoy + timedelta(days=30)).isoformat(), "frecuenciaSemanal": "3"}).status_code == 302
+    for dias, reps in ((3, 6), (2, 6), (1, 11)):                  # tres sesiones medidas: ya hay tendencia
+        fin = (datetime.now(timezone.utc) - timedelta(days=dias, hours=1)).isoformat()
+        servicio("POST", "Registros", json={"fk_id_paciente": pid, "fk_id_ejercicio": ej, "fk_id_capsula": capsula["id"], "medicion": "camara",
+                                            "modo": "autoguiado", "repeticiones": reps, "finalizado_en": fin, "iniciado_en": fin})
+
+    t = kine.get(f"/paciente/{pid}?pestana=evolucion").data.decode()
+    assert "Mejoró respecto de las sesiones anteriores" in t and "Capsula APP HU30" in t
+
+    assert kine.post(f"/paciente/{pid}/observaciones", data={"texto": "Más firme al pararse"}).status_code == 302
+    assert "Más firme al pararse" in kine.get(f"/paciente/{pid}?pestana=evolucion").data.decode()
+    assert uno("Observaciones", f"fk_id_paciente=eq.{pid}")["fecha"] == hoy.isoformat()
+
+    r = kine.post(f"/paciente/{pid}/programa/ajustar")
+    assert r.status_code == 302 and r.headers["Location"].endswith("/editar")
+    filas = servicio("GET", f"AsignacionesCapsula?fk_id_paciente=eq.{pid}&order=fecha_inicio").json()
+    assert len(filas) == 2 and filas[0]["fecha_termino"] == hoy.isoformat() and filas[1]["fecha_inicio"] == (hoy + timedelta(days=1)).isoformat()
+    assert kine.get(r.headers["Location"]).status_code == 200                          # la copia se puede editar
+    assert len(servicio("GET", f"Registros?fk_id_paciente=eq.{pid}&fk_id_capsula=eq.{capsula['id']}").json()) == 3
+
+    otro = entrar("otro")
+    assert otro.get(f"/paciente/{pid}?pestana=evolucion").status_code == 403
+    assert otro.post(f"/paciente/{pid}/observaciones", data={"texto": "x"}).status_code == 403

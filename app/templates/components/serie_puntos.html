@@ -1,0 +1,14 @@
+{#
+  Grafico de puntos de una serie (HU-23), en SVG del servidor: sin script ni biblioteca. Une los datos REALES con una linea (si hay
+  mas de uno); no dibuja una linea de tendencia. La misma informacion va en una tabla, para quien no ve el grafico.
+  grafico viene de services/evolucion.py (puntos ya en coordenadas); descripcion es el texto para lectores de pantalla.
+#}
+{% macro serie_puntos(grafico, descripcion) %}
+{% if grafico %}
+<svg class="gt-serie" viewBox="0 0 {{ grafico.ancho }} {{ grafico.alto }}" width="{{ grafico.ancho }}" height="{{ grafico.alto }}" role="img" aria-label="{{ descripcion }}">
+  <line class="gt-serie__eje" x1="14" y1="{{ grafico.alto - 14 }}" x2="{{ grafico.ancho - 14 }}" y2="{{ grafico.alto - 14 }}"/>
+  {% if grafico.une %}<polyline class="gt-serie__linea" points="{{ grafico.linea }}"/>{% endif %}
+  {% for p in grafico.puntos %}<circle class="gt-serie__punto" cx="{{ p.x }}" cy="{{ p.y }}" r="5"/>{% endfor %}
+</svg>
+{% endif %}
+{% endmacro %}

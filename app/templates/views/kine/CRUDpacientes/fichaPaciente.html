@@ -30,7 +30,7 @@
   {%- endif -%}
 {%- endmacro %}
 
-{% block title %}{{ paciente.nombre_completo }}: {{ {'sesiones': 'Sesiones', 'rutinas': 'Rutinas', 'programa': 'Programa', 'historial': 'Historial'}.get(pestana, 'Datos') }}{% endblock %}
+{% block title %}{{ paciente.nombre_completo }}: {{ {'sesiones': 'Sesiones', 'rutinas': 'Rutinas', 'programa': 'Programa', 'historial': 'Historial', 'evolucion': 'Evolución'}.get(pestana, 'Datos') }}{% endblock %}
 
 {% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/paciente.css') }}">{% endblock %}
 
@@ -60,7 +60,7 @@
 
   <nav aria-label="Secciones de la ficha de {{ nombre }}">
     <ul class="gt-tabs">
-      {% for clave, etiqueta, cantidad in [('datos', 'Datos', none), ('sesiones', 'Sesiones', sesiones|length), ('rutinas', 'Rutinas', rutinas|length), ('programa', 'Programa', none), ('historial', 'Historial', none)] %}
+      {% for clave, etiqueta, cantidad in [('datos', 'Datos', none), ('sesiones', 'Sesiones', sesiones|length), ('rutinas', 'Rutinas', rutinas|length), ('programa', 'Programa', none), ('evolucion', 'Evolución', none), ('historial', 'Historial', none)] %}
       <li class="gt-tabs__item">
         <a class="gt-tabs__link" href="{{ url_for('pacientes.ficha', id_paciente=id_p, pestana=clave) }}"{% if pestana == clave %} aria-current="page"{% endif %}>{{ etiqueta }}{% if cantidad is not none and not error_carga %} ({{ cantidad }}){% endif %}</a>
       </li>
@@ -213,6 +213,9 @@
     {% endif %}
   </section>
 
+  {% elif pestana == 'evolucion' %}
+  {% include "views/kine/CRUDpacientes/_evolucion.html" %}
+
   {% elif pestana == 'sesiones' %}
   <section aria-labelledby="titulo-pestana">
     <div class="gt-section-head">
@@ -309,6 +312,10 @@
                  confirmar_etiqueta='Terminar hoy', confirmar_estilo='danger') }}
 {{ confirm_modal(id='confirmar-quitar-programa', titulo='¿Quitar la asignación?', cuerpo='Aún no empieza: no hay datos que perder.',
                  confirmar_etiqueta='Quitar', confirmar_estilo='danger') }}
+{% endif %}
+{% if pestana == 'evolucion' %}
+{{ confirm_modal(id='confirmar-ajustar-plan', titulo='¿Ajustar el plan?', cuerpo='Se crea una copia de la cápsula vigente para que la edites y rige desde mañana. La cápsula actual termina hoy y queda en el historial con todo lo que el paciente hizo.',
+                 confirmar_etiqueta='Crear la copia y editarla', confirmar_estilo='primary') }}
 {% endif %}
 {% if pestana == 'sesiones' %}
 {{ confirm_modal(id='confirmar-eliminar-sesion', titulo='¿Eliminar la sesión?', cuerpo='Esta acción no se puede deshacer.',

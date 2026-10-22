@@ -62,6 +62,8 @@ CASOS = [
     ("programa.generar_acceso", {"id_paciente": 1}, "kinea", {}),
     ("programa.revocar_acceso", {"id_paciente": 1}, "kinea", {}),
     ("programa.voz", {"id_paciente": 1}, "kinea", {"activa": "0"}),
+    ("seguimiento.observar", {"id_paciente": 1}, "kinea", {"texto": "Mejor equilibrio"}),
+    ("seguimiento.ajustar", {"id_paciente": 1}, "kinea", {}),
     ("ingreso.formulario", {}, None, {"codigo": "ABCDE-FGHJK"}),
     ("ingreso.enlace", {"codigo": "ABCDEFGHJK"}, None, {}),
     ("mi.salir", {}, None, {}),

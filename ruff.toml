@@ -13,3 +13,4 @@ select = ["E4", "E7", "E9", "F", "B006", "B008", "B904", "S102", "S307", "S506"]
 # El fixture `mundo` se reutiliza importandolo de otra prueba (asi pytest lo encuentra); ruff lo ve como redefinicion.
 "tests/test_accesibilidad_paciente.py" = ["F811"]
 "tests/test_guia_servidor.py" = ["F811"]
+"tests/test_seguimiento.py" = ["F811"]

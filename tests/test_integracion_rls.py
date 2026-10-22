@@ -276,3 +276,63 @@ def test_ninguna_identidad_puede_leer_la_contrasena_de_nadie(mundo, quien):
 def test_nadie_con_identidad_de_usuario_cambia_cuentas(mundo):
     for quien in ("como_k1", "como_p1", "como_admin"):
         assert mundo[quien].pedir("PATCH", f"Usuarios?id=eq.{mundo['k2']['id']}", json={"nombre_completo": "x"}).status_code in (401, 403)
+
+
+# ------------------------------------------------------------------------------ observaciones y ajuste (HU-25)
+def test_las_observaciones_son_del_kinesiologo_de_su_paciente(mundo):
+    k1, k2 = mundo["como_k1"], mundo["como_k2"]
+    p1 = mundo["p1"]["id_paciente"]
+    ok = k1.pedir("POST", "Observaciones", json={"fk_id_paciente": p1, "fk_id_usuario": mundo["k1"]["id"], "texto": "Mejora el equilibrio"})
+    assert ok.status_code == 201 and ok.json()[0]["texto"] == "Mejora el equilibrio"
+    assert [o["texto"] for o in k1.ver(f"Observaciones?fk_id_paciente=eq.{p1}")] == ["Mejora el equilibrio"]
+    for ajeno in (mundo["como_k2"], mundo["como_admin"], mundo["como_p1"]):
+        assert ajeno.ver(f"Observaciones?fk_id_paciente=eq.{p1}") in ([], None)                # ni las ve
+    # no se anota sobre un paciente ajeno ni a nombre de otro
+    assert denegado(k2.pedir("POST", "Observaciones", json={"fk_id_paciente": p1, "fk_id_usuario": mundo["k2"]["id"], "texto": "x"}))
+    assert denegado(k1.pedir("POST", "Observaciones", json={"fk_id_paciente": p1, "fk_id_usuario": mundo["k2"]["id"], "texto": "x"}))
+    assert denegado(mundo["como_p1"].pedir("POST", "Observaciones", json={"fk_id_paciente": p1, "fk_id_usuario": mundo["u1"]["id"], "texto": "x"}))
+    # y son un registro: no se editan ni se borran con una identidad de usuario
+    assert denegado(k1.pedir("PATCH", f"Observaciones?fk_id_paciente=eq.{p1}", json={"texto": "otra cosa"}))
+    assert denegado(k1.pedir("DELETE", f"Observaciones?fk_id_paciente=eq.{p1}"))
+    assert servicio("GET", f"Observaciones?fk_id_paciente=eq.{p1}&select=texto").json() == [{"texto": "Mejora el equilibrio"}]
+
+
+def test_una_observacion_vacia_o_enorme_la_rechaza_la_base(mundo):
+    k1 = mundo["como_k1"]
+    for texto in ("   ", "x" * 1001):
+        assert k1.pedir("POST", "Observaciones", json={"fk_id_paciente": mundo["p1"]["id_paciente"],
+                                                       "fk_id_usuario": mundo["k1"]["id"], "texto": texto}).status_code == 400
+
+
+def test_ajustar_el_plan_es_atomico_y_no_toca_el_historial(mundo):
+    from datetime import date, timedelta
+    hoy = date.today()
+    k1 = mundo["como_k1"]
+    asig = _crear("AsignacionesCapsula", {"fk_id_capsula": mundo["c1"]["id"], "fk_id_paciente": mundo["p2"]["id_paciente"],
+                                          "fecha_inicio": "2026-01-01", "fecha_termino": "2099-12-31", "creado_por": mundo["k2"]["id"]})
+    # el kinesiologo 1 no puede ajustar el plan de un paciente ajeno (ni con su propia capsula)
+    ajeno = k1.pedir("POST", "rpc/ajustar_plan", json={"p_asignacion": asig["id"], "p_usuario": mundo["k1"]["id"], "p_nombre": "robo HU30",
+                                                       "p_hoy": hoy.isoformat()})
+    assert ajeno.status_code >= 400
+    assert servicio("GET", f"AsignacionesCapsula?id=eq.{asig['id']}").json()[0]["fecha_termino"] == "2099-12-31"
+    assert servicio("GET", "Capsulas?nombre=eq.robo HU30").json() == []                      # tampoco quedo la copia a medias
+    servicio("DELETE", f"AsignacionesCapsula?id=eq.{asig['id']}")
+
+    vigente = servicio("GET", f"AsignacionesCapsula?fk_id_paciente=eq.{mundo['p1']['id_paciente']}&select=*").json()[0]
+    r = k1.pedir("POST", "rpc/ajustar_plan", json={"p_asignacion": vigente["id"], "p_usuario": mundo["k1"]["id"],
+                                                   "p_nombre": "Capsula K1 HU30 (ajuste)", "p_hoy": hoy.isoformat()})
+    assert r.status_code == 200, r.text
+    nuevo = r.json()[0]
+    filas = servicio("GET", f"AsignacionesCapsula?fk_id_paciente=eq.{mundo['p1']['id_paciente']}&order=fecha_inicio").json()
+    assert [f["fk_id_capsula"] for f in filas] == [mundo["c1"]["id"], nuevo["id_capsula"]]
+    assert filas[0]["fecha_termino"] == hoy.isoformat()                                      # la vieja termina hoy y SIGUE ahi
+    assert filas[1]["fecha_inicio"] == (hoy + timedelta(days=1)).isoformat()
+    items = servicio("GET", f"CapsulaEjercicios?fk_id_capsula=eq.{nuevo['id_capsula']}").json()
+    assert len(items) == 1                                                                   # la copia trae los ejercicios
+    assert servicio("GET", f"CapsulaEjercicios?fk_id_capsula=eq.{mundo['c1']['id']}").json()   # y la original queda intacta
+    # un registro de lo que hizo bajo el plan anterior sigue apuntando a el
+    assert servicio("GET", f"Registros?fk_id_paciente=eq.{mundo['p1']['id_paciente']}&select=id").json()
+    # ya no hay una asignacion vigente que ajustar con la fecha de hoy... salvo la nueva (desde manana): ajustar hoy otra vez falla limpio
+    otra = k1.pedir("POST", "rpc/ajustar_plan", json={"p_asignacion": vigente["id"], "p_usuario": mundo["k1"]["id"],
+                                                      "p_nombre": "otra HU30", "p_hoy": (hoy + timedelta(days=400)).isoformat()})
+    assert otra.status_code >= 400

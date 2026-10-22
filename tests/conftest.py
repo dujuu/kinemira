@@ -345,7 +345,26 @@ def _duplicar_capsula(fake, p):
     return nueva["id"]
 
 
-_FUNCIONES_SQL = {"guardar_capsula": _guardar_capsula, "duplicar_capsula": _duplicar_capsula}
+def _ajustar_plan(fake, p):
+    """Emula public.ajustar_plan: copia la capsula, cierra la asignacion vieja hoy y asigna la copia desde manana."""
+    from datetime import date, timedelta
+    asignaciones = fake.db.setdefault("AsignacionesCapsula", [])
+    hoy = date.fromisoformat(p["p_hoy"])
+    a = next((x for x in asignaciones if x["id"] == p["p_asignacion"]), None)
+    if a is None or not (date.fromisoformat(str(a["fecha_inicio"])) <= hoy <= date.fromisoformat(str(a["fecha_termino"]))):
+        raise Exception("P0002 La asignación no está vigente")
+    nueva_capsula = _duplicar_capsula(fake, {"p_id": a["fk_id_capsula"], "p_usuario": p["p_usuario"], "p_nombre": p["p_nombre"]})
+    inicio = hoy + timedelta(days=1)
+    termino = max(date.fromisoformat(str(a["fecha_termino"])), inicio + timedelta(days=6))
+    a["fecha_termino"] = hoy.isoformat()
+    nueva = {"id": max(x["id"] for x in asignaciones) + 1, "fk_id_capsula": nueva_capsula, "fk_id_paciente": a["fk_id_paciente"],
+             "fecha_inicio": inicio.isoformat(), "fecha_termino": termino.isoformat(), "frecuencia_semanal": a["frecuencia_semanal"],
+             "creado_por": p["p_usuario"]}
+    asignaciones.append(nueva)
+    return {"id_capsula": nueva_capsula, "id_asignacion": nueva["id"]}
+
+
+_FUNCIONES_SQL = {"guardar_capsula": _guardar_capsula, "duplicar_capsula": _duplicar_capsula, "ajustar_plan": _ajustar_plan}
 
 
 def crear_usuario(fake_db, username, password=None, rol="Kinesiologo", nombre="Usuario Prueba",
