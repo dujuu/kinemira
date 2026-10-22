@@ -902,6 +902,8 @@
   if (navigator.mediaDevices.addEventListener) {
     navigator.mediaDevices.addEventListener("devicechange", listarCamaras);
   }
-  window.addEventListener("beforeunload", detener);
+  // Al cerrar la pestaña no se pide el acuse (la página se va antes de que llegue): se corta la
+  // conexión y el servidor guarda lo realizado como «desconexion», siempre igual.
+  window.addEventListener("beforeunload", cerrarLocal);
   listarCamaras();
 })();

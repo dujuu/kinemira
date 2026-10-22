@@ -740,3 +740,17 @@ el cliente. Ahora la evaluación nace de un ejercicio de la rutina y el servidor
   `repeticiones_incompletas` de HU-04 queda casi siempre en 0).
 - **Tiempo:** la batería completa del motor (videos + sintéticas + unitarias) tarda 51 s en local;
   los videos, 43 s en el CI.
+
+## [2026-10-22] HU-04 (cierre): verificación en navegador real
+- **Cerrar la pestaña** (`beforeunload`) ya no intenta esperar el acuse: corta la conexión y el
+  servidor guarda como `desconexion`, siempre igual.
+- **Arnés de punta a punta** `tests/e2e/` (Playwright con el Chrome instalado, sin descargar
+  navegadores): cámara falsa que reproduce `squat2.mp4` (escalado a 640x480 sin deformar), la
+  app real con gunicorn y la base local. Se activa con `E2E=1 pytest tests/e2e`; dependencias en
+  `requirements-e2e.txt`; no corre en el CI.
+- **Resultado (Chrome 154):** Detener muestra «Resultado guardado (N repeticiones)» y deja un
+  registro `finalizada` con las mismas N repeticiones; cerrar la pestaña tras contar deja un
+  registro `desconexion`. Quedan además cubiertos el token, el canal y la base reales.
+- Hallazgo del arnés: la política de seguridad de la app prohíbe evaluar texto como código, así
+  que las esperas se hacen desde Python (no con `wait_for_function`).
+- Suite: 635 pasan (4 `xfail` del hallazgo de HT-03), ruff limpio.
