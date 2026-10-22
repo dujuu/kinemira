@@ -27,7 +27,7 @@ log = logging.getLogger(__name__)
 # su logo basta con fijar "logo" (y "favicon") aqui o en app.config["BRAND"].
 # --------------------------------------------------------------------------
 BRAND_DEFAULT = {
-    "nombre": "Adult-Trainer",
+    "nombre": "Kinemira",
     "logo": None,
     "favicon": None,
     "sitio_url": "https://www.hogardecristo.cl/",

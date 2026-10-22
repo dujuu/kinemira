@@ -1,6 +1,6 @@
 /*
  * Captura de cámara en el navegador para la retroalimentación en tiempo
- * real de Adult-Trainer.
+ * real de Kinemira.
  *
  * ARQUITECTURA: getUserMedia() es la API estándar del navegador para
  * acceder a la cámara — funciona igual en Windows, Linux y macOS sin

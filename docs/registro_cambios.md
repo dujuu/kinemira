@@ -1,9 +1,9 @@
-# Registro de cambios — Adult-Trainer
+# Registro de cambios — Kinemira
 
 Bitácora de cada mejora implementada sobre el código original (rama
 `main`, commit `01e7b5a`), para sustentar el informe de esta etapa del
 proyecto. Cada entrada indica: qué problema del diagnóstico resuelve
-(ver `informe_estado_adult_trainer.md`), qué se cambió, en qué archivos,
+(ver `informe_estado_kinemira.md`), qué se cambió, en qué archivos,
 y cómo se verificó.
 
 Formato de cada entrada:
@@ -257,7 +257,7 @@ Formato de cada entrada:
 ## [2026-07-29] Nueva postura terapéutica: sentarse y pararse (sit-to-stand)
 - Problema que resuelve: pedido explícito de Juan de agregar otra postura terapéutica reusando lo ya implementado (no un mecanismo nuevo), previa investigación de respaldo bibliográfico — no una postura inventada.
 - Respaldo bibliográfico (por qué esta postura y no otra):
-  - Es uno de los ejercicios de fuerza/equilibrio del **Programa de Ejercicios Otago** (Otago Exercise Programme), el protocolo de prevención de caídas en adultos mayores que **SENAMA promueve activamente en Chile** (junto con Vivifrail) — mismo público objetivo que Adult-Trainer.
+  - Es uno de los ejercicios de fuerza/equilibrio del **Programa de Ejercicios Otago** (Otago Exercise Programme), el protocolo de prevención de caídas en adultos mayores que **SENAMA promueve activamente en Chile** (junto con Vivifrail) — mismo público objetivo que Kinemira.
   - Es también el movimiento del **"30-second chair stand test"**, parte del Short Physical Performance Battery / Senior Fitness Test (Rikli & Jones), la prueba clínica estándar de fuerza funcional de tren inferior en geriatría: se cuentan ciclos completos sentado→de pie→sentado en 30 segundos.
   - La estimación de pose 2D para este movimiento específico en adultos mayores ya está validada en la literatura reciente: **Hwang et al., "Sit-to-Stand Power From 2D Pose Estimation as an Indicator of Muscle Strength in Older Adults", Journal of Cachexia, Sarcopenia and Muscle (2026), DOI 10.1002/jcsm.70208** — ICC de 0.83-0.89 en los ángulos articulares (cadera/rodilla/tobillo) y 0.94 en la potencia pico, contra una referencia clínica, en adultos mayores reales.
 - Por qué esta postura en particular encaja con "lo que ya tenemos": usa exactamente los mismos landmarks y el mismo ángulo de cadera (ley de cosenos sobre hombro-cadera-rodilla-tobillo) que ya calcula `_procesar_squat` — es el mismo movimiento articular, solo que el ciclo arranca sentado (cadera muy flexionada) en vez de de pie, así que se pudo reusar toda la arquitectura existente (L1 filtro, L2 calidad, L3 asimetría, L5/L6 máquina de estados, `_direccion_sugerida`) sin construir nada nuevo.
@@ -343,7 +343,7 @@ Formato de cada entrada:
 - Verificación: se comprobó primero que la URL versionada `/1/` entrega el
   mismo modelo que `/latest/` (mismo SHA-256), para que fijarla no cambiara
   nada. Reconstrucción completa de la imagen desde cero con
-  `docker build -t adult-trainer:pinned .` → exit 0. Dentro de la imagen
+  `docker build -t kinemira:pinned .` → exit 0. Dentro de la imagen
   resultante: Python 3.12.13, mediapipe 0.10.35, OpenCV 5.0.0, NumPy 2.5.1 y
   el modelo con el checksum esperado — idénticos a los del entorno local y a
   los de la imagen previa, o sea que congelar no alteró el comportamiento
@@ -470,7 +470,7 @@ workflow ya corre y pasa en GitHub.
 - Pendiente del cliente: logo y favicon (`brand.logo`/`brand.favicon` en `None`
   hasta que los entregue). `TerminosYCondiciones.txt` nombra a SENAMA como parte
   de la exigencia de privacidad de 2023: es texto legal y no se modifica sin el
-  cliente. `docs/Adult-Trainer_Contexto_Equipo.pdf` es la versión PDF del documento
+  cliente. `docs/Kinemira_Contexto_Equipo.pdf` es la versión PDF del documento
   de contexto y sigue con el texto anterior hasta regenerarla.
 
 ## 2026-10-21 — CSP estricta: sin estilos en línea ni recursos externos
@@ -771,3 +771,10 @@ el cliente. Ahora la evaluación nace de un ejercicio de la rutina y el servidor
   repeticiones. **Hallazgo:** el motor arma el conteo por *cuadros*, no por tiempo
   (`POSTURA_FRAMES_ESTABLES = 8`): con la mitad de los cuadros no llega a armar ni una vez.
 - **Pendiente:** contrastar con una conexión domiciliaria real (criterio de HT-27).
+
+## [2026-10-22] Cambio de nombre: Adult-Trainer pasa a llamarse Kinemira
+- Se reemplazó el nombre en el código, la configuración (Docker, CI, compose), el README, los
+  comentarios y estos documentos; el repositorio de GitHub pasó a `dujuu/kinemira` (GitHub
+  redirige los enlaces antiguos). Las entradas anteriores de esta bitácora se reescribieron con
+  el nombre nuevo, aunque en su fecha el proyecto aún se llamaba Adult-Trainer.
+- Se conserva «GerontoApp-Modular», que es el nombre de la carpeta y del código original de 2023.

@@ -1,4 +1,4 @@
-"""Aplicacion Adult-Trainer: fabrica de la app Flask y registro de modulos.
+"""Aplicacion Kinemira: fabrica de la app Flask y registro de modulos.
 
 La configuracion se valida al arrancar (app/settings.py) desde variables de
 entorno o .env (no versionado; ver .env.example).

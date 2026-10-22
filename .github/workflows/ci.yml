@@ -114,14 +114,14 @@ jobs:
         with:
           context: .
           load: true
-          tags: adult-trainer:ci
+          tags: kinemira:ci
           cache-from: type=gha
           cache-to: type=gha,mode=max
       - name: El motor de visión carga dentro de la imagen (modelo y librerías nativas)
-        run: docker run --rm $CONFIG_HUMO adult-trainer:ci python -c "from app.functions import EjercicioSession; EjercicioSession('squat').cerrar()"
+        run: docker run --rm $CONFIG_HUMO kinemira:ci python -c "from app.functions import EjercicioSession; EjercicioSession('squat').cerrar()"
       - name: La aplicación arranca y responde
         run: |
-          docker run -d --name app -p 5000:5000 $CONFIG_HUMO adult-trainer:ci
+          docker run -d --name app -p 5000:5000 $CONFIG_HUMO kinemira:ci
           curl --fail --silent --show-error --retry 15 --retry-all-errors --retry-delay 2 \
             -o /dev/null -w "GET /login -> %{http_code}\n" http://127.0.0.1:5000/login
       - if: failure()
