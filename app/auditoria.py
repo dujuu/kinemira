@@ -149,7 +149,7 @@ def registrar(evento):
     log.info("accion=%s usuario=%s paciente=%s resultado=%s estado=%s ip=%s",
              evento["accion"], evento["username"], evento["paciente_id"],
              evento["resultado"], evento["estado_http"], evento["ip"])
-    get_repo().registrar_auditoria(evento)
+    get_repo().como_servicio().registrar_auditoria(evento)     # la auditoria no depende de los permisos de quien actua
 
 
 def register_auditoria(app):

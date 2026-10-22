@@ -151,7 +151,7 @@ def _guardar_sesion(sid, motivo):
         if contexto.get("guardada"):
             return True, resumen.repeticiones
         try:
-            fila, creado = registros.guardar(get_repo(), contexto, resumen, motivo)
+            fila, creado = registros.guardar(get_repo().como_servicio(), contexto, resumen, motivo)   # el token firmado ya dijo de quien es
         except Exception:
             log.exception("No se pudo guardar el resultado de la evaluacion (sesion %s)",
                           contexto.get("sesion_camara"))
@@ -161,7 +161,7 @@ def _guardar_sesion(sid, motivo):
         contexto["guardada"] = True
         if creado:
             try:
-                repo = get_repo()
+                repo = get_repo().como_servicio()
                 repo.registrar_auditoria({
                     "usuario_id": contexto["usuario"], "username": contexto.get("username"),
                     "rol": contexto.get("rol"), "accion": "evaluacion.guardada", "metodo": "WS",

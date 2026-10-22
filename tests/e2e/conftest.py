@@ -67,7 +67,8 @@ def servidor():
     puerto = _puerto_libre()
     # tests/conftest.py fija claves de mentira en el entorno; la app real debe leer el .env.
     entorno = {k: v for k, v in os.environ.items()
-               if k not in ("FLASK_SECRET_KEY", "SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY")}
+               if k not in ("FLASK_SECRET_KEY", "SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY", "SUPABASE_ANON_KEY",
+                            "SUPABASE_JWT_SECRET", "PASSWORD_SCRYPT_N")}
     proceso = subprocess.Popen(
         [sys.executable, "-m", "gunicorn", "--worker-class", "gthread", "--workers", "1",
          "--threads", "50", "--bind", f"127.0.0.1:{puerto}", "app:app"],

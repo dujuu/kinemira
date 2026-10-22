@@ -34,7 +34,7 @@ def _resolver(codigo_escrito):
     codigo = acceso.normalizar(codigo_escrito)
     if codigo is None:
         return None
-    repo = get_repo()
+    repo = get_repo().como_servicio()      # aun no hay identidad: el codigo es lo que la establece
     fila = repo.get_acceso_por_huella(acceso.huella(codigo, current_app.secret_key))
     if not acceso.esta_vigente(fila, datetime.now(timezone.utc)):
         return None
@@ -65,7 +65,7 @@ def _entrar(codigo_escrito, plantilla_error, **contexto_error):
     # siguen en modo estricto.
     session.permanent = True
     try:
-        get_repo().registrar_uso_de_acceso(fila["id"])
+        get_repo().como_servicio().registrar_uso_de_acceso(fila["id"])
     except Exception:
         log.warning("No se pudo registrar el uso del acceso %s", fila.get("id"))
     marcar_paciente(paciente["id_paciente"])

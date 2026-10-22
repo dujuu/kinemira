@@ -23,6 +23,10 @@ class Settings(BaseSettings):
     flask_secret_key: SecretStr = Field(min_length=32)
     supabase_url: str
     supabase_service_role_key: SecretStr
+    # HU-30: el servidor firma por peticion un JWT con la identidad de quien la hace (HS256 con el secreto JWT del proyecto:
+    # `supabase status` -> JWT_SECRET) y consulta con la llave anon, que no da acceso a nada por si sola.
+    supabase_anon_key: SecretStr
+    supabase_jwt_secret: SecretStr = Field(min_length=32)
 
     # Servidor
     flask_debug: bool = False

@@ -63,7 +63,7 @@ def responder_paso(modo):
     datos = _json()
     token = datos.get("token")
     try:
-        fila, creado = sesion_capsula.registrar_sin_camara(get_repo(), current_app.secret_key, token, current_user.get_id())
+        fila, creado = sesion_capsula.registrar_sin_camara(get_repo().como_servicio(), current_app.secret_key, token, current_user.get_id())
     except Exception:
         log.exception("Error al guardar una serie sin camara")
         return jsonify({"mensaje": "No pudimos guardar este ejercicio."}), 500

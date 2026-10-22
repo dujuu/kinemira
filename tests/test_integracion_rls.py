@@ -1,0 +1,278 @@
+"""HU-30 contra Postgres real: las politicas de fila aislan a cada rol, con JWT firmados como los firma el servidor.
+
+Requiere `supabase start` y en el entorno SUPABASE_TEST_ANON_KEY, SUPABASE_TEST_SERVICE_KEY y SUPABASE_TEST_JWT_SECRET (el CI las entrega).
+Cada caso consulta PostgREST igual que la aplicacion: apikey anon + Authorization con el JWT de la identidad.
+"""
+
+import os
+import time
+
+import httpx
+import pytest
+
+from app.auth import hash_password
+from app.repositories.identidad import Identidad, emitir_jwt
+
+URL = os.environ.get("SUPABASE_URL", "http://127.0.0.1:54321")
+SERVICIO = os.environ.get("SUPABASE_TEST_SERVICE_KEY")
+ANON = os.environ.get("SUPABASE_TEST_ANON_KEY")
+SECRETO = os.environ.get("SUPABASE_TEST_JWT_SECRET")
+
+
+def _disponible():
+    if not (SERVICIO and ANON and SECRETO):
+        return False
+    try:
+        httpx.get(f"{URL}/rest/v1/", headers={"apikey": SERVICIO}, timeout=2)
+    except httpx.HTTPError:
+        return False
+    return True
+
+
+pytestmark = pytest.mark.skipif(not _disponible(), reason="Supabase local no disponible")
+
+
+def _cab(token=None, apikey=None):
+    c = {"apikey": apikey or ANON, "Content-Type": "application/json", "Prefer": "return=representation"}
+    if token:
+        c["Authorization"] = f"Bearer {token}"
+    return c
+
+
+class Quien:
+    """Una identidad: hace peticiones a PostgREST con su JWT (o sin ninguno)."""
+
+    def __init__(self, identidad=None, token=None):
+        self.token = token or (emitir_jwt(identidad, SECRETO) if identidad else None)
+
+    def pedir(self, metodo, ruta, **kw):
+        return httpx.request(metodo, f"{URL}/rest/v1/{ruta}", headers=_cab(self.token), timeout=10, **kw)
+
+    def ver(self, ruta):
+        r = self.pedir("GET", ruta)
+        return r.json() if r.status_code == 200 else None
+
+
+def servicio(metodo, ruta, **kw):
+    return httpx.request(metodo, f"{URL}/rest/v1/{ruta}", headers=_cab(SERVICIO, SERVICIO), timeout=10, **kw)
+
+
+def _crear(tabla, datos):
+    r = servicio("POST", tabla, json=datos)
+    assert r.status_code == 201, r.text
+    return r.json()[0]
+
+
+def _limpiar():
+    servicio("DELETE", "Pacientes?nombre_completo=like.*HU30*")      # cascada: cuenta, sesiones, registros, asignaciones
+    servicio("DELETE", "Capsulas?nombre=like.*HU30*")
+    servicio("DELETE", "Usuarios?username=like.hu30_*")
+
+
+@pytest.fixture(scope="module")
+def mundo():
+    """Dos kinesiologos, un paciente de cada uno con su cuenta, una capsula y registros de cada kinesiologo."""
+    _limpiar()
+    ninguna = servicio("GET", "Limitaciones?nombre=eq.Ninguna&select=id").json()[0]["id"]
+    ejercicio = servicio("GET", "Ejercicios?select=id&limit=1").json()[0]["id"]
+    clave = hash_password("clave12345")
+    k1 = _crear("Usuarios", {"username": "hu30_k1", "password": clave, "rol": "Kinesiologo", "nombre_completo": "K1 HU30"})
+    k2 = _crear("Usuarios", {"username": "hu30_k2", "password": clave, "rol": "Kinesiologo", "nombre_completo": "K2 HU30"})
+    admin = servicio("GET", "Usuarios?username=eq.admin&select=id").json()[0]
+    p1 = _crear("Pacientes", {"fk_id_kinesiologo": k1["id"], "fk_id_limitacion": ninguna, "nombre_completo": "Paciente 1 HU30"})
+    p2 = _crear("Pacientes", {"fk_id_kinesiologo": k2["id"], "fk_id_limitacion": ninguna, "nombre_completo": "Paciente 2 HU30"})
+    u1 = _crear("Usuarios", {"username": "hu30_p1", "password": clave, "rol": "Paciente", "nombre_completo": "P1",
+                             "fk_id_paciente": p1["id_paciente"]})
+    u2 = _crear("Usuarios", {"username": "hu30_p2", "password": clave, "rol": "Paciente", "nombre_completo": "P2",
+                             "fk_id_paciente": p2["id_paciente"]})
+    c1 = _crear("Capsulas", {"fk_id_usuario": k1["id"], "nombre": "Capsula K1 HU30", "objetivo": "salud"})
+    c2 = _crear("Capsulas", {"fk_id_usuario": k2["id"], "nombre": "Capsula K2 HU30", "objetivo": "salud"})
+    for c in (c1, c2):
+        _crear("CapsulaEjercicios", {"fk_id_capsula": c["id"], "fk_id_ejercicio": ejercicio, "orden": 10, "series": 1, "cantidad": 5})
+    _crear("AsignacionesCapsula", {"fk_id_capsula": c1["id"], "fk_id_paciente": p1["id_paciente"], "fecha_inicio": "2026-01-01", "fecha_termino": "2099-12-31",
+                                   "creado_por": k1["id"]})
+    s1 = _crear("Sesiones", {"fk_id_paciente": p1["id_paciente"], "fecha": "2026-01-02", "objetivo": "s1"})
+    s2 = _crear("Sesiones", {"fk_id_paciente": p2["id_paciente"], "fecha": "2026-01-02", "objetivo": "s2"})
+    for p, s in ((p1, s1), (p2, s2)):
+        _crear("Registros", {"fk_id_paciente": p["id_paciente"], "fk_id_sesion": s["id"], "fk_id_ejercicio": ejercicio, "repeticiones": 3})
+    datos = dict(k1=k1, k2=k2, admin=admin, p1=p1, p2=p2, u1=u1, u2=u2, c1=c1, c2=c2, s1=s1, s2=s2, ejercicio=ejercicio, ninguna=ninguna)
+    try:
+        yield {
+            **datos,
+            "como_k1": Quien(Identidad(k1["id"], "Kinesiologo")), "como_k2": Quien(Identidad(k2["id"], "Kinesiologo")),
+            "como_admin": Quien(Identidad(admin["id"], "Administrador")),
+            "como_p1": Quien(Identidad(u1["id"], "Paciente", p1["id_paciente"])),
+            "como_p2": Quien(Identidad(u2["id"], "Paciente", p2["id_paciente"])),
+        }
+    finally:
+        _limpiar()
+
+
+def denegado(r):
+    """La base nego la operacion: error de permiso, o ninguna fila afectada (la politica oculta la fila)."""
+    return r.status_code in (401, 403) or (r.status_code == 200 and r.json() == [])
+
+
+def ids(filas, columna="id"):
+    return {f[columna] for f in filas}
+
+
+# ----------------------------------------------------------------------------------------------- sin identidad
+@pytest.mark.parametrize("tabla", ["Usuarios", "Pacientes", "Sesiones", "Rutinas", "Registros", "Capsulas", "Ejercicios",
+                                   "AsignacionesCapsula", "AccesosPaciente", "Auditoria", "Limitaciones"])
+def test_sin_identidad_no_se_puede_leer_nada(mundo, tabla):
+    r = Quien().pedir("GET", f"{tabla}?select=*&limit=1")
+    assert r.status_code in (401, 403), (tabla, r.status_code, r.text)
+
+
+@pytest.mark.parametrize("token", ["no.es.un.jwt", emitir_jwt(Identidad(1, "Administrador"), "otra-clave-que-no-es-la-del-proyecto-00000")])
+def test_un_jwt_invalido_o_firmado_con_otra_clave_se_rechaza(mundo, token):
+    assert Quien(token=token).pedir("GET", "Pacientes?select=*").status_code == 401
+
+
+def test_un_jwt_vencido_se_rechaza(mundo):
+    viejo = emitir_jwt(Identidad(mundo["k1"]["id"], "Kinesiologo"), SECRETO, ahora=time.time() - 3600)
+    assert Quien(token=viejo).pedir("GET", "Pacientes?select=*").status_code == 401
+
+
+# ------------------------------------------------------------------------------------------------ kinesiologo
+def test_el_kinesiologo_solo_ve_sus_pacientes(mundo):
+    visibles = ids(mundo["como_k1"].ver("Pacientes?select=id_paciente"), "id_paciente")
+    assert mundo["p1"]["id_paciente"] in visibles and mundo["p2"]["id_paciente"] not in visibles
+    assert mundo["como_k1"].ver(f"Pacientes?id_paciente=eq.{mundo['p2']['id_paciente']}") == []
+
+
+def test_el_kinesiologo_no_modifica_ni_crea_pacientes_ajenos(mundo):
+    k1 = mundo["como_k1"]
+    r = k1.pedir("PATCH", f"Pacientes?id_paciente=eq.{mundo['p2']['id_paciente']}", json={"nombre_completo": "robado"})
+    assert denegado(r)                                                   # la fila no es visible: 0 filas afectadas
+    r = k1.pedir("POST", "Pacientes", json={"fk_id_kinesiologo": mundo["k2"]["id"], "fk_id_limitacion": mundo["ninguna"],
+                                            "nombre_completo": "a nombre de otro"})
+    assert r.status_code in (401, 403)
+    # y no puede traspasarse un paciente propio a otro kinesiologo
+    r = k1.pedir("PATCH", f"Pacientes?id_paciente=eq.{mundo['p1']['id_paciente']}", json={"fk_id_kinesiologo": mundo["k2"]["id"]})
+    assert r.status_code in (401, 403)
+
+
+def test_el_kinesiologo_crea_un_paciente_propio_y_lo_recibe_de_vuelta(mundo):
+    r = mundo["como_k1"].pedir("POST", "Pacientes", json={"fk_id_kinesiologo": mundo["k1"]["id"], "fk_id_limitacion": mundo["ninguna"],
+                                                           "nombre_completo": "Creado por K1 HU30"})
+    try:
+        assert r.status_code == 201 and r.json()[0]["nombre_completo"] == "Creado por K1 HU30"
+    finally:
+        servicio("DELETE", "Pacientes?nombre_completo=eq.Creado por K1 HU30")
+
+
+def test_lo_que_cuelga_de_un_paciente_sigue_a_su_kinesiologo(mundo):
+    k1 = mundo["como_k1"]
+    assert ids(k1.ver("Sesiones?select=id")) >= {mundo["s1"]["id"]} and mundo["s2"]["id"] not in ids(k1.ver("Sesiones?select=id"))
+    regs = k1.ver("Registros?select=fk_id_paciente")
+    assert {r["fk_id_paciente"] for r in regs} == {mundo["p1"]["id_paciente"]}
+    assert mundo["como_k2"].ver(f"Sesiones?id=eq.{mundo['s1']['id']}") == []
+
+
+def test_las_capsulas_son_privadas_de_su_autor(mundo):
+    assert mundo["c1"]["id"] in ids(mundo["como_k1"].ver("Capsulas?select=id"))
+    assert mundo["c2"]["id"] not in ids(mundo["como_k1"].ver("Capsulas?select=id"))
+    assert mundo["como_k1"].ver(f"CapsulaEjercicios?fk_id_capsula=eq.{mundo['c2']['id']}") == []
+    r = mundo["como_k1"].pedir("PATCH", f"Capsulas?id=eq.{mundo['c2']['id']}", json={"nombre": "mia ahora"})
+    assert denegado(r)
+
+
+def test_no_se_asigna_la_capsula_de_otro_ni_a_un_paciente_ajeno(mundo):
+    k1 = mundo["como_k1"]
+    ajena = {"fk_id_capsula": mundo["c2"]["id"], "fk_id_paciente": mundo["p1"]["id_paciente"], "fecha_inicio": "2026-02-01", "fecha_termino": "2026-02-28",
+             "creado_por": mundo["k1"]["id"]}
+    assert k1.pedir("POST", "AsignacionesCapsula", json=ajena).status_code in (401, 403)
+    a_ajeno = {**ajena, "fk_id_capsula": mundo["c1"]["id"], "fk_id_paciente": mundo["p2"]["id_paciente"]}
+    assert k1.pedir("POST", "AsignacionesCapsula", json=a_ajeno).status_code in (401, 403)
+
+
+def test_las_funciones_de_capsula_respetan_las_politicas(mundo):
+    k1 = mundo["como_k1"]
+    items = [{"fk_id_ejercicio": mundo["ejercicio"], "series": 1, "cantidad": 5}]
+    ok = k1.pedir("POST", "rpc/guardar_capsula", json={"p_id": None, "p_usuario": mundo["k1"]["id"], "p_nombre": "RPC HU30",
+                                                       "p_objetivo": "salud", "p_notas": None, "p_items": items})
+    try:
+        assert ok.status_code == 200, ok.text
+        ajeno = k1.pedir("POST", "rpc/guardar_capsula", json={"p_id": None, "p_usuario": mundo["k2"]["id"], "p_nombre": "RPC ajena",
+                                                              "p_objetivo": "salud", "p_notas": None, "p_items": items})
+        assert ajeno.status_code >= 400
+    finally:
+        servicio("DELETE", "Capsulas?nombre=in.(RPC HU30,RPC ajena)")
+
+
+def test_el_kinesiologo_no_lee_la_auditoria(mundo):
+    assert mundo["como_k1"].pedir("GET", "Auditoria?select=*").json() == []
+
+
+# ------------------------------------------------------------------------------------------------- paciente
+def test_la_persona_mayor_solo_ve_su_propia_ficha_y_su_historial(mundo):
+    p1 = mundo["como_p1"]
+    assert ids(p1.ver("Pacientes?select=id_paciente"), "id_paciente") == {mundo["p1"]["id_paciente"]}
+    regs = p1.ver("Registros?select=fk_id_paciente")
+    assert regs and {r["fk_id_paciente"] for r in regs} == {mundo["p1"]["id_paciente"]}
+    assert p1.ver(f"Pacientes?id_paciente=eq.{mundo['p2']['id_paciente']}") == []
+    assert p1.ver(f"Registros?fk_id_paciente=eq.{mundo['p2']['id_paciente']}") == []
+
+
+def test_la_persona_mayor_ve_su_capsula_asignada_y_ninguna_otra(mundo):
+    p1 = mundo["como_p1"]
+    assert ids(p1.ver("Capsulas?select=id")) == {mundo["c1"]["id"]}
+    assert ids(p1.ver("CapsulaEjercicios?select=fk_id_capsula"), "fk_id_capsula") == {mundo["c1"]["id"]}
+    assert ids(p1.ver("AsignacionesCapsula?select=fk_id_paciente"), "fk_id_paciente") == {mundo["p1"]["id_paciente"]}
+    assert mundo["como_p2"].ver("Capsulas?select=id") == []                      # P2 no tiene cápsula asignada
+
+
+@pytest.mark.parametrize("tabla", ["Sesiones", "Rutinas", "RutinaEjercicios", "AccesosPaciente"])
+def test_la_persona_mayor_no_ve_el_trabajo_del_kinesiologo(mundo, tabla):
+    assert mundo["como_p1"].ver(f"{tabla}?select=*") == []
+
+
+def test_la_persona_mayor_no_puede_escribir_nada(mundo):
+    p1, pid = mundo["como_p1"], mundo["p1"]["id_paciente"]
+    assert denegado(p1.pedir("PATCH", f"Pacientes?id_paciente=eq.{pid}", json={"peso": 1}))
+    assert denegado(p1.pedir("POST", "Registros", json={"fk_id_paciente": pid, "fk_id_ejercicio": mundo["ejercicio"], "repeticiones": 99}))
+    assert denegado(p1.pedir("DELETE", f"Registros?fk_id_paciente=eq.{pid}"))
+    assert denegado(p1.pedir("POST", "Sesiones", json={"fk_id_paciente": pid, "fecha": "2026-03-03"}))
+    antes = servicio("GET", f"Pacientes?id_paciente=eq.{pid}&select=peso").json()[0]["peso"]
+    assert antes is None                                                  # no cambio nada
+    assert servicio("GET", f"Registros?fk_id_paciente=eq.{pid}&select=id").json()                # y su historial sigue ahi
+
+
+def test_la_persona_mayor_solo_ve_su_cuenta_de_usuario(mundo):
+    visibles = ids(mundo["como_p1"].ver("Usuarios?select=id"))
+    assert visibles == {mundo["u1"]["id"]}
+
+
+# --------------------------------------------------------------------------------------------- administrador
+def test_el_administrador_ve_cuentas_pacientes_y_auditoria_pero_no_las_capsulas(mundo):
+    a = mundo["como_admin"]
+    assert {mundo["k1"]["id"], mundo["k2"]["id"]} <= ids(a.ver("Usuarios?select=id"))
+    assert {mundo["p1"]["id_paciente"], mundo["p2"]["id_paciente"]} <= ids(a.ver("Pacientes?select=id_paciente"), "id_paciente")
+    assert a.pedir("GET", "Auditoria?select=id&limit=1").status_code == 200
+    assert a.ver("Capsulas?select=id") == []
+
+
+def test_solo_el_administrador_escribe_la_biblioteca(mundo):
+    datos = {"nombre": "Ejercicio HU30", "tipo": "equilibrio", "dificultad": "baja", "fk_id_usuario": mundo["admin"]["id"]}
+    assert mundo["como_k1"].pedir("POST", "Ejercicios", json=datos).status_code in (401, 403)
+    assert mundo["como_p1"].pedir("POST", "Ejercicios", json=datos).status_code in (401, 403)
+    r = mundo["como_admin"].pedir("POST", "Ejercicios", json=datos)
+    try:
+        assert r.status_code == 201, r.text
+    finally:
+        servicio("DELETE", "Ejercicios?nombre=eq.Ejercicio HU30")
+
+
+# ---------------------------------------------------------------------------------------------- contrasenas
+@pytest.mark.parametrize("quien", ["como_k1", "como_p1", "como_admin"])
+def test_ninguna_identidad_puede_leer_la_contrasena_de_nadie(mundo, quien):
+    r = mundo[quien].pedir("GET", "Usuarios?select=password")
+    assert r.status_code in (401, 403)
+    assert mundo[quien].pedir("GET", "Usuarios?select=*").status_code in (401, 403)       # '*' incluye password
+
+
+def test_nadie_con_identidad_de_usuario_cambia_cuentas(mundo):
+    for quien in ("como_k1", "como_p1", "como_admin"):
+        assert mundo[quien].pedir("PATCH", f"Usuarios?id=eq.{mundo['k2']['id']}", json={"nombre_completo": "x"}).status_code in (401, 403)

@@ -9,6 +9,7 @@ from datetime import date, timedelta
 import pytest
 from axe_playwright_python.sync_playwright import Axe
 
+from app.auth import hash_password
 from app.services import acceso_paciente
 
 AXE = {"runOnly": {"type": "tag", "values": ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]},
@@ -49,7 +50,7 @@ def persona(repo, evaluacion, servidor):
     asignacion = t("AsignacionesCapsula").insert({"fk_id_capsula": capsula, "fk_id_paciente": evaluacion["paciente"],
                                                   "fecha_inicio": (hoy - timedelta(days=1)).isoformat(),
                                                   "fecha_termino": (hoy + timedelta(days=30)).isoformat(), "frecuencia_semanal": 3}).execute().data[0]["id"]
-    usuario = t("Usuarios").insert({"username": f"paciente-{evaluacion['paciente']}", "password": "x", "rol": "Paciente",
+    usuario = t("Usuarios").insert({"username": f"paciente-{evaluacion['paciente']}", "password": hash_password("no-se-usa-12345"), "rol": "Paciente",
                                     "nombre_completo": "Persona E2E", "fk_id_paciente": evaluacion["paciente"]}).execute().data[0]["id"]
     codigo = acceso_paciente.generar_codigo()
     from dotenv import dotenv_values

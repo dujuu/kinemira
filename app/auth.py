@@ -26,8 +26,9 @@ _DIGITOS = "23456789"
 
 
 def _repo():
+    """Las decisiones de acceso leen con la clave de servicio: asi un paciente ajeno responde 403 y no «no existe»."""
     from app.repositories import get_repo
-    return get_repo()
+    return get_repo().como_servicio()
 
 
 # ---------------------------------------------------------------- Contrasenas
