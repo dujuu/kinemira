@@ -1,0 +1,97 @@
+/*
+ * Pantallas de la persona mayor (HU-16). Interfaz APARTE de la del profesional, no la misma con otros estilos:
+ * son recorridos distintos. Reglas (verificadas en tests/test_accesibilidad_paciente.py y con axe-core):
+ *  - texto base de 24 px y el dato importante en el mayor tamaño de la pantalla;
+ *  - contraste de 7:1 en todo texto (colores solo desde tokens.css, --px-*);
+ *  - todo lo que se toca mide al menos 72 px de alto;
+ *  - como máximo dos acciones visibles por pantalla;
+ *  - sin vocabulario técnico.
+ */
+*, *::before, *::after { box-sizing: border-box; }
+
+html { font-size: 16px; -webkit-text-size-adjust: 100%; }
+
+body.px {
+  margin: 0;
+  background: var(--px-fondo);
+  color: var(--px-texto);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-size: var(--px-texto-base);
+  line-height: 1.5;
+}
+
+.px-main {
+  max-width: 62rem;
+  margin: 0 auto;
+  padding: 2rem 1.5rem 3rem;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  gap: 1.75rem;
+}
+.px-main:focus { outline: none; }
+
+.px-titulo { font-size: var(--px-titulo); line-height: 1.15; margin: 0; font-weight: 700; }
+.px-grande { font-size: var(--px-texto-grande); line-height: 1.3; margin: 0; }
+.px-texto { margin: 0; }
+.px-suave { color: var(--px-texto-suave); }
+.px-numero { font-size: var(--px-numero); line-height: 1; font-weight: 700; margin: 0; font-variant-numeric: tabular-nums; }
+.px-centro { text-align: center; }
+.px-visualmente-oculto {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden;
+  clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+}
+
+/* ---- botones: la única forma de actuar ---- */
+.px-boton {
+  display: flex; align-items: center; justify-content: center; gap: 0.75rem;
+  width: 100%; min-height: var(--px-objetivo); padding: 0.75rem 1.5rem;
+  font: inherit; font-size: 1.75rem; font-weight: 700; line-height: 1.2; text-decoration: none; text-align: center;
+  color: var(--px-sobre-primario); background: var(--px-primario);
+  border: 4px solid var(--px-primario); border-radius: 1rem; cursor: pointer;
+}
+.px-boton--secundario { color: var(--px-primario); background: var(--px-fondo); }
+.px-boton--peligro { color: var(--px-sobre-peligro); background: var(--px-peligro); border-color: var(--px-peligro); }
+.px-boton[disabled] { cursor: not-allowed; opacity: 1; background: var(--px-fondo-suave); color: var(--px-texto-suave); border-color: var(--px-texto-suave); }
+.px-boton:active { transform: translateY(2px); }
+
+/* El foco es siempre visible (2.4.7) y grueso: quien navega con teclado o con ayuda técnica lo necesita. */
+.px a:focus-visible, .px button:focus-visible, .px input:focus-visible, .px select:focus-visible, .px summary:focus-visible {
+  outline: 6px solid var(--px-texto); outline-offset: 4px;
+}
+
+.px-acciones { display: flex; flex-direction: column; gap: 1rem; margin-top: auto; }
+@media (min-width: 40rem) { .px-acciones--fila { flex-direction: row; } .px-acciones--fila > * { flex: 1; } }
+
+/* ---- formulario ---- */
+.px-campo { display: flex; flex-direction: column; gap: 0.75rem; }
+.px-etiqueta { font-size: var(--px-texto-grande); font-weight: 700; }
+.px-entrada {
+  width: 100%; min-height: var(--px-objetivo); padding: 0.75rem 1rem;
+  font: inherit; font-size: 2.25rem; letter-spacing: 0.2em; text-transform: uppercase;
+  color: var(--px-texto); background: var(--px-fondo); border: 4px solid var(--px-borde); border-radius: 1rem;
+}
+
+/* ---- mensajes ---- */
+.px-mensaje { padding: 1.25rem 1.5rem; border-radius: 1rem; border: 4px solid var(--px-texto); margin: 0; font-size: var(--px-texto-grande); }
+.px-mensaje--exito { background: var(--px-exito-fondo); color: var(--px-exito-texto); border-color: var(--px-exito-texto); }
+.px-mensaje--error { background: var(--px-error-fondo); color: var(--px-error-texto); border-color: var(--px-error-texto); }
+.px-mensaje--aviso { background: var(--px-aviso-fondo); color: var(--px-texto); }
+
+/* ---- tarjeta y lista de ejercicios (HU-13): el número sobre el total, sin barras finas ni porcentajes ---- */
+.px-tarjeta { background: var(--px-fondo-suave); border: 4px solid var(--px-borde); border-radius: 1.25rem; padding: 1.5rem; }
+.px-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.75rem; }
+.px-paso {
+  display: flex; align-items: center; gap: 1rem; padding: 1rem 1.25rem; min-height: 4.5rem;
+  border: 4px solid var(--px-texto-suave); border-radius: 1rem; font-size: var(--px-texto-grande); background: var(--px-fondo);
+}
+.px-paso--actual { background: var(--px-primario); color: var(--px-sobre-primario); border-color: var(--px-primario); font-weight: 700; }
+.px-paso--hecho { color: var(--px-texto-suave); }
+.px-paso__numero { min-width: 3rem; font-weight: 700; }
+
+/* ---- video de demostración y cámara ---- */
+.px-video { width: 100%; max-height: 60vh; background: var(--px-texto); border-radius: 1rem; }
+.px-escenario { position: relative; width: 100%; background: var(--px-texto); border-radius: 1rem; overflow: hidden; }
+.px-escenario video { display: block; width: 100%; height: auto; transform: scaleX(-1); }   /* espejo: así se ve la persona */
+
+@media (prefers-reduced-motion: reduce) { .px-boton:active { transform: none; } }

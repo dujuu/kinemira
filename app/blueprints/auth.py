@@ -6,7 +6,7 @@ from flask import Blueprint, current_app, flash, redirect, render_template, requ
 from flask_login import current_user, login_user, logout_user
 
 from app.auth import MAX_LARGO_PASSWORD, check_password, hash_password, safe_next_url, verify_and_upgrade
-from app.constants import (MSG_CREDENCIALES, MSG_CUENTA_DESACTIVADA, MSG_LOGIN_ERROR, MSG_ROL_INVALIDO,
+from app.constants import (ROL_PACIENTE, MSG_CREDENCIALES, MSG_CUENTA_DESACTIVADA, MSG_LOGIN_ERROR, MSG_ROL_INVALIDO,
                            ROLES)
 from app.extensions import limiter
 from app.models import usuario_desde_fila
@@ -91,6 +91,10 @@ def login():
             return _render_login(siguiente, username, foco_password=True)
         if not fila.get("activo", True):
             flash(MSG_CUENTA_DESACTIVADA, "warning")
+            return _render_login(siguiente, username, foco_password=True)
+        if fila.get("rol") == ROL_PACIENTE:
+            # La persona mayor no entra por aqui (su unica puerta es el codigo): misma respuesta que una clave mala.
+            flash(MSG_CREDENCIALES, "danger")
             return _render_login(siguiente, username, foco_password=True)
         if fila.get("rol") not in ROLES:
             flash(MSG_ROL_INVALIDO, "danger")

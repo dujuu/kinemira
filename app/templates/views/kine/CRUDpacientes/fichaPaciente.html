@@ -4,7 +4,7 @@
 {% from "components/chip.html" import chip %}
 {% from "components/form_field.html" import form_field %}
 {% from "components/data_table.html" import data_table with context %}
-{% from "components/confirm_modal.html" import confirm_modal %}
+{% from "components/confirm_modal.html" import confirm_modal, modal_resultado %}
 {% from "components/paginacion.html" import paginacion %}
 
 {% macro celda_sesion(fila, col) -%}
@@ -99,6 +99,29 @@
       <a class="btn btn-outline-secondary" href="{{ url_for('capsulas.listar') }}">Mis cápsulas</a>
     </div>
     {% if programa is not none %}
+    {% set ac = programa.acceso %}
+    <div class="gt-card mb-4" aria-labelledby="titulo-acceso">
+      <h3 class="h5" id="titulo-acceso">Acceso de la persona mayor</h3>
+      <p class="mb-2">
+        {% if ac.estado == 'activo' %}{{ nombre }} <strong>puede entrar</strong> con su código hasta el {{ ac.expira_en|fecha_dia(true) }}.
+          {% if ac.ultimo_uso %}Último ingreso: {{ ac.ultimo_uso|fecha_hora }}.{% else %}Aún no ha entrado.{% endif %}
+        {% elif ac.estado == 'caducado' %}El código de {{ nombre }} <strong>caducó</strong> el {{ ac.expira_en|fecha_dia(true) }}. Genera uno nuevo.
+        {% elif ac.estado == 'revocado' %}El código anterior de {{ nombre }} <strong>se dejó sin efecto</strong>. Genera uno nuevo para que pueda entrar.
+        {% else %}{{ nombre }} aún no tiene acceso. Genera un código para que pueda ver su cápsula y hacer su ejercicio desde su pantalla.{% endif %}
+      </p>
+      <div class="gt-actions-row">
+        <form method="post" action="{{ url_for('programa.generar_acceso', id_paciente=id_p) }}" class="d-inline">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="btn btn-primary">{{ 'Generar un código nuevo' if ac.estado != 'sin_acceso' else 'Generar acceso' }}</button>
+        </form>
+        {% if ac.estado == 'activo' %}
+        <button type="button" class="btn btn-outline-danger" data-confirm-target="#confirmar-revocar-acceso"
+                data-confirm-action="{{ url_for('programa.revocar_acceso', id_paciente=id_p) }}">Dejar sin efecto</button>
+        {% endif %}
+      </div>
+      <p class="gt-text-muted mt-2 mb-0">El código se muestra una sola vez. Un código nuevo deja sin efecto el anterior.</p>
+    </div>
+
     {% set v = programa.vigente %}
     <div class="gt-card mb-4" aria-labelledby="titulo-vigente">
       <h3 class="h5" id="titulo-vigente">Cápsula vigente</h3>
@@ -257,6 +280,17 @@
 {{ confirm_modal(id='confirmar-eliminar-paciente', titulo='¿Eliminar paciente?', cuerpo='La ficha dejará de aparecer en tu lista. Su historial clínico se conserva.',
                  confirmar_etiqueta='Eliminar paciente', confirmar_estilo='danger', form_action=url_for('pacientes.eliminar', id_paciente=id_p)) }}
 {% if pestana == 'programa' %}
+{{ confirm_modal(id='confirmar-revocar-acceso', titulo='¿Dejar sin efecto el código?', cuerpo='La persona ya no podrá entrar con él hasta que generes uno nuevo.',
+                 confirmar_etiqueta='Dejar sin efecto', confirmar_estilo='danger') }}
+{% if acceso_nuevo %}
+{% call modal_resultado(id='acceso-nuevo', titulo='Código de acceso de ' ~ nombre, valor=acceso_nuevo.codigo,
+                        valor_etiqueta='Código de acceso', cerrar_etiqueta='Ya lo copié, cerrar') %}
+  <p>Entrégaselo a {{ nombre }} (escrito o por mensaje). Esta es la única vez que podrás verlo.</p>
+  <p class="mb-1">Con este enlace entra sin escribir nada:</p>
+  <p><code class="user-select-all">{{ acceso_nuevo.enlace }}</code></p>
+  <p class="gt-text-muted mb-0">Vale 180 días. No lo compartas con nadie más: da acceso a la cápsula de {{ nombre }}.</p>
+{% endcall %}
+{% endif %}
 {{ confirm_modal(id='confirmar-finalizar-programa', titulo='¿Terminar la cápsula hoy?', cuerpo='Queda en el historial del paciente.',
                  confirmar_etiqueta='Terminar hoy', confirmar_estilo='danger') }}
 {{ confirm_modal(id='confirmar-quitar-programa', titulo='¿Quitar la asignación?', cuerpo='Aún no empieza: no hay datos que perder.',

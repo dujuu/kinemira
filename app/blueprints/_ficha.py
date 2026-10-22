@@ -1,6 +1,7 @@
 """Piezas compartidas por pacientes, sesiones y rutinas (la ficha del paciente)."""
 
 import logging
+from datetime import datetime, timezone
 
 from flask import abort, flash, render_template, url_for
 from flask_login import current_user
@@ -9,7 +10,7 @@ from app.auditoria import marcar_paciente
 from app.auth import puede_acceder_rutina, puede_acceder_sesion
 from app.constants import EVALUACIONES, GENEROS, MSG_CARGA_ERROR, OBJETIVOS_CAPSULA, OBJETIVOS_RUTINA
 from app.repositories import get_repo
-from app.services import asignaciones
+from app.services import acceso_paciente, asignaciones
 from app.services.historial import pagina_de_historial
 from app.utils import formato
 from app.utils.formato import numero_texto
@@ -91,12 +92,20 @@ def _programa_de(repo, id_paciente):
     return {"vigente": next((a for a in con_estado if a["estado"] == "vigente"), None),
             "otras": [a for a in con_estado if a["estado"] != "vigente"],
             "capsulas": [{"valor": str(c["id"]), "etiqueta": c["nombre"]} for c in repo.listar_capsulas_de(current_user.id)],
-            "estados": asignaciones.ESTADOS}
+            "estados": asignaciones.ESTADOS, "acceso": _acceso_de(repo, id_paciente)}
+
+
+def _acceso_de(repo, id_paciente):
+    """Estado del acceso de la persona mayor para el kinesiologo (nunca el codigo: solo se guarda su huella)."""
+    ultimo = repo.ultimo_acceso_de(id_paciente)
+    ahora = datetime.now(timezone.utc)
+    return {"estado": acceso_paciente.estado(ultimo, ahora), "expira_en": (ultimo or {}).get("expira_en"),
+            "ultimo_uso": (ultimo or {}).get("ultimo_uso")}
 
 
 def render_ficha(paciente, pestana="datos", edicion=False, status=200, val_paciente=None, err_paciente=None,
                  val_sesion=None, err_sesion=None, val_rutina=None, err_rutina=None, pagina=1,
-                 val_asignacion=None, err_asignacion=None):
+                 val_asignacion=None, err_asignacion=None, acceso_nuevo=None):
     repo = get_repo()
     sesiones, rutinas, error_carga = [], [], False
     ejercicios_por_rutina = {}
@@ -130,7 +139,7 @@ def render_ficha(paciente, pestana="datos", edicion=False, status=200, val_pacie
         ejercicios_por_rutina=ejercicios_por_rutina,
         historial=historial, urls_historial=urls_historial, programa=programa,
         val_asignacion=val_asignacion if val_asignacion is not None else programa_valores_vacios(),
-        err_asignacion=err_asignacion or {},
+        err_asignacion=err_asignacion or {}, acceso_nuevo=acceso_nuevo,
         error_carga=error_carga, hoy=hoy, generos=opciones(GENEROS), evaluaciones=opciones_evaluacion(),
         limitaciones=opciones_limitaciones(),
         limitacion_texto={o["valor"]: o["etiqueta"] for o in opciones_limitaciones()},

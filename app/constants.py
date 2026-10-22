@@ -3,7 +3,9 @@
 No importa Flask ni la app: se puede usar desde formularios, servicios y tests.
 """
 
-ROLES = ("Administrador", "Kinesiologo")
+ROLES = ("Administrador", "Kinesiologo")     # los que se crean desde la gestion de cuentas
+ROL_PACIENTE = "Paciente"                     # la crea el kinesiologo desde la ficha (codigo de acceso)
+ROLES_CON_SESION = ROLES + (ROL_PACIENTE,)
 ROL_POR_PARAMETRO = {"administrador": "Administrador", "kinesiologo": "Kinesiologo"}
 
 GENEROS = (("femenino", "Femenino"), ("masculino", "Masculino"))

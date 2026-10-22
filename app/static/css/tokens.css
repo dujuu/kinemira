@@ -209,3 +209,35 @@
   --gt-z-skip: 2000;
   --gt-z-navbar: 1030;
 }
+
+/* ----------------------------------------------------------------------
+ * 3. PERSONA MAYOR (--px-*): pantallas de la persona mayor (HU-16, HT-07)
+ *
+ * Criterio de aceptación verificable (docs/accesibilidad.md): WCAG 2.2 AA con contraste MEJORADO de 7:1
+ * (criterio 1.4.6) en todo texto, objetivos táctiles de 72 px (muy por sobre el mínimo de 24 px de 2.5.8) y
+ * texto base de 24 px. tests/test_accesibilidad_paciente.py calcula cada par con la fórmula WCAG y falla si
+ * baja de 7:1; los valores de abajo se verificaron así:
+ *   texto/blanco 17,5 · texto suave/blanco 10,3 · blanco/azul 11,6 · blanco/rojo 9,1 · aviso 15,8 · éxito 9,2 · error 9,2
+ * ---------------------------------------------------------------------- */
+:root {
+  --px-fondo: #ffffff;
+  --px-fondo-suave: #f4f6fd;
+  --px-texto: #14182f;
+  --px-texto-suave: #3a3f5c;
+  --px-primario: #1f2f85;
+  --px-sobre-primario: #ffffff;
+  --px-peligro: #8c1d18;
+  --px-sobre-peligro: #ffffff;
+  --px-borde: #1f2f85;
+  --px-aviso-fondo: #fff4c2;
+  --px-exito-fondo: #e3f6e8;
+  --px-exito-texto: #0b4a22;
+  --px-error-fondo: #fde8e7;
+  --px-error-texto: #7a1511;
+
+  --px-texto-base: 1.5rem;       /* 24 px */
+  --px-texto-grande: 2.25rem;    /* 36 px: la instrucción */
+  --px-titulo: 3rem;             /* 48 px: el dato más importante de la pantalla */
+  --px-numero: 7rem;             /* 112 px: contador y cuenta regresiva */
+  --px-objetivo: 4.5rem;         /* 72 px: alto mínimo de todo lo que se toca */
+}

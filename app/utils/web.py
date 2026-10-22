@@ -2,7 +2,7 @@
 
 from flask import url_for
 
-HOME_POR_ROL = {"Administrador": "admin.inicio", "Kinesiologo": "kine.inicio"}
+HOME_POR_ROL = {"Administrador": "admin.inicio", "Kinesiologo": "kine.inicio", "Paciente": "mi.inicio"}
 
 
 def home_url(rol=None):

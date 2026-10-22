@@ -20,7 +20,7 @@ from flask_login import current_user
 log = logging.getLogger("auditoria")
 
 BLUEPRINTS_AUDITADOS = frozenset(
-    {"auth", "perfil", "usuarios", "pacientes", "sesiones", "rutinas", "capsulas", "programa", "ejercicios", "auditoria"}
+    {"auth", "perfil", "usuarios", "pacientes", "sesiones", "rutinas", "capsulas", "programa", "ingreso", "mi", "ejercicios", "auditoria"}
 )
 _METODOS_IGNORADOS = frozenset({"HEAD", "OPTIONS"})
 _MAX_USERNAME, _MAX_AGENTE = 100, 200
@@ -40,6 +40,10 @@ ETIQUETAS = {
     "sesiones.eliminar": "Eliminar sesión",
     "rutinas.nueva": "Crear rutina",
     "rutinas.editar": "Editar rutina",
+    "ingreso.formulario": "Ingreso de la persona mayor con su código",
+    "ingreso.enlace": "Ingreso de la persona mayor con su enlace",
+    "mi.inicio": "Pantalla de inicio de la persona mayor",
+    "mi.salir": "La persona mayor cerró su sesión",
     "programa.asignar": "Asignar una cápsula a un paciente",
     "programa.finalizar": "Terminar la cápsula vigente de un paciente",
     "programa.quitar": "Quitar una asignación futura de un paciente",

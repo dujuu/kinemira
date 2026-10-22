@@ -912,3 +912,27 @@ el cliente. Ahora la evaluación nace de un ejercicio de la rutina y el servidor
 - **Pruebas de JavaScript sin dependencias:** `node --test tests/js` (el ejecutor que trae Node), con un socket, un
   canvas y un video falsos: 10 pruebas (un cuadro a la vez, pausa entre series, acuse del guardado, errores de cuadro,
   cierre limpio, reinicio). `tests/test_javascript.py` las incluye en la batería de pytest.
+
+## [2026-10-24] HU-12: acceso de la persona mayor (rol «Paciente»)
+- **Cuenta y rol:** nueva migración `20261024100000`: el rol `Paciente` vinculado a su ficha (`fk_id_paciente`, única;
+  rol y ficha se exigen mutuamente) y la tabla `AccesosPaciente`. La cuenta la crea el kinesiólogo desde la ficha
+  (pestaña Programa → «Generar acceso»); el administrador no la ve ni la gestiona; su contraseña es azar que nadie conoce
+  y por `/login` responde igual que una clave mala.
+- **Código personal en vez de usuario y contraseña** (sin segundo factor, por decisión del documento de requisitos,
+  RFN-2): 10 caracteres de un alfabeto de 31 sin letras ambiguas (~49,5 bits, `secrets`), que se escribe o llega como
+  enlace. De cada código **solo se guarda su huella** (HMAC-SHA256 con una clave derivada del secreto del servidor):
+  un volcado de la base no permite calcularlos. Se muestra **una sola vez** (modal de resultado, sin caché), caduca a
+  los 180 días, se deja sin efecto o se regenera (el nuevo anula el anterior), y hay uno activo por paciente.
+- **Ingreso** (`/ingreso`, `/ingreso/<código>`): el enlace saluda («Hola, María») con **un solo botón**; recién al pulsarlo
+  se inicia la sesión (abrir un enlace, p. ej. la vista previa de un mensaje, no entra). Un único mensaje de error para
+  código inexistente, caducado, revocado, ficha dada de baja o cuenta inactiva; límite de 10 intentos por minuto y 60 por
+  hora por IP (`LIMITE_INGRESO_IP`); nunca se registra el código. Dar de baja la ficha cierra también su sesión.
+- **Sesión pensada para una casa:** `session.permanent` más la cookie «recordarme» de 30 días; así el modo estricto de
+  Flask-Login no cierra la sesión cuando cambia la IP o el navegador (las cuentas clínicas siguen en modo estricto).
+- **Alcance, comprobado por barrido:** las rutas de la persona mayor (`/mi/...`) no llevan ningún id de paciente en la URL;
+  una prueba abre **todas** las rutas del sistema (GET y POST) con su sesión y exige que ninguna responda con éxito.
+  El barrido encontró dos rutas abiertas a cualquier sesión (`/perfil` y el modo libre de la cámara), ya restringidas.
+- **Pantallas base (HU-16):** layout propio sin Bootstrap (`layouts/paciente.html`, `paciente-app.css`) con tokens
+  `--px-*` en `tokens.css`: texto de 24 px, botones de 72 px, contraste mínimo calculado de 7:1.
+- **Pruebas:** 38 de aplicación y 7 contra Postgres real (rol y ficha, una sola cuenta, un solo código activo, huella
+  única, caducidad, cascada y tablas cerradas al anónimo).

@@ -12,6 +12,7 @@ Todas las lecturas devuelven ``None`` o ``[]`` cuando no hay resultados.
 Cada tema vive en su modulo como un mixin; ``Repositorio`` los compone.
 """
 
+from app.repositories.accesos import AccesosMixin
 from app.repositories.asignaciones import CAMPOS_ASIGNACION, AsignacionesMixin
 from app.repositories.auditoria import CAMPOS_AUDITORIA, AuditoriaMixin
 from app.repositories.base import RepositorioBase
@@ -28,7 +29,7 @@ __all__ = ["Repositorio", "get_repo", "set_repo", "CAMPOS_ASIGNACION", "CAMPOS_A
 
 
 class Repositorio(UsuariosMixin, PacientesMixin, SesionesMixin, RutinasMixin, EjerciciosMixin, CapsulasMixin,
-                  AsignacionesMixin, RegistrosMixin, AuditoriaMixin, RepositorioBase):
+                  AsignacionesMixin, AccesosMixin, RegistrosMixin, AuditoriaMixin, RepositorioBase):
     """Acceso a datos con cliente de Supabase inyectable."""
 
 

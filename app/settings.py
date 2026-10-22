@@ -38,6 +38,7 @@ class Settings(BaseSettings):
     ratelimit_storage_uri: str = "memory://"
     limite_por_defecto: str = "300 per minute"
     limite_login_ip: str = "5 per minute;30 per hour"
+    limite_ingreso_ip: str = "10 per minute;60 per hour"      # codigo de la persona mayor (mas permisivo: se digita mal)
     limite_login_usuario: str = "20 per hour"
     limite_cambio_password: str = "10 per hour"
 

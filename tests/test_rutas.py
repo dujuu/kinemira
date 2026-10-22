@@ -12,7 +12,7 @@ PLANTILLAS = os.path.join(RAIZ, "app", "templates")
 
 # Valores de ejemplo por argumento de ruta (existen en el fake y pertenecen al kine A).
 EJEMPLOS = {"id_paciente": 1, "id_sesion": 1, "id_rutina": 1, "id_kinesiologo": 2,
-            "id_usuario": 2, "id_ejercicio": 9, "id_item": 1, "id_capsula": 1, "id_asignacion": 1, "filename": "css/base.css"}
+            "id_usuario": 2, "id_ejercicio": 9, "id_item": 1, "id_capsula": 1, "id_asignacion": 1, "codigo": "ABCDEFGHJK", "filename": "css/base.css"}
 
 
 def reglas(metodo=None):
@@ -65,19 +65,28 @@ def test_endpoints_referenciados_en_plantillas_existen(app):
     assert not faltan, faltan
 
 
+# Rutas que solo abre quien trae un secreto valido (el enlace personal de la persona mayor).
+SOLO_CON_SECRETO = {"ingreso.enlace"}
+
+
 @pytest.mark.parametrize("regla", _get_rutas(), ids=lambda r: r.endpoint)
 def test_get_no_responde_500_para_ningun_rol(app, login_as, regla):
     """GET sin 500 ni 404 para kine, admin y anonimo; al menos un rol puede entrar."""
     with app.test_request_context():
         url = url_for(regla.endpoint, **ejemplo(regla))
     estados = {}
-    for usuario in ("kinea", "admin", None):
+    for usuario in ("kinea", "admin", "paciente", None):
         c = login_as(usuario) if usuario else app.test_client()
         r = c.get(url)
         estados[usuario] = r.status_code
         assert r.status_code < 500, (usuario, url, r.status_code)
         assert r.status_code != 404, (usuario, url)
-    assert estados["kinea"] in (200, 302) or estados["admin"] in (200, 302), (url, estados)
+    if regla.endpoint in SOLO_CON_SECRETO:
+        # Con un codigo valido muestra el saludo (200) y sin el, 401; la persona mayor, que ya tiene sesion, vuelve a su
+        # inicio (302). Depende de si la prueba ya creo el acceso, por eso se aceptan ambos.
+        assert estados["paciente"] == 302 and {e for u, e in estados.items() if u != "paciente"} <= {200, 401}, (url, estados)
+        return
+    assert any(e in (200, 302) for e in estados.values()), (url, estados)
 
 
 @pytest.mark.parametrize("nombre", plantillas())

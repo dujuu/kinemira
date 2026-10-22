@@ -1,0 +1,12 @@
+{% extends "layouts/paciente.html" %}
+
+{% block title %}Entrar{% endblock %}
+
+{% block body %}
+<h1 class="px-titulo">Hola, {{ nombre }}</h1>
+<p class="px-grande">Toca el botón para empezar.</p>
+<form method="post" action="{{ url_for('ingreso.enlace', codigo=codigo) }}" class="px-acciones">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <button type="submit" class="px-boton">Entrar</button>
+</form>
+{% endblock %}
