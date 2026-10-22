@@ -897,3 +897,18 @@ el cliente. Ahora la evaluación nace de un ejercicio de la rutina y el servidor
 - **`docs/seguridad_controles.md`:** matriz de controles (qué hace el código, dónde y con qué prueba) alineada con ISO/IEC
   27001:2022 (Anexo A) y verificada contra OWASP ASVS 5.0, con el estado de cada uno y lo que queda abierto. No es una
   certificación.
+
+# Sprint 3
+
+## [2026-10-23] Transporte de la cámara compartido (base de HU-15 y HU-17)
+- **`static/js/nucleo/transporte.js`:** la captura de la cámara, la conexión por WebSocket y el bucle de envío de
+  cuadros salieron de `camara.js` (944 líneas pensadas para el kinesiólogo) a un módulo propio que también usará la
+  pantalla de la persona mayor. No dibuja nada: avisa con funciones (`onFrame`, `onSesionLista`, `onCamaraPerdida`...)
+  y cada pantalla decide qué mostrar. Nuevo: `iniciarSesion()` (la serie siguiente por la misma conexión, con los
+  cuadros pausados hasta que el servidor confirma) y `finalizarSesion()` (espera el acuse del guardado).
+- **Sin cambio de comportamiento, comprobado:** las pruebas en Chrome de HU-04 (Detener con acuse y cerrar la
+  pestaña) pasan igual, y la medición de caudal da lo mismo que antes (19,3 fps y 34,5 KB por cuadro, sin límite de
+  red). `camara.js` quedó en lo suyo: overlay, panel y voz.
+- **Pruebas de JavaScript sin dependencias:** `node --test tests/js` (el ejecutor que trae Node), con un socket, un
+  canvas y un video falsos: 10 pruebas (un cuadro a la vez, pausa entre series, acuse del guardado, errores de cuadro,
+  cierre limpio, reinicio). `tests/test_javascript.py` las incluye en la batería de pytest.

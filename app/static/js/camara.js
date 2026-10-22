@@ -47,17 +47,8 @@
   const marcador = document.getElementById("marcador");
   const flashRep = document.getElementById("flashRep");
 
-  // OPTIMIZACIÓN DE FLUIDEZ: techo de FPS de envío, no una tasa fija. Antes
-  // se enviaba con un `setInterval` fijo a 10 fps sin importar qué tan rápido
-  // respondiera el backend, desperdiciando margen (medido: el backend
-  // procesa un frame de 640x480 en ~50ms, o sea soporta ~19 fps). Ahora el
-  // siguiente frame se programa apenas llega la respuesta del anterior
-  // (ver "frame_procesado" más abajo), así la tasa real se adapta sola a lo
-  // que el backend/red puedan sostener en cada momento — más fluido cuando
-  // hay margen, sin acumular atraso cuando no lo hay.
-  const FPS_MAX_ENVIO = 24;
-  const INTERVALO_MINIMO_MS = 1000 / FPS_MAX_ENVIO;
-  const ctx = canvasEntrada.getContext("2d");
+  // El transporte (cámara, WebSocket y bucle de envío de cuadros) vive en nucleo/transporte.js y lo comparte
+  // con la pantalla de la persona mayor; este archivo solo dibuja y muestra lo que el transporte avisa.
   const ctxOverlay = canvasOverlay.getContext("2d");
 
   // Conexiones del esqueleto BlazePose (33 landmarks), la misma lista que
@@ -114,12 +105,7 @@
   let modoOverlayActivo = true;
   let ultimoCount = 0; // para detectar cuándo se completa una repetición
 
-  let socket = null;
-  let stream = null;
-  let temporizadorSiguienteFrame = null;
-  let enviandoFrame = false;
-  let ultimoEnvioTs = 0;
-  let cicloInicioMs = 0; // antes de dibujar/codificar el frame en el cliente
+  let deteniendo = false; // evita pedir el acuse dos veces con un doble clic en Detener
 
   // DIAGNÓSTICO: distintas cámaras (webcam integrada vs. Obsbot, etc.)
   // pueden tener un techo de fps muy distinto por hardware (sensor, óptica,
@@ -137,7 +123,6 @@
   // detener se descarga como JSON (también queda en `window.__medicion`).
   const medirCaudal = new URLSearchParams(window.location.search).get("medir") === "1";
   let medicion = [];
-  let medicionBytesEnvio = 0;
   window.__medicion = medicion;
   function descargarMedicion() {
     if (!medirCaudal || !medicion.length) return;
@@ -467,219 +452,53 @@
   }
 
   async function iniciar() {
-    // Guarda de reentrada: `iniciar` es asíncrona (espera el permiso de
-    // cámara), así que sin esto un doble clic —o un clic mientras el
-    // navegador todavía pide permiso— abriría dos streams y dos sockets,
-    // dejando el primero huérfano y consumiendo la cámara.
-    if (stream || socket) return;
+    // Guarda de reentrada: `iniciar` es asíncrona (espera el permiso de cámara), así que sin esto un doble clic
+    // —o un clic mientras el navegador todavía pide permiso— abriría dos streams y dos sockets.
+    if (transporte.stream || transporte.socket) return;
     botonIniciar.disabled = true;
+    deteniendo = false;
 
-    // Estado de transporte limpio en cada arranque. Es lo que arregla el bug
-    // de "detener e iniciar deja la imagen congelada": si la sesión anterior
-    // se detuvo con un frame en vuelo, `enviandoFrame` quedaba en true para
-    // siempre y `enviarFrame` cortaba en su primera línea en cada intento —
-    // la sesión nueva no enviaba ni un frame y la pantalla se quedaba con la
-    // última imagen de la sesión anterior.
-    enviandoFrame = false;
-    cicloInicioMs = 0;
-    ultimoEnvioTs = 0;
+    // Estado limpio en cada arranque (arregla «detener e iniciar deja la imagen congelada»: el transporte
+    // reinicia su propio estado en cerrarConexion).
     marcasTiempoFrames = [];
     ultimoCount = 0;
     limpiarOverlay();
 
-    // El modo se fija al arrancar (no se puede conmutar en caliente porque
-    // cambia lo que el backend devuelve por frame): con overlay se muestra el
-    // <video> local y se dibuja encima; sin overlay se muestra el <img> con
-    // el frame anotado que manda el servidor.
+    // El modo se fija al arrancar (no se puede conmutar en caliente porque cambia lo que el backend devuelve
+    // por frame): con overlay se muestra el <video> local y se dibuja encima; sin overlay se muestra el <img>
+    // con el frame anotado que manda el servidor.
     modoOverlayActivo = !checkboxOverlay || checkboxOverlay.checked;
     video.hidden = !modoOverlayActivo;
     canvasOverlay.hidden = !modoOverlayActivo;
     imagenSalida.hidden = modoOverlayActivo;
 
-    // OPTIMIZACIÓN DE FLUIDEZ: valores "ideal" (no "exact"/"max") para que
-    // cualquier cámara (webcam integrada, Obsbot, etc.) pueda elegir el modo
-    // soportado más cercano sin fallar si no tiene exactamente 640x480. Se
-    // pide explícitamente frameRate porque, sin pedirlo, algunas cámaras
-    // (sobre todo las USB con varios modos, como la Obsbot) eligen su modo
-    // de mayor resolución por defecto, que suele venir con menos fps — el
-    // backend igual reduce el frame si la cámara entrega algo más grande
-    // (ver `_ANCHO_MAX_PROCESAMIENTO` en app/socket_events.py), así que acá
-    // solo hace falta guiar la elección, no forzarla.
-    const videoConstraints = {
-      width: { ideal: 640 },
-      height: { ideal: 480 },
-      frameRate: { ideal: 30 },
-    };
-    if (selectorCamara.value) {
-      videoConstraints.deviceId = { exact: selectorCamara.value };
-    }
+    let ajustes;
     try {
-      stream = await navigator.mediaDevices.getUserMedia({ video: videoConstraints });
+      ajustes = await transporte.abrirCamara({ deviceId: selectorCamara.value || undefined });
     } catch (err) {
       estadoTexto.textContent = "No se pudo acceder a la cámara: " + err.message;
-      stream = null;
       botonIniciar.disabled = false; // se deshabilitó arriba por la guarda de reentrada
       return;
     }
-
-    // Si la cámara elegida se desconecta en caliente (p. ej. desenchufar la
-    // Obsbot en plena sesión), el track muere y los frames que se sigan
-    // enviando quedan congelados en la última imagen sin ninguna explicación
-    // en pantalla. Se corta la sesión de forma ordenada y se avisa.
-    stream.getVideoTracks().forEach((track) => {
-      track.addEventListener("ended", () => {
-        detener();
-        estadoTexto.textContent = "La cámara se desconectó. Vuelve a elegirla y presiona Iniciar.";
-        listarCamaras();
-      });
-    });
-    // Ahora que hay permiso concedido, refresca el selector con los
-    // nombres reales por si el usuario no alcanzó a apretar "Detectar
-    // cámaras" antes de iniciar.
+    // Ahora que hay permiso concedido, refresca el selector con los nombres reales por si el usuario no
+    // alcanzó a apretar «Detectar cámaras» antes de iniciar.
     listarCamaras();
-    video.srcObject = stream;
-    await video.play();
 
-    canvasEntrada.width = video.videoWidth || 640;
-    canvasEntrada.height = video.videoHeight || 480;
-
-    // DIAGNÓSTICO: lo que la cámara realmente entregó al navegador (no
-    // necesariamente lo pedido con "ideal" — cada cámara/driver decide qué
-    // modo soportado usar). Si acá ya aparece un frameRate bajo (p. ej.
-    // <20), el techo está en la cámara/driver, no en el resto del pipeline.
+    // DIAGNÓSTICO: lo que la cámara realmente entregó (no necesariamente lo pedido con «ideal»). Si acá ya
+    // aparece un frameRate bajo (p. ej. <20), el techo está en la cámara/driver, no en el resto del pipeline.
     marcasTiempoFrames = [];
-    const config = stream.getVideoTracks()[0]?.getSettings?.() || {};
-    const fpsNominal = config.frameRate ? Math.round(config.frameRate) : "?";
+    const fpsNominal = ajustes.frameRate ? Math.round(ajustes.frameRate) : "?";
     if (diagnosticoCamaraTexto) {
       diagnosticoCamaraTexto.textContent =
-        `Cámara: ${config.width ?? "?"}x${config.height ?? "?"} @ ${fpsNominal} fps (nominal) — midiendo fps real...`;
+        `Cámara: ${ajustes.width ?? "?"}x${ajustes.height ?? "?"} @ ${fpsNominal} fps (nominal) — midiendo fps real...`;
     }
 
-    // `forceNew: true` es obligatorio acá: sin él, Socket.IO cachea el
-    // Manager por URL y `io()` devuelve **el mismo objeto Socket** en cada
-    // Iniciar, de modo que los `socket.on(...)` de abajo se apilaban sobre
-    // los de las sesiones anteriores (tras 3 ciclos Detener/Iniciar, cada
-    // `frame_procesado` se procesaba 3 veces, se creaban 3 blob URLs por
-    // frame y se emitía `iniciar_sesion` 3 veces al conectar).
     medicion = [];
     window.__medicion = medicion;
-    socket = io({ forceNew: true });
-    socket.on("connect", () => {
-      // Se re-emite en cada reconexión (Socket.IO reconecta solo ante un
-      // corte de red breve, común en wifi doméstico): el backend crea una
-      // EjercicioSession nueva y el contador de repeticiones se reinicia.
-      // Se avisa explícitamente para que no parezca un conteo perdido sin
-      // motivo (ver "reconnect" más abajo para el caso de corte real).
-      estadoTexto.textContent = "Conectado. Iniciando sesión de ejercicio...";
-      socket.emit("iniciar_sesion", {
-        token: tokenEvaluacion || undefined,
-        tipo_ejercicio: selectorEjercicio.value,
-        usar_filtro: checkboxFiltro.checked,
-        modo_overlay: modoOverlayActivo,
-      });
-    });
-    socket.on("sesion_lista", () => {
-      estadoTexto.textContent = "Evaluando...";
-      // "sesion_lista" puede llegar más de una vez (p. ej. tras una
-      // reconexión automática de Socket.IO); programarSiguienteFrame ya
-      // limpia cualquier envío pendiente antes de agendar uno nuevo, así que
-      // no queda más de una cadena de envíos corriendo en paralelo.
-      programarSiguienteFrame(0);
-    });
-    socket.on("error_sesion", (data) => {
-      estadoTexto.textContent = "Error: " + data.mensaje;
-    });
-    // FIX: error de un frame puntual (backend lo captura y descarta, ver
-    // app/socket_events.py) — a diferencia de "error_sesion" (sesión
-    // inválida, no hay nada que reintentar), acá sí hay que reanudar el
-    // envío o la sesión queda congelada para siempre: `enviandoFrame` solo
-    // se resetea al recibir "frame_procesado", que en este caso nunca
-    // llega.
-    socket.on("error_frame", (data) => {
-      estadoTexto.textContent = "Aviso: " + data.mensaje;
-      enviandoFrame = false;
-      const transcurrido = performance.now() - ultimoEnvioTs;
-      programarSiguienteFrame(Math.max(0, INTERVALO_MINIMO_MS - transcurrido));
-    });
-    socket.on("frame_procesado", (data) => {
-      enviandoFrame = false;
-      if (modoOverlayActivo) {
-        // Modo overlay: solo llegan coordenadas; el video que se ve es el
-        // <video> local, que no depende del backend para avanzar.
-        landmarksActuales = data.landmarks || null;
-        infoActual = data;
-      } else if (data.image) {
-        // Modo comparación (overlay desactivado): llega el frame ya anotado
-        // como binario. Se arma un blob URL para el <img> y se libera el
-        // anterior — si no se revoca, cada frame deja una URL de objeto viva
-        // en memoria para siempre (fuga progresiva en una sesión larga).
-        const blob = data.image instanceof Blob
-          ? data.image
-          : new Blob([data.image], { type: "image/jpeg" });
-        const urlAnterior = imagenSalida.src;
-        imagenSalida.src = URL.createObjectURL(blob);
-        if (urlAnterior && urlAnterior.startsWith("blob:")) {
-          URL.revokeObjectURL(urlAnterior);
-        }
-      }
-      actualizarPanel(data);
-      actualizarAlertas(data);
+    transporte.conectar();
 
-      // DIAGNÓSTICO: fps real de punta a punta (captura + red + backend),
-      // medido por la cadencia real de respuestas recibidas, más el
-      // desglose de a qué tramo pertenece el tiempo: captura/codificación
-      // en el navegador (dibujar el canvas + toDataURL, un trabajo síncrono
-      // que compite por CPU con el resto de la página), tiempo real dentro
-      // del backend (que el propio servidor reporta en `tiempo_backend_ms`,
-      // ver app/socket_events.py) y lo que sobra (red + overhead de
-      // socket.io + el propio `setTimeout`).
-      const ahoraLlegada = performance.now();
-      marcasTiempoFrames.push(ahoraLlegada);
-      if (medirCaudal) {
-        const { image, ...resto } = data;
-        medicion.push({
-          t_ms: Math.round(ahoraLlegada),
-          bytes_subida: medicionBytesEnvio,
-          bytes_bajada: (image ? image.size ?? image.byteLength ?? 0 : 0) + JSON.stringify(resto).length,
-          captura_ms: Math.round((ultimoEnvioTs - cicloInicioMs) * 10) / 10,
-          ciclo_ms: Math.round((ahoraLlegada - cicloInicioMs) * 10) / 10,
-          backend_ms: data.tiempo_backend_ms ?? null,
-          camara: stream?.getVideoTracks()[0]?.getSettings?.()
-            ? `${canvasEntrada.width}x${canvasEntrada.height}` : null,
-        });
-      }
-      if (diagnosticoCamaraTexto) {
-        const fps = fpsMedido();
-        const config = stream?.getVideoTracks()[0]?.getSettings?.() || {};
-        const fpsNominal = config.frameRate ? Math.round(config.frameRate) : "?";
-        let texto = `Cámara: ${config.width ?? "?"}x${config.height ?? "?"} @ ${fpsNominal} fps (nominal) — `;
-        texto += fps !== null ? `${fps.toFixed(1)} fps reales` : "midiendo fps real...";
-        if (typeof data.tiempo_backend_ms === "number" && cicloInicioMs) {
-          const captura = ultimoEnvioTs - cicloInicioMs;
-          const total = ahoraLlegada - cicloInicioMs;
-          const otros = Math.max(0, total - captura - data.tiempo_backend_ms);
-          texto += ` (captura navegador ${captura.toFixed(0)}ms · backend ${data.tiempo_backend_ms.toFixed(0)}ms · red/otros ${otros.toFixed(0)}ms)`;
-        }
-        diagnosticoCamaraTexto.textContent = texto;
-      }
-
-      // Encadena el siguiente envío apenas se recibe la respuesta del
-      // anterior, respetando solo un piso mínimo (INTERVALO_MINIMO_MS) para
-      // no saturar; ver comentario de FPS_MAX_ENVIO más arriba.
-      const transcurrido = performance.now() - ultimoEnvioTs;
-      programarSiguienteFrame(Math.max(0, INTERVALO_MINIMO_MS - transcurrido));
-    });
-    socket.on("disconnect", () => {
-      if (temporizadorSiguienteFrame) clearTimeout(temporizadorSiguienteFrame);
-      estadoTexto.textContent = "Desconectado";
-    });
-    socket.on("reconnect_attempt", () => {
-      estadoTexto.textContent = "Conexión perdida, reconectando...";
-    });
-
-    // El bucle de repintado del overlay corre mientras dure la sesión: así
-    // el esqueleto se mantiene alineado al redimensionar la ventana o entrar
-    // a pantalla completa, sin depender de que llegue un frame del backend.
+    // El bucle de repintado del overlay corre mientras dure la sesión: así el esqueleto se mantiene alineado al
+    // redimensionar la ventana o entrar a pantalla completa, sin depender de que llegue un frame del backend.
     if (animacionOverlay === null) bucleOverlay();
 
     botonIniciar.disabled = true;
@@ -689,6 +508,94 @@
     botonActualizarCamaras.disabled = true;
     if (checkboxOverlay) checkboxOverlay.disabled = true;
   }
+
+  // Lo que el transporte avisa, traducido a lo que muestra esta pantalla.
+  function alRecibirCuadro(data, meta) {
+    if (modoOverlayActivo) {
+      // Modo overlay: solo llegan coordenadas; el video que se ve es el <video> local, que no depende del
+      // backend para avanzar.
+      landmarksActuales = data.landmarks || null;
+      infoActual = data;
+    } else if (data.image) {
+      // Modo comparación (overlay desactivado): llega el frame ya anotado como binario. Se arma un blob URL
+      // para el <img> y se libera el anterior — si no se revoca, cada frame deja una URL de objeto viva en
+      // memoria para siempre (fuga progresiva en una sesión larga).
+      const blob = data.image instanceof Blob ? data.image : new Blob([data.image], { type: "image/jpeg" });
+      const urlAnterior = imagenSalida.src;
+      imagenSalida.src = URL.createObjectURL(blob);
+      if (urlAnterior && urlAnterior.startsWith("blob:")) URL.revokeObjectURL(urlAnterior);
+    }
+    actualizarPanel(data);
+    actualizarAlertas(data);
+
+    // DIAGNÓSTICO: fps real de punta a punta (captura + red + backend), medido por la cadencia de respuestas, y
+    // el desglose de a qué tramo pertenece el tiempo (captura en el navegador, backend y lo que sobra: red,
+    // Socket.IO y el propio temporizador).
+    marcasTiempoFrames.push(meta.llegada);
+    if (medirCaudal) {
+      const { image, ...resto } = data;
+      medicion.push({
+        t_ms: Math.round(meta.llegada),
+        bytes_subida: meta.bytesSubida,
+        bytes_bajada: (image ? image.size ?? image.byteLength ?? 0 : 0) + JSON.stringify(resto).length,
+        captura_ms: Math.round(meta.capturaMs * 10) / 10,
+        ciclo_ms: Math.round(meta.cicloMs * 10) / 10,
+        backend_ms: data.tiempo_backend_ms ?? null,
+        camara: `${canvasEntrada.width}x${canvasEntrada.height}`,
+      });
+    }
+    if (diagnosticoCamaraTexto) {
+      const fps = fpsMedido();
+      const config = transporte.ajustesCamara();
+      const fpsNominal = config.frameRate ? Math.round(config.frameRate) : "?";
+      let texto = `Cámara: ${config.width ?? "?"}x${config.height ?? "?"} @ ${fpsNominal} fps (nominal) — `;
+      texto += fps !== null ? `${fps.toFixed(1)} fps reales` : "midiendo fps real...";
+      if (typeof data.tiempo_backend_ms === "number" && meta.inicioCicloMs) {
+        const otros = Math.max(0, meta.cicloMs - meta.capturaMs - data.tiempo_backend_ms);
+        texto += ` (captura navegador ${meta.capturaMs.toFixed(0)}ms · backend ${data.tiempo_backend_ms.toFixed(0)}ms · red/otros ${otros.toFixed(0)}ms)`;
+      }
+      diagnosticoCamaraTexto.textContent = texto;
+    }
+  }
+
+  const transporte = new Kinemira.Transporte({
+    video,
+    canvas: canvasEntrada,
+    payloadIniciar: () => ({
+      token: tokenEvaluacion || undefined,
+      tipo_ejercicio: selectorEjercicio.value,
+      usar_filtro: checkboxFiltro.checked,
+      modo_overlay: modoOverlayActivo,
+    }),
+    hooks: {
+      onCamaraPerdida() {
+        // Se corta la sesión de forma ordenada y se avisa (si no, los cuadros quedarían congelados).
+        detener().then(() => {
+          estadoTexto.textContent = "La cámara se desconectó. Vuelve a elegirla y presiona Iniciar.";
+          listarCamaras();
+        });
+      },
+      onConectado() {
+        estadoTexto.textContent = "Conectado. Iniciando sesión de ejercicio...";
+      },
+      onSesionLista() {
+        estadoTexto.textContent = "Evaluando...";
+      },
+      onErrorSesion(data) {
+        estadoTexto.textContent = "Error: " + data.mensaje;
+      },
+      onErrorFrame(data) {
+        estadoTexto.textContent = "Aviso: " + data.mensaje;
+      },
+      onFrame: alRecibirCuadro,
+      onDesconexion() {
+        estadoTexto.textContent = "Desconectado";
+      },
+      onReconectando() {
+        estadoTexto.textContent = "Conexión perdida, reconectando...";
+      },
+    },
+  });
 
   // Semáforo del estado de la máquina L5/L6, para leer de un vistazo si el
   // sistema está contando o esperando algo del paciente.
@@ -789,59 +696,18 @@
   }
 
   checkboxFiltro.addEventListener("change", () => {
-    if (socket && socket.connected) {
-      socket.emit("toggle_filtro", { activo: checkboxFiltro.checked });
-    }
+    transporte.emitir("toggle_filtro", { activo: checkboxFiltro.checked });
   });
 
-  function programarSiguienteFrame(delayMs) {
-    if (temporizadorSiguienteFrame) clearTimeout(temporizadorSiguienteFrame);
-    temporizadorSiguienteFrame = setTimeout(enviarFrame, delayMs);
-  }
-
-  function enviarFrame() {
-    if (enviandoFrame || !socket || !socket.connected) return;
-    cicloInicioMs = performance.now();
-    ctx.drawImage(video, 0, 0, canvasEntrada.width, canvasEntrada.height);
-    enviandoFrame = true;
-    // OPTIMIZACIÓN DE FLUIDEZ: `toBlob` (asíncrono, no bloquea el hilo
-    // principal del navegador mientras comprime a JPEG) reemplaza a
-    // `toDataURL` (síncrono) — y el Blob binario resultante se manda tal
-    // cual por el socket en vez de convertirlo antes a texto base64 (ver
-    // comentario de arriba y app/socket_events.py). `enviandoFrame` ya
-    // quedó en `true` antes de este callback para no reencolar un envío
-    // mientras el anterior todavía se está codificando.
-    canvasEntrada.toBlob(
-      (blob) => {
-        if (!blob || !socket || !socket.connected) {
-          enviandoFrame = false;
-          return;
-        }
-        ultimoEnvioTs = performance.now();
-        medicionBytesEnvio = blob.size;
-        socket.emit("frame", blob);
-      },
-      "image/jpeg",
-      0.7
-    );
-  }
-
-  // Cierra la sesión: si está ligada a una rutina, antes pide al servidor que guarde el
-  // resultado y espera su acuse (máx. 2 s; si no llega, la desconexión lo guarda igual).
-  function detener() {
-    if (socket && tokenEvaluacion && socket.connected) {
-      const conexion = socket;
-      if (temporizadorSiguienteFrame) {
-        clearTimeout(temporizadorSiguienteFrame);
-        temporizadorSiguienteFrame = null;
-      }
-      socket = null;
-      conexion.timeout(2000).emit("finalizar_sesion", (error, respuesta) => {
-        conexion.off();
-        conexion.disconnect();
-        cerrarLocal();
-        if (!error && respuesta && respuesta.mensaje) estadoTexto.textContent = respuesta.mensaje;
-      });
+  // Cierra la sesión: si está ligada a una rutina, antes pide al servidor que guarde el resultado y espera su
+  // acuse (máx. 2 s; si no llega, la desconexión lo guarda igual).
+  async function detener() {
+    if (deteniendo) return;
+    if (tokenEvaluacion && transporte.conectado) {
+      deteniendo = true;
+      const { error, respuesta } = await transporte.finalizarSesion();
+      cerrarLocal();
+      if (!error && respuesta && respuesta.mensaje) estadoTexto.textContent = respuesta.mensaje;
       return;
     }
     cerrarLocal();
@@ -849,41 +715,17 @@
 
   function cerrarLocal() {
     descargarMedicion();
-    if (temporizadorSiguienteFrame) {
-      clearTimeout(temporizadorSiguienteFrame);
-      temporizadorSiguienteFrame = null;
-    }
-    if (socket) {
-      // `off()` antes de desconectar: si no, los handlers de la sesión que se
-      // está cerrando siguen vivos y el "disconnect" que dispara la propia
-      // desconexión pisa el texto de estado con "Desconectado" justo después
-      // de escribir "Detenido".
-      socket.off();
-      socket.disconnect();
-      socket = null;
-    }
-    if (stream) {
-      stream.getTracks().forEach((track) => track.stop());
-      // Anular la referencia es parte del arreglo: la guarda de reentrada de
-      // `iniciar()` mira `stream`, y un stream muerto pero no anulado
-      // impediría volver a arrancar.
-      stream = null;
-    }
-    video.srcObject = null;
-    // Un frame que quedó en vuelo al detener dejaba esta bandera en true para
-    // siempre, y la sesión siguiente no llegaba a enviar nada (ver comentario
-    // en `iniciar`).
-    enviandoFrame = false;
-    cicloInicioMs = 0;
-    // Además de liberar el blob, se quita la imagen: si solo se revocaba la
-    // URL, el último frame de la sesión anterior seguía visible y parecía que
-    // la cámara seguía "pegada" en esa imagen.
+    // Conexión y cámara; el transporte deja limpio todo su estado de envío (un cuadro en vuelo al detener
+    // dejaba la bandera en «enviando» para siempre y la sesión siguiente no enviaba nada).
+    transporte.cerrarTodo();
+    // Además de liberar el blob, se quita la imagen: si solo se revocaba la URL, el último frame de la sesión
+    // anterior seguía visible y parecía que la cámara seguía «pegada» en esa imagen.
     if (imagenSalida.src && imagenSalida.src.startsWith("blob:")) {
       URL.revokeObjectURL(imagenSalida.src);
     }
     imagenSalida.removeAttribute("src");
-    // Se corta el bucle de repintado y se limpia el esqueleto: si no, quedaría
-    // dibujado el último esqueleto recibido sobre un video ya apagado.
+    // Se corta el bucle de repintado y se limpia el esqueleto: si no, quedaría dibujado el último esqueleto
+    // recibido sobre un video ya apagado.
     if (animacionOverlay !== null) {
       cancelAnimationFrame(animacionOverlay);
       animacionOverlay = null;
