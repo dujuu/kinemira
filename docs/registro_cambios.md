@@ -1034,3 +1034,40 @@ el cliente. Ahora la evaluación nace de un ejercicio de la rutina y el servidor
   el 2 sin encimarse, el resumen pasa axe-core, el interruptor guarda y la cámara libre lo recuerda.
 - **[PENDIENTE: validar las frases con el kinesiólogo y probar la voz en el equipo real de una casa (necesita una voz en
   español instalada).]**
+
+## [2026-10-26] Sprint 5 — seguimiento clínico: HU-23, HU-25 y HU-11
+- **HU-23, evolución:** pestaña «Evolución» de la ficha, una serie por ejercicio **y forma de medir** (repeticiones con cámara o
+  segundos; lo declarado no tiene número y solo se cuenta en cuántos días se hizo). Por sesión: repeticiones y proporción de
+  repeticiones sin alertas (`1 − alertas/repeticiones` sobre los episodios que registra la cámara). Con **menos de tres sesiones solo se
+  muestran los datos, sin tendencia**; desde tres se compara el último día con la mediana de los anteriores (±10 % en el valor,
+  ±10 puntos en la calidad) y se dice «mejoró», «bajó» o «se mantiene». Gráfico SVG hecho en el servidor, sin script, con su tabla.
+- **HU-25, observaciones y ajuste del plan:** observaciones fechadas (hoy, por el servidor) que no se editan ni se borran, solo
+  visibles para el kinesiólogo del paciente. **Ajustar el plan** copia la cápsula vigente, cierra la asignación vieja hoy y asigna la copia
+  desde mañana (mínimo una semana) en **una transacción** (`ajustar_plan`): el plan anterior y lo que la persona hizo bajo él
+  quedan intactos; el kinesiólogo edita la copia. Migración `20261026100000` con sus políticas de fila.
+- **HU-11, ejercicio no apto:** tabla `EjercicioIncompatibilidades` que **nace vacía**: la define el cliente y la carga el administrador
+  desde el ejercicio (función atómica que solo ejecuta el administrador). Al agregar un ejercicio a una rutina o asignar una cápsula,
+  el kinesiólogo recibe el aviso y lo guardado queda guardado; la pestaña Programa mantiene el aviso de la cápsula vigente.
+  **[PENDIENTE: que el cliente entregue qué ejercicios no son aptos para cada limitación.]**
+- **Pruebas:** reglas puras de la evolución (18), pantallas, políticas y funciones contra Postgres real con JWT firmados (observaciones,
+  ajuste atómico y que una lista inválida no deja nada a medias, incompatibilidades), la aplicación real bajo RLS y Chrome con axe.
+
+## [2026-10-26] Sprint 5 — HU-28: funcionar con la conexión del domicilio
+- **Implementado** (la opción 2 de la recomendación de HT-27, sin tocar el motor): hasta 3 cuadros en vuelo, calidad JPEG y tamaño de imagen
+  que bajan por pasos con la conexión medida en vivo y se recuperan tras 6 s buenos, **sin reducir nunca los cuadros por segundo**; aviso en
+  simple a la persona mayor si ya no hay más que hacer. En el servidor los cuadros de cada conexión se serializan (candado por conexión)
+  y se descarta lo acumulado. Resultado medido (Toxiproxy): ADSL 4,3 → 16,5 fps y rural 2,0 → 11,5 fps; **el conteo se mantiene hasta
+  el perfil «cable» y no en ADSL ni rural** por el re-armado por cuadros del motor: decisión abierta (`docs/medicion_caudal.md`).
+  **[PENDIENTE: medición en 2–3 domicilios reales y decidir si el re-armado pasa a tiempo.]**
+
+## [2026-10-26] Sprint 5 — HU-31, HU-33 y HT-08
+- **HU-31, publicar con certificado:** `deploy/Caddyfile` y `deploy/docker-compose.prod.yml` (Caddy: certificado automático y renovación
+  solos, el canal de la cámara por el mismo dominio, la app sin puertos publicados) y `docs/despliegue.md` con los pasos y cómo comprobar
+  cada criterio. Se comprueba la configuración y el comportamiento detrás del proxy (HTTPS forzado, HSTS, cookies `Secure`, sin bucle).
+  **[PENDIENTE, no depende del código: el dominio, el servidor con los puertos 80 y 443, la base de producción y la prueba de la cámara
+  desde fuera de la red del box.]**
+- **HU-33, alertas con repeticiones mal hechas:** `scripts/validar_alertas.py` (reproduce cada video con el motor, cuenta los episodios de
+  cada alerta y compara con un manifiesto), `docs/validacion_alertas.md` (qué grabar y cómo) y pruebas. Medido hoy: el **control** `squat2.mp4`
+  no dispara ninguna alerta. **[PENDIENTE: grabar los 8 videos; sin ellos no se puede decir que cada alerta dispara cuando corresponde.]**
+- **HT-08, documentación técnica:** portada con la puesta en marcha reproducible, `docs/canal_tiempo_real.md` (cada evento, probado contra el
+  código), `docs/decisiones_arquitectura.md` (empezando por no modificar el motor, con su porqué) y pruebas que impiden que se desfasen.
