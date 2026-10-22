@@ -3,11 +3,13 @@
 import logging
 
 from flask import abort, flash, render_template, url_for
+from flask_login import current_user
 
 from app.auditoria import marcar_paciente
 from app.auth import puede_acceder_rutina, puede_acceder_sesion
-from app.constants import EVALUACIONES, GENEROS, MSG_CARGA_ERROR, OBJETIVOS_RUTINA
+from app.constants import EVALUACIONES, GENEROS, MSG_CARGA_ERROR, OBJETIVOS_CAPSULA, OBJETIVOS_RUTINA
 from app.repositories import get_repo
+from app.services import asignaciones
 from app.services.historial import pagina_de_historial
 from app.utils import formato
 from app.utils.formato import numero_texto
@@ -76,18 +78,38 @@ def valores_de_sesion(sesion):
             "evaluacion": sesion.get("evaluacion") or "", "comentarios": sesion.get("comentarios") or ""}
 
 
+def programa_valores_vacios():
+    from app.blueprints.programa import valores_vacios
+    return valores_vacios()
+
+
+def _programa_de(repo, id_paciente):
+    """Lo que muestra la pestaña Programa: la capsula vigente, el resto del historial y las capsulas asignables."""
+    hoy = formato.hoy()
+    todas = repo.listar_asignaciones_de(id_paciente)
+    con_estado = [{**a, "estado": asignaciones.estado(a, hoy)} for a in todas]
+    return {"vigente": next((a for a in con_estado if a["estado"] == "vigente"), None),
+            "otras": [a for a in con_estado if a["estado"] != "vigente"],
+            "capsulas": [{"valor": str(c["id"]), "etiqueta": c["nombre"]} for c in repo.listar_capsulas_de(current_user.id)],
+            "estados": asignaciones.ESTADOS}
+
+
 def render_ficha(paciente, pestana="datos", edicion=False, status=200, val_paciente=None, err_paciente=None,
-                 val_sesion=None, err_sesion=None, val_rutina=None, err_rutina=None, pagina=1):
+                 val_sesion=None, err_sesion=None, val_rutina=None, err_rutina=None, pagina=1,
+                 val_asignacion=None, err_asignacion=None):
     repo = get_repo()
     sesiones, rutinas, error_carga = [], [], False
     ejercicios_por_rutina = {}
     historial = None
+    programa = None
     try:
         sesiones = repo.listar_sesiones_de(paciente["id_paciente"])
         rutinas = repo.listar_rutinas_de(paciente["id_paciente"])
         ejercicios_por_rutina = repo.contar_ejercicios_por_rutina([r["id"] for r in rutinas])
         if pestana == "historial" and not edicion:
             historial = pagina_de_historial(repo, paciente["id_paciente"], pagina)
+        if pestana == "programa" and not edicion:
+            programa = _programa_de(repo, paciente["id_paciente"])
     except Exception:
         log.exception("Error al cargar sesiones/rutinas del paciente %s", paciente.get("id_paciente"))
         flash(MSG_CARGA_ERROR, "danger")
@@ -106,11 +128,14 @@ def render_ficha(paciente, pestana="datos", edicion=False, status=200, val_pacie
         "views/kine/CRUDpacientes/fichaPaciente.html", paciente=paciente,
         pestana="datos" if edicion else pestana, edicion=edicion, sesiones=sesiones, rutinas=rutinas,
         ejercicios_por_rutina=ejercicios_por_rutina,
-        historial=historial, urls_historial=urls_historial,
+        historial=historial, urls_historial=urls_historial, programa=programa,
+        val_asignacion=val_asignacion if val_asignacion is not None else programa_valores_vacios(),
+        err_asignacion=err_asignacion or {},
         error_carga=error_carga, hoy=hoy, generos=opciones(GENEROS), evaluaciones=opciones_evaluacion(),
         limitaciones=opciones_limitaciones(),
         limitacion_texto={o["valor"]: o["etiqueta"] for o in opciones_limitaciones()},
         objetivos_rutina=opciones(OBJETIVOS_RUTINA), objetivo_texto=dict(OBJETIVOS_RUTINA),
+        objetivo_capsula_texto=dict(OBJETIVOS_CAPSULA),
         genero_texto=dict(GENEROS),
         val_paciente=val_paciente if val_paciente is not None else valores_de_paciente(paciente),
         err_paciente=err_paciente or {},

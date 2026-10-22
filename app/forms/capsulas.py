@@ -1,5 +1,5 @@
 from wtforms import FieldList, Form, FormField, SelectField, StringField, TextAreaField
-from wtforms.validators import AnyOf, DataRequired, Length, NumberRange, Optional, Regexp, ValidationError
+from wtforms.validators import AnyOf, DataRequired, InputRequired, Length, NumberRange, Optional, Regexp, ValidationError
 
 from app.constants import (APOYOS, CANTIDAD_RANGO, DESCANSO_RANGO, FRECUENCIA_RANGO, MAX_EJERCICIOS_CAPSULA,
                            NIVELES_OTAGO, OBJETIVOS_CAPSULA, SERIES_RANGO, TOBILLERA_RANGO)
@@ -93,6 +93,6 @@ class AsignacionForm(Form):
         Regexp(r"^\d{4}-\d{2}-\d{2}$", message="Ingresa una fecha válida."),
     ])
     frecuenciaSemanal = EnteroField(msg_invalido="La frecuencia debe estar entre 1 y 7 veces por semana.", validators=[
-        DataRequired(message="Ingresa cuántas veces por semana."),
+        InputRequired(message="Ingresa cuántas veces por semana."),
         NumberRange(*FRECUENCIA_RANGO, message="La frecuencia debe estar entre 1 y 7 veces por semana."),
     ])

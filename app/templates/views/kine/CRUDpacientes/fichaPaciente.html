@@ -30,7 +30,7 @@
   {%- endif -%}
 {%- endmacro %}
 
-{% block title %}{{ paciente.nombre_completo }}: {{ {'sesiones': 'Sesiones', 'rutinas': 'Rutinas', 'historial': 'Historial'}.get(pestana, 'Datos') }}{% endblock %}
+{% block title %}{{ paciente.nombre_completo }}: {{ {'sesiones': 'Sesiones', 'rutinas': 'Rutinas', 'programa': 'Programa', 'historial': 'Historial'}.get(pestana, 'Datos') }}{% endblock %}
 
 {% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/paciente.css') }}">{% endblock %}
 
@@ -60,7 +60,7 @@
 
   <nav aria-label="Secciones de la ficha de {{ nombre }}">
     <ul class="gt-tabs">
-      {% for clave, etiqueta, cantidad in [('datos', 'Datos', none), ('sesiones', 'Sesiones', sesiones|length), ('rutinas', 'Rutinas', rutinas|length), ('historial', 'Historial', none)] %}
+      {% for clave, etiqueta, cantidad in [('datos', 'Datos', none), ('sesiones', 'Sesiones', sesiones|length), ('rutinas', 'Rutinas', rutinas|length), ('programa', 'Programa', none), ('historial', 'Historial', none)] %}
       <li class="gt-tabs__item">
         <a class="gt-tabs__link" href="{{ url_for('pacientes.ficha', id_paciente=id_p, pestana=clave) }}"{% if pestana == clave %} aria-current="page"{% endif %}>{{ etiqueta }}{% if cantidad is not none and not error_carga %} ({{ cantidad }}){% endif %}</a>
       </li>
@@ -89,6 +89,71 @@
       <dt>Peso</dt><dd>{% set p = paciente.peso|decimal_es('') %}{{ (p ~ ' kg') if p else 'No registrado' }}</dd>
       <dt>Estatura</dt><dd>{% set e = paciente.estatura|decimal_es('') %}{{ (e ~ ' m') if e else 'No registrada' }}</dd>
     </dl>
+    {% endif %}
+  </section>
+
+  {% elif pestana == 'programa' %}
+  <section aria-labelledby="titulo-pestana">
+    <div class="gt-section-head">
+      <h2 class="gt-section-head__title" id="titulo-pestana">Programa de entrenamiento</h2>
+      <a class="btn btn-outline-secondary" href="{{ url_for('capsulas.listar') }}">Mis cápsulas</a>
+    </div>
+    {% if programa is not none %}
+    {% set v = programa.vigente %}
+    <div class="gt-card mb-4" aria-labelledby="titulo-vigente">
+      <h3 class="h5" id="titulo-vigente">Cápsula vigente</h3>
+      {% if v %}
+      <p class="fs-5 mb-1"><strong>{{ v.Capsulas.nombre if v.Capsulas else 'Cápsula eliminada' }}</strong>
+        {% if v.Capsulas and v.Capsulas.objetivo %}<span class="gt-text-muted">· {{ objetivo_capsula_texto.get(v.Capsulas.objetivo, '') }}</span>{% endif %}</p>
+      <p class="mb-3">Del {{ v.fecha_inicio|fecha_dia(true) }} al {{ v.fecha_termino|fecha_dia(true) }} ·
+        {{ v.frecuencia_semanal }} {{ 'vez' if v.frecuencia_semanal == 1 else 'veces' }} por semana</p>
+      <button type="button" class="btn btn-outline-danger" data-confirm-target="#confirmar-finalizar-programa"
+              data-confirm-title="¿Terminar la cápsula hoy?" data-confirm-body="La cápsula dejará de estar vigente. Queda en el historial del paciente."
+              data-confirm-action="{{ url_for('programa.finalizar', id_paciente=id_p, id_asignacion=v.id) }}" data-confirm-label="Terminar hoy">Terminar hoy</button>
+      {% else %}
+      <p class="gt-text-muted mb-0">{{ nombre }} no tiene una cápsula vigente. Asigna una con el formulario de abajo.</p>
+      {% endif %}
+    </div>
+
+    <div class="gt-card mb-4" id="asignar-capsula">
+      <h3 class="gt-section-head__title mb-4">Asignar una cápsula</h3>
+      {% if programa.capsulas %}
+      <form method="post" action="{{ url_for('programa.asignar', id_paciente=id_p) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <p class="gt-form-legend">Los campos con * son obligatorios.</p>
+        {{ form_field('fkIdCapsula', 'Cápsula', tipo='select', valor=val_asignacion.fkIdCapsula, error=err_asignacion.fkIdCapsula,
+                      requerido=True, placeholder='Selecciona una cápsula', opciones=programa.capsulas) }}
+        <div class="row g-3">
+          <div class="col-12 col-md-4">{{ form_field('fechaInicio', 'Inicio', tipo='date', valor=val_asignacion.fechaInicio, error=err_asignacion.fechaInicio, requerido=True) }}</div>
+          <div class="col-12 col-md-4">{{ form_field('fechaTermino', 'Término', tipo='date', valor=val_asignacion.fechaTermino, error=err_asignacion.fechaTermino, requerido=True) }}</div>
+          <div class="col-12 col-md-4">{{ form_field('frecuenciaSemanal', 'Veces por semana', tipo='number', valor=val_asignacion.frecuenciaSemanal, error=err_asignacion.frecuenciaSemanal,
+                                                    requerido=True, inputmode='numeric', atributos={'min': 1, 'max': 7, 'step': 1},
+                                                    ayuda='Otago propone 3, con un día de descanso entre sesiones.') }}</div>
+        </div>
+        <button type="submit" class="btn btn-primary" data-loading-text="Asignando...">Asignar cápsula</button>
+      </form>
+      {% else %}
+      <p class="gt-text-muted mb-0">Aún no tienes cápsulas para asignar. <a href="{{ url_for('capsulas.nueva') }}">Crea la primera</a>.</p>
+      {% endif %}
+    </div>
+
+    {% if programa.otras %}
+    <h3 class="h5">Otras asignaciones</h3>
+    <ul class="list-unstyled">
+      {% for a in programa.otras %}
+      <li class="gt-card mb-2 d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <span><strong>{{ a.Capsulas.nombre if a.Capsulas else 'Cápsula eliminada' }}</strong>
+          · {{ a.fecha_inicio|fecha_dia }} al {{ a.fecha_termino|fecha_dia }} · {{ a.frecuencia_semanal }}×/semana
+          {{ chip('etiqueta', None, texto=programa.estados[a.estado]) }}</span>
+        {% if a.estado == 'futura' %}
+        <button type="button" class="btn btn-outline-danger" data-confirm-target="#confirmar-quitar-programa"
+                data-confirm-action="{{ url_for('programa.quitar', id_paciente=id_p, id_asignacion=a.id) }}"
+                aria-label="Quitar la asignación de {{ a.Capsulas.nombre if a.Capsulas else 'la cápsula' }}">Quitar</button>
+        {% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    {% endif %}
     {% endif %}
   </section>
 
@@ -191,6 +256,12 @@
 
 {{ confirm_modal(id='confirmar-eliminar-paciente', titulo='¿Eliminar paciente?', cuerpo='La ficha dejará de aparecer en tu lista. Su historial clínico se conserva.',
                  confirmar_etiqueta='Eliminar paciente', confirmar_estilo='danger', form_action=url_for('pacientes.eliminar', id_paciente=id_p)) }}
+{% if pestana == 'programa' %}
+{{ confirm_modal(id='confirmar-finalizar-programa', titulo='¿Terminar la cápsula hoy?', cuerpo='Queda en el historial del paciente.',
+                 confirmar_etiqueta='Terminar hoy', confirmar_estilo='danger') }}
+{{ confirm_modal(id='confirmar-quitar-programa', titulo='¿Quitar la asignación?', cuerpo='Aún no empieza: no hay datos que perder.',
+                 confirmar_etiqueta='Quitar', confirmar_estilo='danger') }}
+{% endif %}
 {% if pestana == 'sesiones' %}
 {{ confirm_modal(id='confirmar-eliminar-sesion', titulo='¿Eliminar la sesión?', cuerpo='Esta acción no se puede deshacer.',
                  confirmar_etiqueta='Eliminar sesión', confirmar_estilo='danger') }}

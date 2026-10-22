@@ -187,3 +187,13 @@ def test_solo_el_servicio_puede_ejecutar_las_funciones_y_leer_las_tablas(escenar
                          "p_notas": None, "p_items": [item(escenario)]})
     assert r.status_code in (401, 403, 404)
     assert httpx.get(f"{URL}/rest/v1/Capsulas", headers=anonimo, timeout=10).status_code in (401, 403)
+
+
+def test_la_consulta_de_capsula_vigente_filtra_por_rango_y_trae_el_nombre(escenario):
+    a = guardar(escenario, [item(escenario)], nombre="Vigente CAPSULA").json()
+    asignar(escenario, a, "2026-11-01", "2026-11-30")
+    consulta = (f"AsignacionesCapsula?fk_id_paciente=eq.{escenario['paciente']}&fecha_inicio=lte.{{d}}"
+                "&fecha_termino=gte.{d}&select=*,Capsulas(nombre,objetivo)&limit=1")
+    dentro = api("GET", consulta.format(d="2026-11-15")).json()
+    assert [f["Capsulas"]["nombre"] for f in dentro] == ["Vigente CAPSULA"]
+    assert api("GET", consulta.format(d="2026-12-01")).json() == []      # un dia despues del termino

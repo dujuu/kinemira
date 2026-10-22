@@ -863,3 +863,26 @@ el cliente. Ahora la evaluación nace de un ejercicio de la rutina y el servidor
 - **Pruebas:** 22 contra Postgres real (atomicidad, edición fallida, permisos entre usuarios, copia
   profunda, solapamiento, restricciones, funciones cerradas al anónimo).
 - **Falta:** repositorio y pantallas (compositor, lista, duplicar, asignar), pruebas de aplicación.
+
+## [2026-10-23] HU-08, HU-10 y HU-09: cápsulas de entrenamiento y su asignación
+- **Cápsulas (HU-08):** menú «Cápsulas» para el kinesiólogo; cada una es **privada de su autor** (otro kinesiólogo
+  recibe 403; el administrador no entra). El **compositor no usa JavaScript propio**: cada botón (agregar,
+  quitar, subir, bajar) envía el formulario con `accion` y el servidor vuelve a pintar lo recibido; nada se guarda
+  hasta «Guardar cápsula», que persiste la secuencia final en **una sola operación** (función SQL `guardar_capsula`,
+  transacción). Al agregar un ejercicio con nivel A-D la dosis sale de la **Tabla 4 de Otago**. La **duración
+  estimada se calcula** (no se pide) con los tiempos del manual; mientras use pasos, vueltas o repeticiones de
+  equilibrio se muestra «aproximada» (`[PENDIENTE: validar con el kinesiólogo]`).
+- **htmx 2.0.10** (única biblioteca nueva, `static/vendor/htmx/`, licencia Zero-Clause BSD, archivo idéntico al del
+  paquete npm) solo evita recargar la página; la política de seguridad no cambia (sin `eval`, sin scripts en línea,
+  `selfRequestsOnly`). Sin JavaScript todo funciona igual.
+- **Duplicar (HU-10):** copia profunda y atómica (`duplicar_capsula`); la copia nace sin asignar y editarla no toca
+  la original. **Eliminar:** no se puede si la cápsula está o estuvo asignada.
+- **Asignar (HU-09):** pestaña «Programa» en la ficha: cápsula vigente (la única que «ve» el paciente), formulario
+  con inicio, término y frecuencia (3 por semana por defecto, como pide Otago), historial de asignaciones, «Terminar
+  hoy» y «Quitar» (solo si aún no empieza). **Una cápsula vigente por paciente:** el servicio avisa con un mensaje
+  claro y la base lo garantiza con una restricción de exclusión; si dos asignaciones llegan a la vez, se interpreta
+  el error `23P01`. Solo se asignan cápsulas propias.
+- **Auditoría:** todas las rutas nuevas quedan registradas con el paciente cuando corresponde.
+- **Pruebas:** 56 de aplicación (reglas puras, pantallas, permisos, validación fila por fila, falla de la base,
+  htmx), 23 contra Postgres real y 3 en Chrome real (componer con htmx sin recarga y sin violaciones de la
+  política de seguridad, reordenar, guardar, duplicar, asignar y terminar).

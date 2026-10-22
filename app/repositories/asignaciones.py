@@ -33,3 +33,6 @@ class AsignacionesMixin:
     def finalizar_asignacion(self, id, fecha_termino):
         """Acorta la vigencia (termina en ``fecha_termino``); la asignacion queda en el historial."""
         return _primera(self._tabla("AsignacionesCapsula").update({"fecha_termino": fecha_termino}).eq("id", id).execute())
+
+    def eliminar_asignacion(self, id):
+        self._tabla("AsignacionesCapsula").delete().eq("id", id).execute()

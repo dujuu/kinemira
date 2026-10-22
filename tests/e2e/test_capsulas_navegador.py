@@ -1,0 +1,97 @@
+"""HU-08 / HU-10 en Chrome real: el compositor funciona con htmx (sin recargar) y cumple la CSP de la app."""
+
+import re
+
+from tests.e2e.conftest import RAIZ  # noqa: F401
+
+
+def abrir(contexto, url):
+    pagina = contexto.new_page()
+    consola = []
+    pagina.on("console", lambda m: consola.append((m.type, m.text)))
+    pagina.on("pageerror", lambda e: consola.append(("pageerror", str(e))))
+    pagina.goto(url)
+    return pagina, consola
+
+
+def agregar(pagina, nombre, nivel=""):
+    pagina.select_option("#nuevoEjercicio", label=nombre)
+    if nivel:
+        pagina.select_option("#nuevoNivel", value=nivel)
+    pagina.click("button[value=agregar]")
+    pagina.wait_for_timeout(500)
+
+
+def test_componer_reordenar_y_guardar_una_capsula_con_htmx(sesion_kine, servidor, repo):
+    pagina, consola = abrir(sesion_kine, f"{servidor}/capsulas/nueva")
+    marca = pagina.evaluate("() => (window.__marca = Math.random())")            # sobrevive solo si NO se recarga
+    pagina.fill("#nombre", "Cápsula E2E")
+    pagina.select_option("#objetivo", value="equilibrio")
+    agregar(pagina, "Sentarse y pararse", "A")
+    agregar(pagina, "Pararse sobre una pierna", "C")
+    assert pagina.evaluate("() => window.__marca") == marca                      # htmx no recargó la página
+    assert pagina.input_value("#items-0-cantidad") == "5"                        # Tabla 4, nivel A: 5 repeticiones
+    assert pagina.input_value("#nombre") == "Cápsula E2E"                        # lo escrito se conserva
+
+    pagina.click("button[value='subir:1']")                                      # reordenar antes de guardar
+    pagina.wait_for_timeout(500)
+    assert pagina.input_value("#items-0-nivel") == "C"
+    assert re.search(r"min", pagina.inner_text("#titulo-duracion + p"))
+
+    with pagina.expect_navigation():
+        pagina.click(".gt-actions-row button[value=guardar]")
+    assert pagina.url.endswith("/capsulas") and "Cápsula E2E" in pagina.inner_text("main")
+
+    (cap,) = [c for c in repo._tabla("Capsulas").select("*").eq("nombre", "Cápsula E2E").execute().data]
+    try:
+        items = repo._tabla("CapsulaEjercicios").select("orden,nivel,cantidad").eq("fk_id_capsula", cap["id"]).order("orden").execute().data
+        assert [(i["nivel"], i["cantidad"]) for i in items] == [("C", 10), ("A", 5)]
+        violaciones = [t for k, t in consola if "Content Security Policy" in t or k == "pageerror"]
+        assert not violaciones, violaciones
+    finally:
+        repo._tabla("Capsulas").delete().eq("id", cap["id"]).execute()
+        pagina.close()
+
+
+def test_duplicar_desde_la_lista(sesion_kine, servidor, repo):
+    pagina, _ = abrir(sesion_kine, f"{servidor}/capsulas/nueva")
+    pagina.fill("#nombre", "Original E2E")
+    pagina.select_option("#objetivo", value="salud")
+    agregar(pagina, "Caminar con el talón")
+    with pagina.expect_navigation():
+        pagina.click(".gt-actions-row button[value=guardar]")
+    try:
+        with pagina.expect_navigation():
+            pagina.click("button[aria-label='Duplicar Original E2E']")
+        assert "/editar" in pagina.url and "Original E2E (copia)" in pagina.input_value("#nombre")
+    finally:
+        pagina.close()
+        for c in repo._tabla("Capsulas").select("id").like("nombre", "Original E2E%").execute().data:
+            repo._tabla("Capsulas").delete().eq("id", c["id"]).execute()
+
+
+def test_asignar_una_capsula_desde_la_ficha_y_terminarla(sesion_kine, servidor, repo, evaluacion):
+    from datetime import date, timedelta
+
+    kine = repo._tabla("Pacientes").select("fk_id_kinesiologo").eq("id_paciente", evaluacion["paciente"]).execute().data[0]["fk_id_kinesiologo"]
+    ejercicio = repo._tabla("Ejercicios").select("id").eq("nombre", "Caminar con el talón").execute().data[0]["id"]
+    capsula = repo.guardar_capsula(None, kine, {"nombre": "Asignable E2E", "objetivo": "salud", "notas": "",
+                                                "items": [{"fk_id_ejercicio": ejercicio, "series": 1, "cantidad": 10,
+                                                           "descanso_seg": 0, "nivel": None, "apoyo": None, "tobillera_kg": None}]})
+    pagina, _ = abrir(sesion_kine, f"{servidor}/paciente/{evaluacion['paciente']}?pestana=programa")
+    try:
+        hoy = date.today()
+        pagina.select_option("#fkIdCapsula", label="Asignable E2E")
+        pagina.fill("#fechaTermino", (hoy + timedelta(days=30)).isoformat())
+        with pagina.expect_navigation():
+            pagina.click("button:has-text('Asignar cápsula')")
+        assert "Cápsula vigente" in pagina.inner_text("main") and "Asignable E2E" in pagina.inner_text("main")
+        assert "3 veces por semana" in pagina.inner_text("main")
+        pagina.click("button:has-text('Terminar hoy')")                      # abre el modal de confirmación
+        with pagina.expect_navigation():
+            pagina.click(".modal.show button:has-text('Terminar hoy')")
+        assert "terminó hoy" in pagina.inner_text("main")
+    finally:
+        pagina.close()
+        repo._tabla("AsignacionesCapsula").delete().eq("fk_id_capsula", capsula).execute()
+        repo._tabla("Capsulas").delete().eq("id", capsula).execute()
