@@ -17,6 +17,8 @@ supabase = crear_cliente_supabase()
 def create_app() -> Flask:
     aplicacion = Flask(__name__)
     ajustes = get_settings()
+    from app.logs import configurar_logs
+    configurar_logs(ajustes.log_nivel)
     aplicacion.secret_key = ajustes.flask_secret_key.get_secret_value()
     configurar_seguridad(aplicacion, ajustes)
 

@@ -132,6 +132,24 @@
   // cuello de botella" en vez de adivinar.
   let marcasTiempoFrames = [];
 
+  // MEDICIÓN DE CAUDAL (HT-27): con `?medir=1` en la URL se guarda, por cuadro, cuánto pesó lo
+  // enviado y cuánto tardó cada tramo. Solo números: nunca imágenes ni datos del paciente. Al
+  // detener se descarga como JSON (también queda en `window.__medicion`).
+  const medirCaudal = new URLSearchParams(window.location.search).get("medir") === "1";
+  let medicion = [];
+  let medicionBytesEnvio = 0;
+  window.__medicion = medicion;
+  function descargarMedicion() {
+    if (!medirCaudal || !medicion.length) return;
+    const enlace = document.createElement("a");
+    enlace.href = URL.createObjectURL(new Blob([JSON.stringify({
+      cuando: new Date().toISOString(), ejercicio: selectorEjercicio.value, muestras: medicion,
+    })], { type: "application/json" }));
+    enlace.download = `medicion-caudal-${Date.now()}.json`;
+    enlace.click();
+    URL.revokeObjectURL(enlace.href);
+  }
+
   function fpsMedido() {
     const ahora = performance.now();
     marcasTiempoFrames = marcasTiempoFrames.filter((t) => ahora - t <= 2000);
@@ -543,6 +561,8 @@
     // los de las sesiones anteriores (tras 3 ciclos Detener/Iniciar, cada
     // `frame_procesado` se procesaba 3 veces, se creaban 3 blob URLs por
     // frame y se emitía `iniciar_sesion` 3 veces al conectar).
+    medicion = [];
+    window.__medicion = medicion;
     socket = io({ forceNew: true });
     socket.on("connect", () => {
       // Se re-emite en cada reconexión (Socket.IO reconecta solo ante un
@@ -615,6 +635,19 @@
       // socket.io + el propio `setTimeout`).
       const ahoraLlegada = performance.now();
       marcasTiempoFrames.push(ahoraLlegada);
+      if (medirCaudal) {
+        const { image, ...resto } = data;
+        medicion.push({
+          t_ms: Math.round(ahoraLlegada),
+          bytes_subida: medicionBytesEnvio,
+          bytes_bajada: (image ? image.size ?? image.byteLength ?? 0 : 0) + JSON.stringify(resto).length,
+          captura_ms: Math.round((ultimoEnvioTs - cicloInicioMs) * 10) / 10,
+          ciclo_ms: Math.round((ahoraLlegada - cicloInicioMs) * 10) / 10,
+          backend_ms: data.tiempo_backend_ms ?? null,
+          camara: stream?.getVideoTracks()[0]?.getSettings?.()
+            ? `${canvasEntrada.width}x${canvasEntrada.height}` : null,
+        });
+      }
       if (diagnosticoCamaraTexto) {
         const fps = fpsMedido();
         const config = stream?.getVideoTracks()[0]?.getSettings?.() || {};
@@ -785,6 +818,7 @@
           return;
         }
         ultimoEnvioTs = performance.now();
+        medicionBytesEnvio = blob.size;
         socket.emit("frame", blob);
       },
       "image/jpeg",
@@ -814,6 +848,7 @@
   }
 
   function cerrarLocal() {
+    descargarMedicion();
     if (temporizadorSiguienteFrame) {
       clearTimeout(temporizadorSiguienteFrame);
       temporizadorSiguienteFrame = null;

@@ -12,6 +12,7 @@ USB, algo que en Windows no está bien soportado todavía.
 Se mantiene una `EjercicioSession` (app/functions.py) por cliente
 conectado, indexada por el `sid` (session id) que asigna Flask-SocketIO.
 """
+import json
 import logging
 import threading
 import time
@@ -40,6 +41,8 @@ _contextos: dict[str, dict] = {}
 _resumenes: dict[str, ResumenSesion] = {}
 # Evita guardar dos veces la misma sesion cuando "finalizar" y la desconexion llegan juntas.
 _candado_guardado = threading.Lock()
+# sid -> caudal acumulado de la conexion (HT-27): solo contadores, nunca contenido.
+_caudal: dict[str, dict] = {}
 
 # OPTIMIZACIÓN DE FLUIDEZ: distintas cámaras (webcam integrada, Obsbot USB,
 # etc.) negocian con el navegador resoluciones muy distintas — el selector de
@@ -114,11 +117,8 @@ def _registrar_timing(decode_ms, procesar_ms, encode_ms):
     avg_encode = sum(t[2] for t in _timings) / n
     avg_total = avg_decode + avg_procesar + avg_encode
     fps = 1000 / avg_total if avg_total else 0
-    print(
-        f"[diagnostico-fps] decode={avg_decode:.1f}ms procesar={avg_procesar:.1f}ms "
-        f"encode={avg_encode:.1f}ms total={avg_total:.1f}ms (~{fps:.1f} fps backend, n={n})",
-        flush=True,
-    )
+    log.info("diagnostico-fps decode=%.1fms procesar=%.1fms encode=%.1fms total=%.1fms (~%.1f fps backend, n=%d)",
+             avg_decode, avg_procesar, avg_encode, avg_total, fps, n)
     _timings.clear()
 
 
@@ -155,6 +155,24 @@ def _guardar_sesion(sid, motivo):
             except Exception:
                 log.exception("No se pudo auditar el guardado de la evaluacion")
         return True, resumen.repeticiones
+
+
+def _contar_caudal(sid, bytes_subida, bytes_bajada):
+    c = _caudal.setdefault(sid, {"inicio": time.monotonic(), "cuadros": 0, "subida": 0, "bajada": 0})
+    c["cuadros"] += 1
+    c["subida"] += bytes_subida
+    c["bajada"] += bytes_bajada
+
+
+def _resumir_caudal(sid):
+    """Una linea de log con el caudal medio de la conexion que se cierra (HT-27)."""
+    c = _caudal.pop(sid, None)
+    if not c or c["cuadros"] < 2:
+        return
+    segundos = max(time.monotonic() - c["inicio"], 1e-6)
+    log.info("caudal cuadros=%d duracion=%.1fs fps=%.1f subida=%.0fKB/s (%.0fKB/cuadro) bajada=%.1fKB/s",
+             c["cuadros"], segundos, c["cuadros"] / segundos, c["subida"] / 1024 / segundos,
+             c["subida"] / 1024 / c["cuadros"], c["bajada"] / 1024 / segundos)
 
 
 def _olvidar_sesion(sid):
@@ -281,6 +299,8 @@ def on_frame(datos_jpeg):
     }
     if imagen is not None:
         respuesta["image"] = imagen
+    _contar_caudal(sid, len(datos_jpeg),
+                   len(imagen) if imagen is not None else len(json.dumps(info, separators=(",", ":"))))
     emit("frame_procesado", respuesta)
 
 
@@ -303,6 +323,7 @@ def on_finalizar_sesion():
 def on_disconnect():
     _guardar_sesion(request.sid, "desconexion")
     _olvidar_sesion(request.sid)
+    _resumir_caudal(request.sid)
     sesion = _sesiones.pop(request.sid, None)
     if sesion:
         sesion.cerrar()

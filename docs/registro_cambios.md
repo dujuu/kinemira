@@ -754,3 +754,20 @@ el cliente. Ahora la evaluación nace de un ejercicio de la rutina y el servidor
 - Hallazgo del arnés: la política de seguridad de la app prohíbe evaluar texto como código, así
   que las esperas se hacen desde Python (no con `wait_for_function`).
 - Suite: 635 pasan (4 `xfail` del hallazgo de HT-03), ruff limpio.
+
+## [2026-10-22] HT-27: medir el caudal real de una sesión
+- **Instrumentación:** el cliente, con `?medir=1`, registra por cuadro bytes enviados, tiempos de
+  captura/ciclo/backend (solo números; se descarga como JSON al detener). El servidor cuenta
+  bytes por conexión y deja una línea de resumen al cerrarla.
+- **Registro de eventos (resto de HT-05):** `app/logs.py` + `LOG_NIVEL`; el `print` de
+  diagnóstico de fps pasó a `logging`. Antes los registros de auditoría con nivel INFO no se veían.
+- **Medición:** `tests/e2e/test_caudal.py` (Chrome real + cámara falsa + Toxiproxy en Docker
+  para emular subida y latencia, también en WebSocket) y `scripts/analizar_caudal.py`;
+  resultados en `docs/caudal/`. `scripts/estimar_alternativas_caudal.py` estima las tres
+  alternativas con el motor real.
+- **Conclusiones (detalle en `docs/medicion_caudal.md`):** el envío es parar-y-esperar, así que
+  la latencia limita más que el ancho de banda (fibra con 20 ms: 14 fps; ADSL 3 Mbps: 4 fps; 1 Mbps:
+  2 fps). Video comprimido reduce ~35× y mantiene el conteo; el recorte ahorra poco o pierde
+  repeticiones. **Hallazgo:** el motor arma el conteo por *cuadros*, no por tiempo
+  (`POSTURA_FRAMES_ESTABLES = 8`): con la mitad de los cuadros no llega a armar ni una vez.
+- **Pendiente:** contrastar con una conexión domiciliaria real (criterio de HT-27).

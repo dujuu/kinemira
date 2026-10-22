@@ -26,6 +26,7 @@ class Settings(BaseSettings):
 
     # Servidor
     flask_debug: bool = False
+    log_nivel: str = "INFO"
     app_host: str = "127.0.0.1"
     allowed_origins: Annotated[list[str], NoDecode] = []
 
