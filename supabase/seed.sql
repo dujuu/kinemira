@@ -1,10 +1,11 @@
 -- Datos de prueba para desarrollo local. Contraseñas en texto plano
 -- (heredado del código original, ver migración 20260707000000_init_schema.sql).
 
-insert into "Limitaciones" (silla_de_ruedas, sin_brazos) values
-    (false, false),
-    (true, false),
-    (false, true);
+insert into "Limitaciones" (nombre, descripcion) values
+    ('Ninguna', 'Sin limitación física registrada.'),
+    ('Silla de ruedas', 'Se desplaza en silla de ruedas.'),
+    ('Sin brazos', 'No usa los brazos.')
+on conflict do nothing;
 
 insert into "Usuarios" (username, password, rol, nombre_completo) values
     ('admin', 'admin123', 'Administrador', 'Administrador de Prueba'),

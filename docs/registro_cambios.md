@@ -793,3 +793,17 @@ el cliente. Ahora la evaluación nace de un ejercicio de la rutina y el servidor
   La aplicación dejó de hacer `DELETE` sobre pacientes.
 - **Pruebas:** 4 contra Postgres real (marcas de fecha, check de baja, restricciones) y las de
   pacientes ajustadas al borrado lógico.
+
+## [2026-10-23] HU-06: limitación física del paciente desde un catálogo
+- **Migración** `20261023110000_catalogo_limitaciones.sql`: `Limitaciones` pasa de dos casillas
+  (silla de ruedas, sin brazos) a un catálogo con `nombre` único (sin distinguir mayúsculas),
+  `descripcion` y `activa`. Los datos existentes se traspasan por nombre y los ids no cambian;
+  todo paciente exige una limitación (`not null`; los sin dato quedan como «Ninguna»). Ampliar
+  el catálogo es un `INSERT`, sin tocar el esquema.
+- **Formulario:** alta y edición del paciente piden la limitación con un `SelectField` de WTForms
+  cuyas opciones salen del catálogo vigente (una inexistente, inactiva o vacía se rechaza). Deja de
+  guardarse el valor fijo `1`. La ficha muestra la limitación.
+- **Redirección rota:** guardar la edición de un paciente redirige a su ficha (ya estaba corregido;
+  ahora hay una prueba que lo fija).
+- **Pruebas:** 6 de la aplicación y 2 contra Postgres real (catálogo ampliable y nombre único;
+  limitación obligatoria).

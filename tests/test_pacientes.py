@@ -10,7 +10,7 @@ from tests.conftest import KINE_A, KINE_B, texto
 # Rutinas 1 -> p1, 2 -> p3, 3 -> p2.
 
 PACIENTE_OK = {"nombrePaciente": "Nueva Persona", "fechaNacimiento": "1950-02-02", "genero": "femenino",
-               "peso": "61,5", "estatura": "1,60"}
+               "fkIdLimitacion": "1", "peso": "61,5", "estatura": "1,60"}
 
 
 def flashes(client):
@@ -180,7 +180,7 @@ def test_alta_get_200(kine_a):
 def test_editar_no_cambia_el_duenio(kine_a, fake_db):
     r = kine_a.post("/paciente/1/editar", data={
         "nombrePaciente": "María G.", "fechaNacimiento": "1948-03-14", "genero": "femenino",
-        "peso": "63", "estatura": "1,55", "fkIdKinesiologo": str(KINE_B)})
+        "fkIdLimitacion": "7", "peso": "63", "estatura": "1,55", "fkIdKinesiologo": str(KINE_B)})
     p = fake_db.rows("Pacientes")[0]
     assert r.status_code == 302 and r.headers["Location"].endswith("/paciente/1")
     assert p["fk_id_kinesiologo"] == KINE_A and p["nombre_completo"] == "María G." and p["peso"] == 63
@@ -348,3 +348,34 @@ def test_video_template_kine_200(kine_a):
 
 def test_kinesiologo_main_200(kine_a):
     assert kine_a.get("/kinesiologo_main").status_code == 200
+
+
+# ------------------------------------------------- HU-06: limitacion fisica del catalogo
+def test_el_formulario_ofrece_el_catalogo_vigente_y_no_las_inactivas(kine_a):
+    t = texto(kine_a.get("/pacientes/nuevo"))
+    assert "Ninguna" in t and "Silla de ruedas" in t and "Antigua" not in t
+
+
+def test_alta_guarda_la_limitacion_elegida_y_no_un_valor_fijo(kine_a, fake_db):
+    r = kine_a.post("/pacientes/nuevo", data={**PACIENTE_OK, "fkIdLimitacion": "7"})
+    assert r.status_code == 302 and fake_db.rows("Pacientes")[-1]["fk_id_limitacion"] == 7
+
+
+@pytest.mark.parametrize("valor", ["", "999", "8", "abc"])   # vacia, inexistente, inactiva, basura
+def test_alta_rechaza_una_limitacion_que_no_es_del_catalogo(kine_a, fake_db, valor):
+    antes = len(fake_db.rows("Pacientes"))
+    r = kine_a.post("/pacientes/nuevo", data={**PACIENTE_OK, "fkIdLimitacion": valor})
+    assert r.status_code == 400 and len(fake_db.rows("Pacientes")) == antes
+    assert "limitación" in texto(r).lower()
+
+
+def test_la_edicion_cambia_la_limitacion_y_redirige_a_la_ficha(kine_a, fake_db):
+    r = kine_a.post("/paciente/2/editar", data={**PACIENTE_OK, "nombrePaciente": "José P.", "fkIdLimitacion": "7"})
+    assert r.status_code == 302 and r.headers["Location"].endswith("/paciente/2")   # antes terminaba en pantalla de error
+    assert fake_db.rows("Pacientes")[1]["fk_id_limitacion"] == 7
+    assert kine_a.get("/paciente/2").status_code == 200
+
+
+def test_editar_precarga_la_limitacion_actual_y_la_ficha_la_muestra(kine_a):
+    assert '<option value="7" selected>' in texto(kine_a.get("/paciente/1/editar"))
+    assert "Silla de ruedas" in texto(kine_a.get("/paciente/1"))

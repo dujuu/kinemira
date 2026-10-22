@@ -73,6 +73,7 @@
       <dt>Fecha de nacimiento</dt>
       <dd>{{ paciente.fecha_nacimiento|fecha_dia(false, 'No registrada') }}{% if paciente.fecha_nacimiento|edad_texto %} ({{ paciente.fecha_nacimiento|edad_texto }}){% endif %}</dd>
       <dt>Género</dt><dd>{{ genero_texto.get((paciente.genero or '')|lower, 'No registrado') }}</dd>
+      <dt>Limitación física</dt><dd>{{ limitacion_texto.get(paciente.fk_id_limitacion|string, 'No registrada') }}</dd>
       <dt>Peso</dt><dd>{% set p = paciente.peso|decimal_es('') %}{{ (p ~ ' kg') if p else 'No registrado' }}</dd>
       <dt>Estatura</dt><dd>{% set e = paciente.estatura|decimal_es('') %}{{ (e ~ ' m') if e else 'No registrada' }}</dd>
     </dl>

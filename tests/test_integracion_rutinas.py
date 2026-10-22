@@ -37,7 +37,9 @@ def api(metodo, tabla, **kw):
 def escenario():
     """Un kinesiologo existente, un paciente, una rutina y un ejercicio; se limpia al terminar."""
     kine = api("GET", "Usuarios?rol=eq.Kinesiologo&limit=1").json()[0]["id"]
-    paciente = api("POST", "Pacientes", json={"fk_id_kinesiologo": kine, "nombre_completo": "Paciente HU-01"}).json()[0]
+    ninguna = api("GET", "Limitaciones?nombre=eq.Ninguna&select=id").json()[0]["id"]
+    paciente = api("POST", "Pacientes", json={"fk_id_kinesiologo": kine, "fk_id_limitacion": ninguna,
+                                              "nombre_completo": "Paciente HU-01"}).json()[0]
     rutina = api("POST", "Rutinas", json={"fk_id_paciente": paciente["id_paciente"], "titulo": "Rutina HU-01"}).json()[0]
     ejercicio = api("POST", "Ejercicios", json={"nombre": "Ejercicio HU-01"}).json()[0]
     yield {"paciente": paciente["id_paciente"], "rutina": rutina["id"], "ejercicio": ejercicio["id"]}

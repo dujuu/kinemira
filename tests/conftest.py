@@ -179,6 +179,11 @@ class FakeSupabase:
                 {**base, "id": LEGADO, "username": "legado", "password": CLAVES["legado"],
                  "rol": "Kinesiologo", "nombre_completo": "Lola Legado"},
             ],
+            "Limitaciones": [
+                {"id": 1, "nombre": "Ninguna", "descripcion": "Sin limitación física registrada.", "activa": True},
+                {"id": 7, "nombre": "Silla de ruedas", "descripcion": "Se desplaza en silla de ruedas.", "activa": True},
+                {"id": 8, "nombre": "Antigua", "descripcion": "", "activa": False},
+            ],
             "Pacientes": [
                 {"id_paciente": 1, "fk_id_kinesiologo": KINE_A, "fk_id_limitacion": 7,
                  "fecha_nacimiento": "1948-03-14", "nombre_completo": "María González", "activo": True,

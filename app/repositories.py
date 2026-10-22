@@ -183,6 +183,11 @@ class Repositorio:
                    "inactivado_por": id_usuario}
         return _primera(self._tabla("Pacientes").update(cambios).eq("id_paciente", id).execute())
 
+    # --------------------------------------------------------- Limitaciones
+    def listar_limitaciones(self):
+        """Catalogo de limitaciones fisicas vigentes (se amplia con filas, sin tocar el esquema)."""
+        return _filas(self._tabla("Limitaciones").select("*").eq("activa", True).order("id").execute())
+
     # -------------------------------------------------------------- Sesiones
     def get_sesion(self, id):
         if id is None:

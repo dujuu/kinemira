@@ -20,7 +20,8 @@ _TOKEN_RE = (
     re.compile(r'<meta\s+name="csrf-token"\s+content="([^"]+)"'),
 )
 
-PACIENTE = {"nombrePaciente": "Paciente Nuevo", "fechaNacimiento": "1950-01-01", "genero": "femenino"}
+PACIENTE = {"nombrePaciente": "Paciente Nuevo", "fechaNacimiento": "1950-01-01", "genero": "femenino",
+            "fkIdLimitacion": "1"}
 SESION = {"fecha": "2026-09-30", "objetivo": "Marcha", "evaluacion": "No logrado", "comentarios": ""}
 RUTINA = {"tituloRutina": "Rutina nueva", "objetivoRutina": "salud", "tiempoRutina": "30", "notasRutina": ""}
 EJERCICIO = {"fkIdUsuario": "1", "fkIdLimitacion": "1", "tipo": "fuerza", "dificultad": "baja",

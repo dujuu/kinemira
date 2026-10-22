@@ -38,7 +38,9 @@ def api(metodo, tabla, **kw):
 def escenario():
     """Un kinesiologo existente, un paciente, una rutina y un ejercicio; se limpia al terminar."""
     kine = api("GET", "Usuarios?rol=eq.Kinesiologo&limit=1").json()[0]["id"]
-    paciente = api("POST", "Pacientes", json={"fk_id_kinesiologo": kine, "nombre_completo": "Paciente HT-06"}).json()[0]
+    ninguna = api("GET", "Limitaciones?nombre=eq.Ninguna&select=id").json()[0]["id"]
+    paciente = api("POST", "Pacientes", json={"fk_id_kinesiologo": kine, "fk_id_limitacion": ninguna,
+                                              "nombre_completo": "Paciente HT-06"}).json()[0]
     rutina = api("POST", "Rutinas", json={"fk_id_paciente": paciente["id_paciente"], "titulo": "Rutina HT-06"}).json()[0]
     ejercicio = api("POST", "Ejercicios", json={"nombre": "Ejercicio HT-06"}).json()[0]
     yield {"paciente": paciente["id_paciente"], "rutina": rutina["id"], "ejercicio": ejercicio["id"]}
@@ -73,3 +75,19 @@ def test_un_ejercicio_con_registros_no_se_puede_borrar(escenario):
     r = api("DELETE", f"Ejercicios?id=eq.{escenario['ejercicio']}")
     assert r.status_code == 409 and "23503" in r.text
     api("DELETE", f"Pacientes?id_paciente=eq.{escenario['paciente']}")   # limpieza (cascada), luego el ejercicio
+
+
+def test_el_catalogo_de_limitaciones_se_amplia_con_una_fila_sin_tocar_el_esquema():
+    api("DELETE", "Limitaciones?nombre=ilike.*HU-06*")
+    nueva = api("POST", "Limitaciones", json={"nombre": "Usa andador HU-06", "descripcion": "Prueba"})
+    try:
+        assert nueva.status_code == 201
+        repetida = api("POST", "Limitaciones", json={"nombre": "USA ANDADOR HU-06"})
+        assert repetida.status_code == 409          # nombre unico sin distinguir mayusculas
+    finally:
+        api("DELETE", "Limitaciones?nombre=ilike.*HU-06*")
+
+
+def test_todo_paciente_exige_una_limitacion(escenario):
+    r = api("PATCH", f"Pacientes?id_paciente=eq.{escenario['paciente']}", json={"fk_id_limitacion": None})
+    assert r.status_code == 400 and "23502" in r.text

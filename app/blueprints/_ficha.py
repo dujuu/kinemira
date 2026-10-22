@@ -13,11 +13,17 @@ from app.utils.formato import numero_texto
 
 log = logging.getLogger(__name__)
 
-PACIENTE_VACIO = {"nombrePaciente": "", "fechaNacimiento": "", "genero": "", "peso": "", "estatura": ""}
+PACIENTE_VACIO = {"nombrePaciente": "", "fechaNacimiento": "", "genero": "", "fkIdLimitacion": "", "peso": "",
+                  "estatura": ""}
 
 
 def opciones(pares):
     return [{"valor": v, "etiqueta": e} for v, e in pares]
+
+
+def opciones_limitaciones():
+    """Catalogo vigente de limitaciones fisicas como opciones de un select."""
+    return [{"valor": str(lim["id"]), "etiqueta": lim["nombre"]} for lim in get_repo().listar_limitaciones()]
 
 
 def opciones_evaluacion():
@@ -54,6 +60,7 @@ def valores_de_paciente(paciente):
     return {"nombrePaciente": paciente.get("nombre_completo") or "",
             "fechaNacimiento": str(paciente.get("fecha_nacimiento") or "")[:10],
             "genero": (paciente.get("genero") or "").lower(),
+            "fkIdLimitacion": str(paciente.get("fk_id_limitacion") or ""),
             "peso": numero_texto(paciente.get("peso")), "estatura": numero_texto(paciente.get("estatura"))}
 
 
@@ -82,6 +89,8 @@ def render_ficha(paciente, pestana="datos", edicion=False, status=200, val_pacie
         pestana="datos" if edicion else pestana, edicion=edicion, sesiones=sesiones, rutinas=rutinas,
         ejercicios_por_rutina=ejercicios_por_rutina,
         error_carga=error_carga, hoy=hoy, generos=opciones(GENEROS), evaluaciones=opciones_evaluacion(),
+        limitaciones=opciones_limitaciones(),
+        limitacion_texto={o["valor"]: o["etiqueta"] for o in opciones_limitaciones()},
         objetivos_rutina=opciones(OBJETIVOS_RUTINA), objetivo_texto=dict(OBJETIVOS_RUTINA),
         genero_texto=dict(GENEROS),
         val_paciente=val_paciente if val_paciente is not None else valores_de_paciente(paciente),
