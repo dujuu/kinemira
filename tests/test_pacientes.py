@@ -313,15 +313,27 @@ def test_seleccionar_ejercicio_propio(kine_a):
 
 
 # ------------------------------------------------------------------- eliminacion
-def test_eliminar_paciente_en_cascada(kine_a, fake_db):
+def test_eliminar_paciente_es_borrado_logico_y_conserva_el_historial(kine_a, fake_db):
     r = kine_a.post("/paciente/1/eliminar")
     assert r.status_code == 302 and r.headers["Location"].endswith("/pacientes")
-    assert 1 not in ids(fake_db, "Pacientes", "id_paciente")
-    assert all(f["fk_id_paciente"] != 1 for f in fake_db.rows("Sesiones") + fake_db.rows("Rutinas"))
-    # Datos de otros pacientes intactos.
-    assert ids(fake_db, "Pacientes", "id_paciente") == [2, 3]
-    assert ids(fake_db, "Sesiones") == [2] and ids(fake_db, "Rutinas") == [2, 3]
-    assert "Paciente eliminado: María González." in flashes(kine_a)
+    paciente = next(p for p in fake_db.rows("Pacientes") if p["id_paciente"] == 1)
+    assert paciente["activo"] is False and paciente["inactivado_por"] == KINE_A and paciente["inactivado_en"]
+    # La ficha sigue en la base con su historial; los demas pacientes no cambian.
+    assert any(f["fk_id_paciente"] == 1 for f in fake_db.rows("Sesiones"))
+    assert any(f["fk_id_paciente"] == 1 for f in fake_db.rows("Rutinas"))
+    assert [p["activo"] for p in fake_db.rows("Pacientes") if p["id_paciente"] != 1] == [True, True]
+    assert "Paciente eliminado: María González. Su historial clínico se conserva." in flashes(kine_a)
+
+
+def test_paciente_dado_de_baja_no_aparece_en_la_lista(kine_a):
+    kine_a.post("/paciente/1/eliminar")
+    kine_a.get("/pacientes")                      # consume el aviso, que nombra al paciente
+    assert "María González" not in texto(kine_a.get("/pacientes"))
+
+
+def test_alta_de_paciente_guarda_quien_lo_creo(kine_a, fake_db):
+    kine_a.post("/pacientes/nuevo", data=PACIENTE_OK)
+    assert fake_db.rows("Pacientes")[-1]["creado_por"] == KINE_A
 
 
 def test_ficha_eliminada_da_404(kine_a):

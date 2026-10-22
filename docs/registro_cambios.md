@@ -778,3 +778,18 @@ el cliente. Ahora la evaluación nace de un ejercicio de la rutina y el servidor
   redirige los enlaces antiguos). Las entradas anteriores de esta bitácora se reescribieron con
   el nombre nuevo, aunque en su fecha el proyecto aún se llamaba Adult-Trainer.
 - Se conserva «GerontoApp-Modular», que es el nombre de la carpeta y del código original de 2023.
+
+# Sprint 2
+
+## [2026-10-23] HT-06: modelo de datos con trazabilidad e integridad
+- **Migración** `20261023100000_modelo_datos_ht06.sql`: `creado_en` y `modificado_en` en las tablas
+  clínicas (la modificación la mantiene la extensión estándar `moddatetime`); `creado_por` en
+  pacientes, rutinas y sesiones (el alta guarda quién la hizo); **borrado lógico** de pacientes
+  (`activo`, `inactivado_en`, `inactivado_por`); índices del historial y la evolución.
+- **Integridad:** un usuario con pacientes ya no se puede borrar (antes la cascada borraba sus
+  pacientes); un ejercicio con resultados guardados tampoco (la pantalla lo avisa).
+- **Comportamiento:** «Eliminar paciente» marca la ficha como inactiva y conserva su historial
+  (la ficha clínica se conserva; Ley 20.584). Una ficha dada de baja ya no se lista ni se abre (404).
+  La aplicación dejó de hacer `DELETE` sobre pacientes.
+- **Pruebas:** 4 contra Postgres real (marcas de fecha, check de baja, restricciones) y las de
+  pacientes ajustadas al borrado lógico.

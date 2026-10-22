@@ -31,7 +31,7 @@ def nueva(id_paciente):
         return render_ficha(paciente, "rutinas", status=400,
                             val_rutina=forms.valores(form), err_rutina=forms.errores(form))
     try:
-        get_repo().crear_rutina({**form.datos(), "fk_id_paciente": id_paciente})
+        get_repo().crear_rutina({**form.datos(), "fk_id_paciente": id_paciente, "creado_por": current_user.id})
     except Exception:
         log.exception("Error al crear una rutina del paciente %s", id_paciente)
         flash(MSG_GUARDADO_ERROR, "danger")

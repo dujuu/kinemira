@@ -16,11 +16,11 @@ from datetime import datetime, timezone
 CAMPOS_USUARIO_EDITABLES = ("nombre_completo", "rol", "activo", "debe_cambiar_password")
 CAMPOS_PACIENTE = (
     "fk_id_kinesiologo", "fk_id_limitacion", "fecha_nacimiento",
-    "nombre_completo", "genero", "peso", "estatura",
+    "nombre_completo", "genero", "peso", "estatura", "creado_por",
 )
 
-CAMPOS_SESION = ("fk_id_paciente", "fecha", "objetivo", "evaluacion", "comentarios")
-CAMPOS_RUTINA = ("fk_id_paciente", "titulo", "objetivo", "duracion", "notas")
+CAMPOS_SESION = ("fk_id_paciente", "fecha", "objetivo", "evaluacion", "comentarios", "creado_por")
+CAMPOS_RUTINA = ("fk_id_paciente", "titulo", "objetivo", "duracion", "notas", "creado_por")
 CAMPOS_EJERCICIO = (
     "fk_id_usuario", "fk_id_limitacion", "tipo", "dificultad", "equipamiento",
     "grupo_muscular", "descripcion", "link_video", "nombre", "tipo_evaluacion",
@@ -160,7 +160,8 @@ class Repositorio:
         )
 
     def listar_pacientes_de(self, id_kinesiologo, q=None):
-        consulta = self._tabla("Pacientes").select("*").eq("fk_id_kinesiologo", id_kinesiologo)
+        consulta = (self._tabla("Pacientes").select("*").eq("fk_id_kinesiologo", id_kinesiologo)
+                    .eq("activo", True))
         termino = _limpiar_busqueda(q) if q else ""
         if termino:
             consulta = consulta.ilike("nombre_completo", f"%{termino}%")
@@ -176,8 +177,11 @@ class Repositorio:
             return self.get_paciente(id)
         return _primera(self._tabla("Pacientes").update(cambios).eq("id_paciente", id).execute())
 
-    def eliminar_paciente(self, id):
-        self._tabla("Pacientes").delete().eq("id_paciente", id).execute()
+    def inactivar_paciente(self, id, id_usuario):
+        """Borrado logico: la ficha deja de listarse pero su historial clinico se conserva."""
+        cambios = {"activo": False, "inactivado_en": datetime.now(timezone.utc).isoformat(),
+                   "inactivado_por": id_usuario}
+        return _primera(self._tabla("Pacientes").update(cambios).eq("id_paciente", id).execute())
 
     # -------------------------------------------------------------- Sesiones
     def get_sesion(self, id):
@@ -271,6 +275,9 @@ class Repositorio:
         for fila in filas:
             conteo[fila["fk_id_rutina"]] = conteo.get(fila["fk_id_rutina"], 0) + 1
         return conteo
+
+    def contar_registros_con_ejercicio(self, id_ejercicio):
+        return len(_filas(self._tabla("Registros").select("id").eq("fk_id_ejercicio", id_ejercicio).execute()))
 
     def contar_rutinas_con_ejercicio(self, id_ejercicio):
         filas = _filas(self._tabla("RutinaEjercicios").select("fk_id_rutina").eq("fk_id_ejercicio", id_ejercicio).execute())

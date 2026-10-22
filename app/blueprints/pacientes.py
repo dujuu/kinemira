@@ -67,7 +67,7 @@ def nuevo():
         return _render_form(forms.valores(form), forms.errores(form), status=400)
     datos = form.datos()
     # El dueño es siempre el usuario en sesion; fkIdKinesiologo del cliente se ignora.
-    datos["fk_id_kinesiologo"] = current_user.id
+    datos["fk_id_kinesiologo"] = datos["creado_por"] = current_user.id
     datos["fk_id_limitacion"] = _limitacion_enviada(request.form) or "1"
     try:
         creado = get_repo().crear_paciente(datos)
@@ -127,10 +127,10 @@ def eliminar(id_paciente):
     repo = get_repo()
     nombre = (repo.get_paciente(id_paciente) or {}).get("nombre_completo") or "el paciente"
     try:
-        repo.eliminar_paciente(id_paciente)
+        repo.inactivar_paciente(id_paciente, current_user.id)
     except Exception:
-        log.exception("Error al eliminar el paciente %s", id_paciente)
+        log.exception("Error al dar de baja al paciente %s", id_paciente)
         flash("No pudimos eliminar al paciente. Intenta de nuevo.", "danger")
         return redirect(url_ficha(id_paciente))
-    flash(f"Paciente eliminado: {nombre}.", "success")
+    flash(f"Paciente eliminado: {nombre}. Su historial clínico se conserva.", "success")
     return redirect(url_for("pacientes.listar"))

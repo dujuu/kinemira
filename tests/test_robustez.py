@@ -47,8 +47,8 @@ def test_nav_que_falla_no_rompe_la_pagina(kine_a, monkeypatch):
     assert r.status_code == 200
 
 
-# ------------------------------------------------------- H3: cascada la hace el esquema
-def test_eliminar_paciente_solo_borra_en_pacientes_y_la_cascada_limpia_hijas(kine_a, fake_db, monkeypatch):
+# ------------------------------------------------------- H3: dar de baja no borra nada (HT-06)
+def test_eliminar_paciente_no_borra_filas_y_conserva_su_historial(kine_a, fake_db, monkeypatch):
     borrados = []
     original = _Consulta.execute
 
@@ -60,10 +60,9 @@ def test_eliminar_paciente_solo_borra_en_pacientes_y_la_cascada_limpia_hijas(kin
     monkeypatch.setattr(_Consulta, "execute", espia)
     r = kine_a.post("/paciente/1/eliminar")
     assert r.status_code == 302
-    assert borrados == ["Pacientes"]
-    assert not [f for f in fake_db.rows("Sesiones") + fake_db.rows("Rutinas") if f["fk_id_paciente"] == 1]
-    assert [s["id"] for s in fake_db.rows("Sesiones")] == [2]
-    assert [r_["id"] for r_ in fake_db.rows("Rutinas")] == [2, 3]
+    assert borrados == []                                   # ningun DELETE: solo se marca inactivo
+    assert [s["id"] for s in fake_db.rows("Sesiones")] == [1, 2]
+    assert [r_["id"] for r_ in fake_db.rows("Rutinas")] == [1, 2, 3]
 
 
 # ------------------------------------------------------- H5: la clave temporal no se pierde

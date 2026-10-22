@@ -187,7 +187,7 @@ def test_paciente_eliminar_con_token_del_modal(app_csrf, client_csrf, fake_db):
     entrar(app_csrf, client_csrf, "kinea")
     r = client_csrf.post("/paciente/1/eliminar", data={"csrf_token": token_de(client_csrf, "/paciente/1")})
     assert r.status_code == 302
-    assert 1 not in [p["id_paciente"] for p in fake_db.rows("Pacientes")]
+    assert next(p for p in fake_db.rows("Pacientes") if p["id_paciente"] == 1)["activo"] is False
 
 
 def test_usuario_desactivar_con_token_del_modal(app_csrf, client_csrf, fake_db):

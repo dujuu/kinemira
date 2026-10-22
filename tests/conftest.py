@@ -114,6 +114,8 @@ class _Consulta:
                 nueva.setdefault("debe_cambiar_password", False)
                 nueva.setdefault("creado_en", "2026-10-03T12:00:00+00:00")
                 nueva.setdefault("ultimo_acceso", None)
+            if self.tabla == "Pacientes":
+                nueva.setdefault("activo", True)
             if self.tabla == "Auditoria":  # default now() de la columna
                 nueva.setdefault("ocurrido_en", datetime.now(timezone.utc).isoformat())
             filas.append(nueva)
@@ -179,13 +181,13 @@ class FakeSupabase:
             ],
             "Pacientes": [
                 {"id_paciente": 1, "fk_id_kinesiologo": KINE_A, "fk_id_limitacion": 7,
-                 "fecha_nacimiento": "1948-03-14", "nombre_completo": "María González",
+                 "fecha_nacimiento": "1948-03-14", "nombre_completo": "María González", "activo": True,
                  "genero": "femenino", "peso": 62.5, "estatura": 1.55},
                 {"id_paciente": 2, "fk_id_kinesiologo": KINE_A, "fk_id_limitacion": 1,
-                 "fecha_nacimiento": "1950-01-01", "nombre_completo": "José Pérez",
+                 "fecha_nacimiento": "1950-01-01", "nombre_completo": "José Pérez", "activo": True,
                  "genero": "masculino", "peso": None, "estatura": None},
                 {"id_paciente": 3, "fk_id_kinesiologo": KINE_B, "fk_id_limitacion": 1,
-                 "fecha_nacimiento": "1945-05-05", "nombre_completo": "Pedro Ajeno",
+                 "fecha_nacimiento": "1945-05-05", "nombre_completo": "Pedro Ajeno", "activo": True,
                  "genero": "masculino", "peso": 70, "estatura": 1.7},
             ],
             "Sesiones": [

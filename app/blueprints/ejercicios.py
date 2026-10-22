@@ -89,6 +89,9 @@ def eliminar(id_ejercicio):
         flash(f"No se puede eliminar: el ejercicio está en {en_uso} {plural}. Los kinesiólogos deben quitarlo de ellas primero.",
               "warning")
         return redirect(url_for("ejercicios.listar"))
+    if repo.contar_registros_con_ejercicio(id_ejercicio):
+        flash("No se puede eliminar: hay resultados de evaluaciones guardados con este ejercicio.", "warning")
+        return redirect(url_for("ejercicios.listar"))
     try:
         repo.eliminar_ejercicio(id_ejercicio)
     except Exception:
