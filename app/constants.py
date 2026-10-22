@@ -21,6 +21,23 @@ EJERCICIOS_CAMARA = (
     ("sit_to_stand", "Sentarse y pararse (sit-to-stand)"),
     ("knee_extension", "Extensión de rodilla sentado"),
 )
+# Categorias de la biblioteca = bloques del Programa de Ejercicios de Otago (adultos mayores).
+CATEGORIAS_EJERCICIO = (
+    ("flexibilidad", "Flexibilidad (calentamiento)"),
+    ("fortalecimiento", "Fortalecimiento"),
+    ("equilibrio", "Equilibrio"),
+    ("caminata", "Caminata"),
+)
+UNIDADES_DOSIS = (("repeticiones", "repeticiones"), ("segundos", "segundos"), ("pasos", "pasos"),
+                  ("minutos", "minutos"), ("vueltas", "vueltas"))
+NIVELES_OTAGO = ("A", "B", "C", "D")
+APOYOS = (
+    ("con_apoyo", "Con apoyo"),
+    ("sin_apoyo", "Sin apoyo"),
+    ("ayuda_de_marcha", "Con ayuda para caminar"),
+    ("dos_manos", "Dos manos de apoyo"),
+    ("una_mano", "Una mano de apoyo"),
+)
 PESTANAS_FICHA = ("datos", "sesiones", "rutinas")
 
 LARGO_NOMBRE = 100

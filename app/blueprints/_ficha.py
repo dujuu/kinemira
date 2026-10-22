@@ -64,6 +64,11 @@ def valores_de_paciente(paciente):
             "peso": numero_texto(paciente.get("peso")), "estatura": numero_texto(paciente.get("estatura"))}
 
 
+def valores_de_rutina(rutina):
+    return {"tituloRutina": rutina.get("titulo") or "", "objetivoRutina": rutina.get("objetivo") or "",
+            "tiempoRutina": str(rutina.get("duracion") or ""), "notasRutina": rutina.get("notas") or ""}
+
+
 def valores_de_sesion(sesion):
     return {"fecha": str(sesion.get("fecha") or "")[:10], "objetivo": sesion.get("objetivo") or "",
             "evaluacion": sesion.get("evaluacion") or "", "comentarios": sesion.get("comentarios") or ""}

@@ -91,3 +91,31 @@ def test_el_catalogo_de_limitaciones_se_amplia_con_una_fila_sin_tocar_el_esquema
 def test_todo_paciente_exige_una_limitacion(escenario):
     r = api("PATCH", f"Pacientes?id_paciente=eq.{escenario['paciente']}", json={"fk_id_limitacion": None})
     assert r.status_code == 400 and "23502" in r.text
+
+
+# ------------------------------------------- biblioteca de Otago y busqueda (HU-37 / HU-07)
+def test_la_biblioteca_de_otago_esta_completa():
+    filas = api("GET", "Ejercicios?select=tipo&fuente=like.Otago*").json()
+    por_tipo = {t: sum(1 for f in filas if f["tipo"] == t) for t in {f["tipo"] for f in filas}}
+    assert por_tipo == {"flexibilidad": 5, "fortalecimiento": 5, "equilibrio": 12, "caminata": 1}
+
+
+def test_la_tabla_4_de_otago_esta_cargada_con_sus_niveles():
+    n = api("GET", "EjercicioNiveles?select=nivel,cantidad,series,apoyo,Ejercicios(nombre)"
+                   "&Ejercicios.nombre=eq.Pararse sobre una pierna&order=nivel").json()
+    filas = [f for f in n if f["Ejercicios"]]
+    assert [(f["nivel"], f["cantidad"], f["apoyo"]) for f in filas] == [
+        ("B", 10, "con_apoyo"), ("C", 10, "sin_apoyo"), ("D", 30, "sin_apoyo")]   # Tabla 4: 10 s, 10 s, 30 s
+
+
+def test_la_busqueda_ignora_acentos_y_mayusculas_con_el_indice_de_trigramas():
+    from app.services.ejercicios import consulta_de_biblioteca
+    for q in ("flexion de rodillas", "FLEXIÓN DE RODILLAS", "flexión rodil"):
+        texto, _ = consulta_de_biblioteca(q, None)      # la app normaliza igual que la columna `busqueda`
+        r = api("GET", f"Ejercicios?select=nombre&busqueda=ilike.*{texto.replace(' ', '*')}*")
+        assert [f["nombre"] for f in r.json()] == ["Flexión de rodillas"], q
+
+
+def test_la_categoria_solo_admite_las_del_programa(escenario):
+    r = api("PATCH", f"Ejercicios?id=eq.{escenario['ejercicio']}", json={"tipo": "yoga"})
+    assert r.status_code == 400 and "23514" in r.text

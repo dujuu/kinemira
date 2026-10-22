@@ -45,12 +45,23 @@ _HASHES = {u: hash_password(c) for u, c in CLAVES.items() if u != "legado"}
 PK = {"Pacientes": "id_paciente"}
 
 
+def _coincide(fila, columna, patron):
+    """ilike '%texto%' del esquema: ``busqueda`` es la columna generada (nombre + grupo, sin tildes)."""
+    from app.utils.texto import normalizar
+    if columna == "busqueda":
+        valor = f"{fila.get('nombre') or ''} {fila.get('grupo_muscular') or ''}"
+    else:
+        valor = fila.get(columna) or ""
+    return normalizar(patron.strip("%")) in normalizar(valor)
+
+
 class _Consulta:
     def __init__(self, db, tabla):
         self.db, self.tabla = db, tabla
         self.filtros, self.op, self.payload = [], "select", None
         self.rangos, self.ventana, self.contar, self.orden = [], None, False, []
         self.filtros_in = []
+        self.filtros_like = []
 
     def select(self, *_, count=None):
         self.op, self.contar = "select", count == "exact"
@@ -75,7 +86,8 @@ class _Consulta:
     def or_(self, _expr):
         return self
 
-    def ilike(self, _k, _v):
+    def ilike(self, k, patron):
+        self.filtros_like.append((k, patron))
         return self
 
     def in_(self, k, valores):
@@ -104,7 +116,8 @@ class _Consulta:
     def execute(self):
         filas = self.db.setdefault(self.tabla, [])
         sel = [f for f in filas if all(f.get(k) == v for k, v in self.filtros)
-               and all(f.get(k) in vs for k, vs in self.filtros_in)]
+               and all(f.get(k) in vs for k, vs in self.filtros_in)
+               and all(_coincide(f, k, p) for k, p in self.filtros_like)]
         pk = PK.get(self.tabla, "id")
         if self.op == "insert":
             nueva = dict(self.payload)
@@ -138,9 +151,8 @@ class _Consulta:
         for k, op, v in self.rangos:
             sel = [f for f in sel if (str(f.get(k)) >= str(v) if op == "gte" else str(f.get(k)) < str(v))]
         total = len(sel)
-        if self.tabla == "Auditoria":
-            for k, desc in reversed(self.orden):
-                sel = sorted(sel, key=lambda f: f.get(k) or 0, reverse=desc)
+        for k, desc in reversed(self.orden):
+            sel = sorted(sel, key=lambda f: (f.get(k) is None, f.get(k) if f.get(k) is not None else 0), reverse=desc)
         if self.ventana:
             sel = sel[self.ventana[0]:self.ventana[1] + 1]
         return SimpleNamespace(data=[dict(f) for f in sel], count=total if self.contar else None)
@@ -216,9 +228,10 @@ class FakeSupabase:
                 {"id": 3, "fk_id_rutina": 2, "fk_id_ejercicio": 9, "orden": 10},
             ],
             "Ejercicios": [
-                {"id": 9, "nombre": "Sentadilla", "tipo": "fuerza", "dificultad": "baja",
+                {"id": 9, "nombre": "Sentadilla", "tipo": "fortalecimiento", "unidad_dosis": "repeticiones",
+                 "cantidad_base": 10, "por_lado": False, "usa_tobillera": False,
                  "grupo_muscular": "piernas", "descripcion": "d", "equipamiento": "ninguno",
-                 "link_video": "", "fk_id_usuario": 1, "fk_id_limitacion": 1},
+                 "link_video": "", "fk_id_usuario": 1, "tipo_evaluacion": None},
             ],
         }
         self.storage = SimpleNamespace(list_buckets=lambda: [])

@@ -48,6 +48,7 @@ CASOS = [
     ("sesiones.editar", {"id_sesion": 1}, "kinea", SESION),
     ("sesiones.eliminar", {"id_sesion": 1}, "kinea", {}),
     ("rutinas.nueva", {"id_paciente": 1}, "kinea", RUTINA),
+    ("rutinas.editar", {"id_rutina": 1}, "kinea", RUTINA),
     ("rutinas.eliminar", {"id_rutina": 1}, "kinea", {}),
     ("rutinas.agregar_ejercicio", {"id_rutina": 1}, "kinea", {"fkIdEjercicio": "9"}),
     ("rutinas.quitar_ejercicio", {"id_rutina": 1, "id_item": 1}, "kinea", {}),

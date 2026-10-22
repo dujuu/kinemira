@@ -39,6 +39,7 @@ ETIQUETAS = {
     "sesiones.editar": "Editar sesión",
     "sesiones.eliminar": "Eliminar sesión",
     "rutinas.nueva": "Crear rutina",
+    "rutinas.editar": "Editar rutina",
     "rutinas.eliminar": "Eliminar rutina",
     "rutinas.agregar_ejercicio": "Agregar ejercicio a una rutina",
     "rutinas.quitar_ejercicio": "Quitar ejercicio de una rutina",

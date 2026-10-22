@@ -154,7 +154,7 @@ def test_la_evaluacion_queda_auditada_con_el_paciente(kine, fake_db):
 
 
 # --------------------------------------------------------- formulario del admin
-DATOS = {"nombre": "Marcha", "tipo": "Movilidad", "dificultad": "Principiante", "fkIdLimitacion": "1"}
+DATOS = {"nombre": "Marcha", "tipo": "flexibilidad", "descripcion": "Camine con cuidado."}
 
 
 def test_el_administrador_asocia_un_movimiento_al_ejercicio(login_as, fake_db):

@@ -379,3 +379,53 @@ def test_la_edicion_cambia_la_limitacion_y_redirige_a_la_ficha(kine_a, fake_db):
 def test_editar_precarga_la_limitacion_actual_y_la_ficha_la_muestra(kine_a):
     assert '<option value="7" selected>' in texto(kine_a.get("/paciente/1/editar"))
     assert "Silla de ruedas" in texto(kine_a.get("/paciente/1"))
+
+
+# ------------------------------------------------------ HU-02: editar una rutina existente
+RUTINA_EDITADA = {"tituloRutina": "Rutina ajustada", "objetivoRutina": "fuerza", "tiempoRutina": "45", "notasRutina": "Más suave"}
+
+
+def test_la_pantalla_de_edicion_precarga_los_datos_de_la_rutina(kine_a):
+    r = kine_a.get("/rutina/1/editar")
+    t = texto(r)
+    assert r.status_code == 200 and 'value="RutinaDeMaria"' in t and '<option value="salud" selected>' in t
+
+
+def test_editar_guarda_los_cambios_y_vuelve_a_las_rutinas(kine_a, fake_db):
+    r = kine_a.post("/rutina/1/editar", data=RUTINA_EDITADA)
+    assert r.status_code == 302 and r.headers["Location"].endswith("/paciente/1?pestana=rutinas")
+    rutina = fake_db.rows("Rutinas")[0]
+    assert (rutina["titulo"], rutina["objetivo"], rutina["duracion"]) == ("Rutina ajustada", "fuerza", 45)
+    assert rutina["fk_id_paciente"] == 1                       # no cambia de paciente
+    assert "Rutina actualizada." in flashes(kine_a)
+
+
+def test_editar_con_datos_invalidos_no_modifica_nada(kine_a, fake_db):
+    r = kine_a.post("/rutina/1/editar", data={**RUTINA_EDITADA, "tituloRutina": " ", "tiempoRutina": "2"})
+    assert r.status_code == 400 and fake_db.rows("Rutinas")[0]["titulo"] == "RutinaDeMaria"
+    assert "Ingresa el título de la rutina." in texto(r)
+
+
+def test_editar_una_rutina_ajena_da_403_y_una_inexistente_404(kine_a, fake_db):
+    assert kine_a.post("/rutina/2/editar", data=RUTINA_EDITADA).status_code == 403
+    assert kine_a.get("/rutina/2/editar").status_code == 403
+    assert kine_a.get("/rutina/99/editar").status_code == 404
+    assert fake_db.rows("Rutinas")[1]["titulo"] == "RutinaAjenaXYZ"
+
+
+def test_editar_una_rutina_en_uso_no_toca_sus_ejercicios_ni_los_resultados_registrados(kine_a, fake_db):
+    fake_db.rows("Registros").append({"id": 1, "fk_id_paciente": 1, "fk_id_rutina": 1, "fk_id_ejercicio": 9,
+                                      "repeticiones": 8, "motivo_fin": "finalizada"})
+    antes = ([dict(i) for i in fake_db.rows("RutinaEjercicios")], [dict(r) for r in fake_db.rows("Registros")])
+    kine_a.post("/rutina/1/editar", data=RUTINA_EDITADA)
+    assert ([dict(i) for i in fake_db.rows("RutinaEjercicios")], [dict(r) for r in fake_db.rows("Registros")]) == antes
+
+
+def test_la_edicion_queda_auditada_con_el_paciente(kine_a, fake_db):
+    kine_a.post("/rutina/1/editar", data=RUTINA_EDITADA)
+    evento = [e for e in fake_db.rows("Auditoria") if e["accion"] == "rutinas.editar"][-1]
+    assert evento["paciente_id"] == 1 and evento["metodo"] == "POST"
+
+
+def test_la_ficha_ofrece_editar_cada_rutina(kine_a):
+    assert "/rutina/1/editar" in kine_a.get("/paciente/1?pestana=rutinas").get_data(as_text=True)

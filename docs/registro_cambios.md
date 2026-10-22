@@ -807,3 +807,30 @@ el cliente. Ahora la evaluación nace de un ejercicio de la rutina y el servidor
   ahora hay una prueba que lo fija).
 - **Pruebas:** 6 de la aplicación y 2 contra Postgres real (catálogo ampliable y nombre único;
   limitación obligatoria).
+
+## [2026-10-23] HU-37, HU-07 y HU-02: biblioteca de Otago, búsqueda y edición de rutinas
+- **Biblioteca del Programa de Ejercicios de Otago** (migración `20261023120000_catalogo_otago.sql`):
+  los 22 ejercicios del programa (5 de flexibilidad/calentamiento, 5 de fortalecimiento, 12 de
+  equilibrio) más el plan de caminata, con instrucciones en español y su fuente. Fuentes: manual
+  original (Campbell y Robertson, ACC/Universidad de Otago, 2007; Tablas 3 y 4) y el folleto en español
+  de la Universidad de Carolina del Norte (v2, 2024). La **Tabla 4** (dosis por nivel A-D) queda como
+  datos en `EjercicioNiveles` (30 filas). Cada ejercicio declara su unidad (repeticiones, segundos,
+  pasos, minutos, vueltas), si se hace por lado y si usa pesa de tobillo. Dos son evaluables por cámara
+  (frente de la rodilla → extensión de rodilla; sentarse y pararse). Los ejercicios de ejemplo del seed
+  (sentadilla y flexión de brazos) no son de Otago y salieron del seed.
+- **Categorías** (`tipo`): flexibilidad, fortalecimiento, equilibrio y caminata, con restricción en la base.
+- **HU-37, alta de ejercicios:** categoría e instrucciones obligatorias, unidad, cantidad habitual y
+  casillas «por lado» y «con pesa»; mensajes de error por campo; el ejercicio sin movimiento del motor
+  queda marcado «No evaluable por cámara». Se quitó el valor fijo de limitación y el campo «dificultad»
+  (la dificultad la dan los niveles de Otago). El alta de pacientes ya guardaba autor y fecha (HT-06).
+- **HU-07, búsqueda** (`20261023130000_busqueda_ejercicios.sql`): columna generada `busqueda` (nombre +
+  grupo muscular, sin tildes ni mayúsculas) con índice de trigramas (`pg_trgm`, `unaccent`); la app
+  normaliza el texto igual. Filtros por categoría y texto combinables, en la biblioteca del administrador
+  y al armar una rutina. Categoría inválida se ignora.
+- **HU-02, editar rutina:** `/rutina/<id>/editar` (la ruta estaba comentada desde el prototipo) sobre
+  el repositorio nuevo; el formulario se comparte con el de creación. Editar no toca los ejercicios de la
+  rutina ni los resultados ya registrados; la rutina no cambia de paciente. Queda auditado.
+- Además, el texto del aviso al eliminar un paciente ahora dice la verdad: la ficha se da de baja y su
+  historial se conserva.
+- **Pruebas:** 30 nuevas de aplicación (alta, validación, filtros, edición) y 4 contra Postgres real
+  (biblioteca completa, Tabla 4, búsqueda sin tildes con el índice, categorías válidas).

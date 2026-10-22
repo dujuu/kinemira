@@ -1,9 +1,11 @@
 """Catalogo de ejercicios (solo Administrador): alta, edicion y baja."""
 
+import pytest
+
 from tests.conftest import ADMIN, texto
 
-EJERCICIO = {"fkIdUsuario": "999", "fkIdLimitacion": "2", "tipo": "fuerza", "dificultad": "media",
-             "equipamiento": "silla", "grupoMuscular": "piernas", "descripcion": "Levantarse",
+EJERCICIO = {"fkIdUsuario": "999", "tipo": "equilibrio", "unidadDosis": "repeticiones", "cantidadBase": "10",
+             "equipamiento": "silla", "grupoMuscular": "piernas", "descripcion": "Levantarse con cuidado.",
              "linkVideo": "https://ejemplo.cl/v", "nombre": "Sentarse y pararse"}
 
 
@@ -22,7 +24,6 @@ def test_alta_guarda_con_el_usuario_en_sesion(admin, fake_db):
     assert r.status_code == 302
     nuevo = fake_db.rows("Ejercicios")[-1]
     assert nuevo["nombre"] == "Sentarse y pararse" and nuevo["grupo_muscular"] == "piernas"
-    assert nuevo["fk_id_limitacion"] == "2"
     assert nuevo["fk_id_usuario"] == ADMIN  # el 999 del formulario se ignora
 
 
@@ -71,12 +72,10 @@ def test_alta_correcta_avisa_con_mensaje_de_exito(admin):
     assert "creado" in texto(r)
 
 
-def test_editar_conserva_la_limitacion_y_valores_fuera_del_catalogo(admin, fake_db):
-    fila = next(e for e in fake_db.rows("Ejercicios") if e["id"] == 9)
-    fila["fk_id_limitacion"] = 2
+def test_editar_precarga_categoria_dosis_e_instrucciones(admin, fake_db):
     html = texto(admin.get("/editar_ejercicio/9"))
-    assert 'name="fkIdLimitacion" value="2"' in html          # antes se reiniciaba a 1
-    assert '<option value="fuerza" selected>fuerza</option>' in html  # dato antiguo: no se pierde
+    assert '<option value="fortalecimiento" selected>' in html and 'value="10"' in html
+    assert "fkIdLimitacion" not in html                      # el valor fijo de limitacion ya no existe
 
 
 def test_el_formulario_ya_no_envia_el_autor(admin):
@@ -109,3 +108,93 @@ def test_no_se_puede_eliminar_un_ejercicio_que_esta_en_rutinas(admin, fake_db):
     r = admin.post("/eliminar_ejercicio/9", follow_redirects=True)
     assert any(e["id"] == 9 for e in fake_db.rows("Ejercicios"))
     assert "está en 2 rutinas" in texto(r)  # rutina 1 (dos veces) y rutina 2
+
+
+# ------------------------------------------------ HU-37: alta con categoria e instrucciones
+def test_el_alta_guarda_categoria_dosis_y_marcas(admin, fake_db):
+    r = admin.post("/listar_ejercicios", data={**EJERCICIO, "tipo": "fortalecimiento", "unidadDosis": "segundos",
+                                                "cantidadBase": "30", "porLado": "y", "usaTobillera": "y"})
+    assert r.status_code == 302
+    nuevo = fake_db.rows("Ejercicios")[-1]
+    assert (nuevo["tipo"], nuevo["unidad_dosis"], nuevo["cantidad_base"]) == ("fortalecimiento", "segundos", 30)
+    assert nuevo["por_lado"] is True and nuevo["usa_tobillera"] is True and "fk_id_limitacion" not in nuevo
+
+
+def test_las_casillas_sin_marcar_guardan_falso(admin, fake_db):
+    admin.post("/listar_ejercicios", data=EJERCICIO)
+    nuevo = fake_db.rows("Ejercicios")[-1]
+    assert nuevo["por_lado"] is False and nuevo["usa_tobillera"] is False
+
+
+
+
+
+@pytest.mark.parametrize("cambio, mensaje", [
+    ({"tipo": ""}, "Elige la categoría del ejercicio."),
+    ({"tipo": "aerobico"}, "Elige una categoría de la lista."),
+    ({"descripcion": "  "}, "Escribe las instrucciones del ejercicio."),
+    ({"unidadDosis": "kilos"}, "Elige una unidad de la lista."),
+    ({"cantidadBase": "0"}, "La cantidad debe ser un número entre 1 y 999."),
+    ({"cantidadBase": "diez"}, "La cantidad debe ser un número entre 1 y 999."),
+])
+def test_el_alta_rechaza_datos_incompletos_con_un_mensaje_comprensible(admin, fake_db, cambio, mensaje):
+    antes = len(fake_db.rows("Ejercicios"))
+    r = admin.post("/listar_ejercicios", data={**EJERCICIO, **cambio})
+    assert len(fake_db.rows("Ejercicios")) == antes and mensaje in texto(r)
+
+
+def test_un_ejercicio_sin_movimiento_se_marca_como_no_evaluable_por_camara(admin, fake_db):
+    admin.post("/listar_ejercicios", data=EJERCICIO)
+    t = texto(admin.get("/listar_ejercicios"))
+    assert "No evaluable por cámara" in t
+    fake_db.rows("Ejercicios")[-1]["tipo_evaluacion"] = "sit_to_stand"
+    assert "Evaluable por cámara" in texto(admin.get("/listar_ejercicios"))
+
+
+# --------------------------------------------- HU-07: buscar y filtrar la biblioteca
+@pytest.fixture
+def biblioteca(fake_db):
+    base = {"unidad_dosis": "repeticiones", "cantidad_base": 10, "por_lado": False, "usa_tobillera": False,
+            "descripcion": "x", "equipamiento": "", "link_video": "", "fk_id_usuario": 1, "tipo_evaluacion": None}
+    fake_db.rows("Ejercicios").extend([
+        {**base, "id": 10, "nombre": "Elevación de talón", "tipo": "fortalecimiento", "grupo_muscular": "Pantorrillas"},
+        {**base, "id": 11, "nombre": "Pararse sobre una pierna", "tipo": "equilibrio", "grupo_muscular": "Equilibrio"},
+        {**base, "id": 12, "nombre": "Movimientos del tobillo", "tipo": "flexibilidad", "grupo_muscular": "Tobillo"},
+    ])
+    return fake_db
+
+
+def nombres(r):
+    t = texto(r)
+    return [n for n in ("Sentadilla", "Elevación de talón", "Pararse sobre una pierna", "Movimientos del tobillo")
+            if f"<strong>{n}</strong>" in t]
+
+
+def test_filtra_por_categoria(admin, biblioteca):
+    assert nombres(admin.get("/listar_ejercicios?categoria=equilibrio")) == ["Pararse sobre una pierna"]
+
+
+def test_busca_sin_importar_mayusculas_ni_tildes(admin, biblioteca):
+    for q in ("ELEVACION", "elevación", "Elevacion DE talon"):
+        assert nombres(admin.get(f"/listar_ejercicios?q={q}")) == ["Elevación de talón"]
+
+
+def test_la_busqueda_tambien_mira_el_grupo_muscular(admin, biblioteca):
+    assert nombres(admin.get("/listar_ejercicios?q=pantorrillas")) == ["Elevación de talón"]
+
+
+def test_los_filtros_se_combinan(admin, biblioteca):
+    assert nombres(admin.get("/listar_ejercicios?q=talon&categoria=equilibrio")) == []
+    assert nombres(admin.get("/listar_ejercicios?q=pierna&categoria=equilibrio")) == ["Pararse sobre una pierna"]
+    assert nombres(admin.get("/listar_ejercicios?q=pierna&categoria=flexibilidad")) == []
+
+
+def test_una_categoria_invalida_se_ignora_y_sin_resultados_hay_mensaje(admin, biblioteca):
+    assert len(nombres(admin.get("/listar_ejercicios?categoria=inventada"))) == 4
+    r = admin.get("/listar_ejercicios?q=zzzz")
+    assert "No hay ejercicios que coincidan" in texto(r) and "Limpiar filtros" in texto(r)
+
+
+def test_el_kinesiologo_tambien_filtra_la_biblioteca_al_armar_una_rutina(kine_a, biblioteca):
+    t = texto(kine_a.get("/seleccionar_ejercicio/1?categoria=equilibrio"))
+    assert "Pararse sobre una pierna" in t and "Elevación de talón" not in t

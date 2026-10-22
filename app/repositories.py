@@ -22,8 +22,8 @@ CAMPOS_PACIENTE = (
 CAMPOS_SESION = ("fk_id_paciente", "fecha", "objetivo", "evaluacion", "comentarios", "creado_por")
 CAMPOS_RUTINA = ("fk_id_paciente", "titulo", "objetivo", "duracion", "notas", "creado_por")
 CAMPOS_EJERCICIO = (
-    "fk_id_usuario", "fk_id_limitacion", "tipo", "dificultad", "equipamiento",
-    "grupo_muscular", "descripcion", "link_video", "nombre", "tipo_evaluacion",
+    "fk_id_usuario", "tipo", "equipamiento", "grupo_muscular", "descripcion", "link_video", "nombre",
+    "tipo_evaluacion", "unidad_dosis", "cantidad_base", "por_lado", "usa_tobillera", "descanso_base_seg",
 )
 
 CAMPOS_AUDITORIA = (
@@ -227,6 +227,10 @@ class Repositorio:
     def crear_rutina(self, datos):
         return _primera(self._tabla("Rutinas").insert(_solo_permitidos(datos, CAMPOS_RUTINA)).execute())
 
+    def actualizar_rutina(self, id, datos):
+        cambios = _solo_permitidos(datos, ("titulo", "objetivo", "duracion", "notas"))   # la rutina no cambia de paciente
+        return _primera(self._tabla("Rutinas").update(cambios).eq("id", id).execute())
+
     def eliminar_rutina(self, id):
         self._tabla("Rutinas").delete().eq("id", id).execute()
 
@@ -289,8 +293,20 @@ class Repositorio:
         return len({f["fk_id_rutina"] for f in filas})
 
     # ------------------------------------------------------------ Ejercicios
-    def listar_ejercicios(self):
-        return _filas(self._tabla("Ejercicios").select("*").order("id").execute())
+    def listar_ejercicios(self, q=None, tipo=None):
+        """Biblioteca por categoria y nombre. ``q`` (ya normalizado: minusculas y sin tildes) busca por
+        coincidencia parcial sobre la columna generada ``busqueda``; ``tipo`` filtra por categoria."""
+        consulta = self._tabla("Ejercicios").select("*")
+        termino = _limpiar_busqueda(q) if q else ""
+        if termino:
+            consulta = consulta.ilike("busqueda", f"%{termino}%")
+        if tipo:
+            consulta = consulta.eq("tipo", tipo)
+        return _filas(consulta.order("tipo").order("nombre").order("id").execute())
+
+    def listar_niveles(self):
+        """Niveles A-D de la Tabla 4 de Otago de todos los ejercicios (pocas filas: una consulta)."""
+        return _filas(self._tabla("EjercicioNiveles").select("*").order("fk_id_ejercicio").order("nivel").execute())
 
     def get_ejercicio(self, id):
         if id is None:

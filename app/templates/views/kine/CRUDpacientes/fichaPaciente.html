@@ -40,7 +40,7 @@
       <button type="button" class="btn btn-outline-danger"
               data-confirm-target="#confirmar-eliminar-paciente"
               data-confirm-title="¿Eliminar a {{ nombre }}?"
-              data-confirm-body="Se eliminarán sus datos, sesiones y rutinas. Esta acción no se puede deshacer."
+              data-confirm-body="La ficha dejará de aparecer en tu lista. Su historial clínico se conserva."
               data-confirm-action="{{ url_for('pacientes.eliminar', id_paciente=id_p) }}"
               data-confirm-label="Eliminar paciente">Eliminar paciente</button>
     </div>
@@ -128,6 +128,7 @@
         <p class="gt-cards-grid__meta">{{ objetivo_texto.get(r.objetivo, r.objetivo or 'Sin objetivo') }}{% if r.duracion %} · {{ r.duracion }} minutos{% endif %}</p>
         {% if r.notas %}<p>{{ r.notas|truncate(120) }}</p>{% endif %}
         <div class="gt-actions-row">
+          <a class="btn btn-outline-secondary" href="{{ url_for('rutinas.editar', id_rutina=r.id) }}" aria-label="Editar los datos de {{ r.titulo }}">Editar</a>
           <a class="btn btn-outline-secondary" href="{{ url_for('rutinas.seleccionar_ejercicio', id_rutina=r.id) }}" aria-label="Ejercicios de {{ r.titulo }} ({{ ejercicios_por_rutina.get(r.id, 0) }})">Ejercicios ({{ ejercicios_por_rutina.get(r.id, 0) }})</a>
           <button type="button" class="btn btn-outline-danger"
                   data-confirm-target="#confirmar-eliminar-rutina"
@@ -148,24 +149,16 @@
 
     <div class="gt-card mt-4" id="crear-rutina">
       <h3 class="gt-section-head__title mb-4">Crear rutina</h3>
-      <form method="post" action="{{ url_for('rutinas.nueva', id_paciente=id_p) }}">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <p class="gt-form-legend">Los campos con * son obligatorios.</p>
-        {{ form_field('tituloRutina', 'Título', valor=val_rutina.tituloRutina, error=err_rutina.tituloRutina, requerido=True, maxlength=100,
-                      autocomplete='off', placeholder='Ejemplo: Rutina de flexibilidad') }}
-        {{ form_field('objetivoRutina', 'Objetivo', tipo='select', valor=val_rutina.objetivoRutina, error=err_rutina.objetivoRutina,
-                      requerido=True, placeholder='Selecciona un objetivo', opciones=objetivos_rutina) }}
-        {{ form_field('tiempoRutina', 'Duración (minutos)', tipo='number', valor=val_rutina.tiempoRutina, error=err_rutina.tiempoRutina,
-                      requerido=True, inputmode='numeric', ayuda='Entre 5 y 300 minutos.', atributos={'min': 5, 'max': 300, 'step': 1}) }}
-        {{ form_field('notasRutina', 'Notas', tipo='textarea', valor=val_rutina.notasRutina, error=err_rutina.notasRutina, maxlength=500) }}
-        <button type="submit" class="btn btn-primary" data-loading-text="Creando...">Crear rutina</button>
-      </form>
+      {% with accion=url_for('rutinas.nueva', id_paciente=id_p), enviar='Crear rutina', carga='Creando...',
+              valores=val_rutina, errores=err_rutina, url_cancelar=None %}
+        {% include "views/kine/CRUDrutinas/_formRutina.html" %}
+      {% endwith %}
     </div>
   </section>
   {% endif %}
 </div>
 
-{{ confirm_modal(id='confirmar-eliminar-paciente', titulo='¿Eliminar paciente?', cuerpo='Se eliminarán sus datos, sesiones y rutinas. Esta acción no se puede deshacer.',
+{{ confirm_modal(id='confirmar-eliminar-paciente', titulo='¿Eliminar paciente?', cuerpo='La ficha dejará de aparecer en tu lista. Su historial clínico se conserva.',
                  confirmar_etiqueta='Eliminar paciente', confirmar_estilo='danger', form_action=url_for('pacientes.eliminar', id_paciente=id_p)) }}
 {% if pestana == 'sesiones' %}
 {{ confirm_modal(id='confirmar-eliminar-sesion', titulo='¿Eliminar la sesión?', cuerpo='Esta acción no se puede deshacer.',

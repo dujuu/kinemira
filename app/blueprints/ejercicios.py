@@ -7,53 +7,54 @@ from flask_login import current_user, login_required
 
 from app import forms
 from app.auth import roles_required
-from app.constants import EJERCICIOS_CAMARA, MSG_GUARDADO_ERROR, MSG_REVISA
+from app.constants import (CATEGORIAS_EJERCICIO, EJERCICIOS_CAMARA, MSG_GUARDADO_ERROR, MSG_REVISA,
+                           UNIDADES_DOSIS)
 from app.forms.ejercicios import EjercicioForm
 from app.repositories import get_repo
+from app.services.ejercicios import consulta_de_biblioteca
 
 log = logging.getLogger(__name__)
 bp = Blueprint("ejercicios", __name__)
 
-TIPOS = ("Aeróbico", "Equilibrio", "Fortalecimiento muscular", "Movilidad")
-DIFICULTADES = ("Principiante", "Intermedio", "Avanzado")
-_VALORES_VACIOS = {"nombre": "", "tipo": "", "dificultad": "", "equipamiento": "", "grupoMuscular": "",
-                   "descripcion": "", "linkVideo": "", "tipoEvaluacion": "", "fkIdLimitacion": "1"}
-
-
-def _opciones(catalogo, actual):
-    """Opciones de un select; si el ejercicio trae un valor fuera del catalogo
-    (datos antiguos), se conserva como opcion para no perderlo al guardar."""
-    valores = list(catalogo)
-    if actual and actual not in valores:
-        valores.append(actual)
-    return [{"valor": "", "etiqueta": "Sin especificar"}] + [{"valor": v, "etiqueta": v} for v in valores]
+_VALORES_VACIOS = {"nombre": "", "tipo": "", "descripcion": "", "unidadDosis": "repeticiones", "cantidadBase": "",
+                   "porLado": "", "usaTobillera": "", "equipamiento": "", "grupoMuscular": "", "linkVideo": "",
+                   "tipoEvaluacion": ""}
 
 
 def _valores_de(ejercicio):
     return {"nombre": ejercicio.get("nombre") or "", "tipo": ejercicio.get("tipo") or "",
-            "dificultad": ejercicio.get("dificultad") or "", "equipamiento": ejercicio.get("equipamiento") or "",
-            "grupoMuscular": ejercicio.get("grupo_muscular") or "", "descripcion": ejercicio.get("descripcion") or "",
+            "descripcion": ejercicio.get("descripcion") or "",
+            "unidadDosis": ejercicio.get("unidad_dosis") or "repeticiones",
+            "cantidadBase": str(ejercicio.get("cantidad_base") or ""),
+            "porLado": "y" if ejercicio.get("por_lado") else "",
+            "usaTobillera": "y" if ejercicio.get("usa_tobillera") else "",
+            "equipamiento": ejercicio.get("equipamiento") or "",
+            "grupoMuscular": ejercicio.get("grupo_muscular") or "",
             "linkVideo": ejercicio.get("link_video") or "",
-            "tipoEvaluacion": ejercicio.get("tipo_evaluacion") or "",
-            "fkIdLimitacion": str(ejercicio.get("fk_id_limitacion") or "1")}
+            "tipoEvaluacion": ejercicio.get("tipo_evaluacion") or ""}
 
 
 def _contexto_form(valores, errores):
     return {"valores": valores, "errores": errores,
-            "opciones_tipo": _opciones(TIPOS, valores.get("tipo")),
-            "opciones_dificultad": _opciones(DIFICULTADES, valores.get("dificultad")),
+            "opciones_categoria": [{"valor": k, "etiqueta": v} for k, v in CATEGORIAS_EJERCICIO],
+            "opciones_unidad": [{"valor": k, "etiqueta": v} for k, v in UNIDADES_DOSIS],
             "opciones_evaluacion": [{"valor": "", "etiqueta": "Ninguna (aún no se evalúa con cámara)"}]
             + [{"valor": k, "etiqueta": v} for k, v in EJERCICIOS_CAMARA]}
 
 
 def _render_listado(valores=None, errores=None, status=200):
+    q = (request.args.get("q") or "").strip()[:100]
+    categoria = request.args.get("categoria") or ""
+    texto, tipo = consulta_de_biblioteca(q, categoria)
     try:
-        ejercicios = get_repo().listar_ejercicios()
+        ejercicios = get_repo().listar_ejercicios(texto, tipo)
     except Exception:
         log.exception("Error al listar los ejercicios")
         ejercicios, status = [], 500
         flash("No pudimos cargar los ejercicios. Intenta de nuevo.", "danger")
     return render_template("views/admin/CRUDejercicios/listarEjercicios.html", ejercicios=ejercicios,
+                           q=q, categoria=tipo or "", hay_filtros=bool(texto or tipo),
+                           categorias=dict(CATEGORIAS_EJERCICIO),
                            **_contexto_form(valores or dict(_VALORES_VACIOS), errores or {})), status
 
 

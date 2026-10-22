@@ -7,12 +7,14 @@ from flask_login import current_user, login_required
 
 from app import forms
 from app.auth import owns_paciente, roles_required
-from app.blueprints._ficha import render_ficha, rutina_autorizada, url_ficha
-from app.constants import EJERCICIOS_CAMARA, MSG_CARGA_ERROR, MSG_GUARDADO_ERROR, MSG_REVISA
+from app.blueprints._ficha import opciones, render_ficha, rutina_autorizada, url_ficha, valores_de_rutina
+from app.constants import (CATEGORIAS_EJERCICIO, EJERCICIOS_CAMARA, MSG_CARGA_ERROR, MSG_GUARDADO_ERROR, MSG_REVISA,
+                           OBJETIVOS_RUTINA)
 from app.forms.pacientes import RutinaForm
 from app.forms.rutinas import AgregarEjercicioForm, MoverEjercicioForm
 from app.repositories import get_repo
 from app.services import evaluacion
+from app.services.ejercicios import consulta_de_biblioteca
 from app.services.rutinas import plan_mover
 
 log = logging.getLogger(__name__)
@@ -40,6 +42,35 @@ def nueva(id_paciente):
     return redirect(url_ficha(id_paciente, "rutinas"))
 
 
+@bp.route("/rutina/<int:id_rutina>/editar", methods=["GET", "POST"])
+@login_required
+@roles_required("Kinesiologo")
+def editar(id_rutina):
+    rutina = rutina_autorizada(id_rutina)
+    id_paciente = rutina.get("fk_id_paciente")
+
+    def pagina(valores, errores, status=200):
+        return render_template("views/kine/CRUDrutinas/editarRutina.html", rutina=rutina, valores=valores,
+                               errores=errores, objetivos_rutina=opciones(OBJETIVOS_RUTINA),
+                               paciente=get_repo().get_paciente(id_paciente),
+                               url_ficha=url_ficha(id_paciente, "rutinas")), status
+
+    if request.method == "GET":
+        return pagina(valores_de_rutina(rutina), {})
+    form = RutinaForm(request.form)
+    if not form.validate():
+        flash(MSG_REVISA, "danger")
+        return pagina(forms.valores(form), forms.errores(form), status=400)
+    try:
+        get_repo().actualizar_rutina(id_rutina, form.datos())
+    except Exception:
+        log.exception("Error al editar la rutina %s", id_rutina)
+        flash(MSG_GUARDADO_ERROR, "danger")
+        return pagina(forms.valores(form), {}, status=500)
+    flash("Rutina actualizada.", "success")
+    return redirect(url_ficha(id_paciente, "rutinas"))
+
+
 @bp.route("/rutina/<int:id_rutina>/eliminar", methods=["POST"])
 @login_required
 @roles_required("Kinesiologo")
@@ -60,14 +91,19 @@ def _pagina_ejercicios(id_rutina, rutina, status=200):
     id_paciente = rutina.get("fk_id_paciente")
     repo = get_repo()
     en_rutina, catalogo = [], []
+    q = (request.args.get("q") or "").strip()[:100]
+    texto, categoria = consulta_de_biblioteca(q, request.args.get("categoria"))
     try:
         en_rutina = repo.listar_ejercicios_de_rutina(id_rutina)
-        catalogo = repo.listar_ejercicios()
+        catalogo = repo.listar_ejercicios(texto, categoria)
     except Exception:
         log.exception("Error al cargar los ejercicios de la rutina %s", id_rutina)
         flash(MSG_CARGA_ERROR, "danger")
         status = 500
     return render_template("views/kine/CRUDrutinas/elegirEjercicio.html", en_rutina=en_rutina, ejercicios=catalogo,
+                           q=q, categoria=categoria or "", hay_filtros=bool(texto or categoria),
+                           categorias=dict(CATEGORIAS_EJERCICIO),
+                           opciones_categoria=[{"valor": k, "etiqueta": v} for k, v in CATEGORIAS_EJERCICIO],
                            rutina=rutina, paciente=repo.get_paciente(id_paciente),
                            url_ficha=url_ficha(id_paciente, "rutinas")), status
 

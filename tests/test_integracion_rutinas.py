@@ -119,6 +119,7 @@ def test_la_base_solo_acepta_movimientos_del_motor_en_tipo_evaluacion(escenario)
     assert nulo.status_code == 200
 
 
-def test_los_ejercicios_del_seed_quedaron_asociados_a_su_movimiento():
-    filas = {e["nombre"]: e["tipo_evaluacion"] for e in api("GET", "Ejercicios?nombre=in.(Sentadilla,Flexión de brazos)").json()}
-    assert filas.get("Sentadilla") == "squat" and filas.get("Flexión de brazos") == "pushup"
+def test_los_ejercicios_de_otago_evaluables_por_camara_quedaron_asociados_a_su_movimiento():
+    nombres = "(Sentarse y pararse,Fortalecimiento del frente de la rodilla)"
+    filas = {e["nombre"]: e["tipo_evaluacion"] for e in api("GET", f"Ejercicios?nombre=in.{nombres}").json()}
+    assert filas == {"Sentarse y pararse": "sit_to_stand", "Fortalecimiento del frente de la rodilla": "knee_extension"}
