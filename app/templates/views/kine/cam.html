@@ -87,7 +87,7 @@
           <label class="form-check-label" for="checkboxOverlay">Dibujar en el navegador</label>
         </div>
         <div class="form-check form-switch fs-5">
-          <input class="form-check-input" type="checkbox" role="switch" id="checkboxVoz">
+          <input class="form-check-input" type="checkbox" role="switch" id="checkboxVoz" data-frases="{{ frases|tojson|forceescape }}">
           <label class="form-check-label" for="checkboxVoz">Guía por voz</label>
         </div>
       </div>
@@ -166,6 +166,9 @@
 
 <script src="{{ url_for('static', filename='js/socket.io.min.js') }}"></script>
 <script src="{{ url_for('static', filename='js/nucleo/transporte.js') }}"></script>
+<script src="{{ url_for('static', filename='js/nucleo/voz.js') }}"></script>
+<script src="{{ url_for('static', filename='js/guia/interprete.js') }}"></script>
+<script src="{{ url_for('static', filename='js/guia/guia.js') }}"></script>
 <script src="{{ url_for('static', filename='js/camara.js') }}"></script>
 <script nonce="{{ csp_nonce() }}">
   // Restaurado del original: alternar entre el video tutorial y la

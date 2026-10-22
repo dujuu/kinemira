@@ -6,6 +6,7 @@ fuente para que las dos conduzcan el mismo recorrido."""
 from datetime import datetime, time, timedelta
 
 from app.services import recorrido
+from app.utils import formato
 from app.utils.formato import ZONA
 
 
@@ -15,8 +16,13 @@ def limites_del_dia(hoy):
     return desde.isoformat(), (desde + timedelta(days=1)).isoformat()
 
 
+def inicio_de_hoy():
+    """Instante ISO en que empezo hoy (hora de Chile): lo anterior es «la vez pasada»."""
+    return limites_del_dia(formato.hoy())[0]
+
+
 def plan_de_hoy(repo, id_paciente, hoy, existe_video=lambda ruta: False):
-    """``{asignacion, capsula, pasos, resumen}`` de la capsula vigente hoy, o None si no tiene una."""
+    """``{asignacion, capsula, pasos, resumen, registros}`` de la capsula vigente hoy, o None si no tiene una."""
     asignacion = repo.get_asignacion_vigente(id_paciente, hoy.isoformat())
     if not asignacion:
         return None
@@ -29,4 +35,4 @@ def plan_de_hoy(repo, id_paciente, hoy, existe_video=lambda ruta: False):
     desde, hasta = limites_del_dia(hoy)
     registros = repo.listar_registros_de_capsula_entre(id_paciente, capsula["id"], desde, hasta)
     pasos, resumen = recorrido.con_progreso(pasos, registros)
-    return {"asignacion": asignacion, "capsula": capsula, "pasos": pasos, "resumen": resumen}
+    return {"asignacion": asignacion, "capsula": capsula, "pasos": pasos, "resumen": resumen, "registros": registros}

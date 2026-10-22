@@ -136,7 +136,7 @@ def _paginas(login_as, mundo, client):
     c = login_as("paciente")
     sin_plan_antes = list(mundo.rows("AsignacionesCapsula"))
     paginas = {"inicio": c.get("/mi").get_data(as_text=True), "sesion": c.get("/mi/sesion").get_data(as_text=True),
-               "ingreso": client.get("/ingreso").get_data(as_text=True)}
+               "resumen": c.get("/mi/resumen").get_data(as_text=True), "ingreso": client.get("/ingreso").get_data(as_text=True)}
     mundo.rows("AsignacionesCapsula").clear()
     paginas["inicio_sin_capsula"] = c.get("/mi").get_data(as_text=True)
     mundo.rows("AsignacionesCapsula").extend(sin_plan_antes)
@@ -184,11 +184,11 @@ def test_ninguna_pantalla_usa_vocabulario_tecnico(login_as, mundo, client):
 
 def test_los_mensajes_del_javascript_y_de_las_rutas_de_la_persona_mayor_no_son_tecnicos():
     fuentes = []
-    for ruta in ("js/paciente/vista.js", "js/capsula/ejecutor.js"):
+    for ruta in ("js/paciente/vista.js", "js/capsula/ejecutor.js", "js/guia/guia.js", "js/nucleo/voz.js"):
         with open(os.path.join(RAIZ, "app", "static", ruta), encoding="utf-8") as f:
             fuentes += re.findall(r"\"([^\"\n]{12,})\"", re.sub(r"//.*|/\*.*?\*/", "", f.read(), flags=re.S))
     import ast
-    for ruta in ("blueprints/ingreso.py", "blueprints/_recorrido.py", "blueprints/mi.py"):
+    for ruta in ("blueprints/ingreso.py", "blueprints/_recorrido.py", "blueprints/mi.py", "services/resumen_dia.py"):
         with open(os.path.join(RAIZ, "app", ruta), encoding="utf-8") as f:
             arbol = ast.parse(f.read())
         docstrings = {id(n.body[0].value) for n in ast.walk(arbol) if isinstance(n, (ast.Module, ast.FunctionDef, ast.ClassDef))

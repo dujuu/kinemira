@@ -14,6 +14,19 @@
     canvas: document.getElementById("px-captura"),
     io: window.io,
   });
+
+  // Guia por voz, correccion y refuerzo (HU-18 a HU-20): la voz la fija el kinesiologo en la ficha de la persona (HU-22).
+  const voz = new K.Voz({ activa: raiz.dataset.voz === "1" });
+  const guia = new K.Guia({ frases: JSON.parse(raiz.dataset.frases), voz, vista });
+  const alCuadroVista = vista.alCuadro.bind(vista);
+  vista.alCuadro = (datos) => { alCuadroVista(datos); guia.alCuadro(datos); };
+  vista.alIniciarSerie = () => guia.reiniciar();
+  vista.alCerrarSerie = (resultado) => guia.alCerrarSerie(resultado);
+  const alDetenerVista = vista.alDetener.bind(vista);
+  vista.alDetener = (vm) => { guia.alCerrar(); alDetenerVista(vm); };
+  // El navegador solo deja hablar tras un toque de la persona: el primero habilita la voz.
+  raiz.addEventListener("click", () => voz.desbloquear(), { once: true });
+
   const ejecutor = new K.Ejecutor({
     plan, modo: "autoguiado", transporte, vista,
     urlToken: raiz.dataset.urlToken, urlPaso: raiz.dataset.urlPaso,

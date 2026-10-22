@@ -122,6 +122,17 @@
       <p class="gt-text-muted mt-2 mb-0">El código se muestra una sola vez. Un código nuevo deja sin efecto el anterior.</p>
     </div>
 
+    <div class="gt-card mb-4" aria-labelledby="titulo-voz">
+      <h3 class="h5" id="titulo-voz">Guía por voz</h3>
+      {% set voz_activa = paciente.guia_por_voz is not false %}
+      <p class="mb-2">La pantalla de {{ nombre }} <strong>{{ 'habla' if voz_activa else 'no habla' }}</strong> durante el ejercicio: dice el número de cada repetición, corrige la postura y la felicita. Todo lo que dice también aparece escrito.</p>
+      <form method="post" action="{{ url_for('programa.voz', id_paciente=id_p) }}" class="d-inline">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="activa" value="{{ '0' if voz_activa else '1' }}">
+        <button type="submit" class="btn btn-outline-primary">{{ 'Desactivar la voz' if voz_activa else 'Activar la voz' }}</button>
+      </form>
+    </div>
+
     {% set v = programa.vigente %}
     <div class="gt-card mb-4" aria-labelledby="titulo-vigente">
       <h3 class="h5" id="titulo-vigente">Cápsula vigente</h3>

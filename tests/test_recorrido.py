@@ -256,8 +256,8 @@ def test_sin_camara_convierte_el_paso_de_camara_en_declarado_con_el_total(login_
 def test_el_flujo_completo_de_un_paso_declarado_por_http(login_as, mundo):
     c = login_as("paciente")
     token = c.post("/mi/sesion/token", json={"indice": 2, "serie": 1}).get_json()["token"]
-    assert c.post("/mi/sesion/paso", json={"token": token, "repeticiones": 9999}).get_json() == {"guardado": True, "nuevo": True}
-    assert c.post("/mi/sesion/paso", json={"token": token}).get_json() == {"guardado": True, "nuevo": False}
+    assert c.post("/mi/sesion/paso", json={"token": token, "repeticiones": 9999}).get_json() == {"guardado": True, "nuevo": True, "logro": "Completaste el ejercicio. ¡Buen trabajo!"}
+    assert c.post("/mi/sesion/paso", json={"token": token}).get_json() == {"guardado": True, "nuevo": False, "logro": "Completaste el ejercicio. ¡Buen trabajo!"}
     (fila,) = mundo.rows("Registros")
     assert fila["repeticiones"] == 10                                              # el valor del navegador no cuenta
 

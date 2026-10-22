@@ -13,7 +13,7 @@ from app.constants import (CATEGORIAS_EJERCICIO, EJERCICIOS_CAMARA, MSG_CARGA_ER
 from app.forms.pacientes import RutinaForm
 from app.forms.rutinas import AgregarEjercicioForm, MoverEjercicioForm
 from app.repositories import get_repo
-from app.services import evaluacion
+from app.services import evaluacion, frases_guia
 from app.services.ejercicios import consulta_de_biblioteca
 from app.services.rutinas import plan_mover
 
@@ -216,4 +216,4 @@ def evaluar(id_rutina, id_item):
     contexto = {"paciente": paciente, "rutina": rutina, "ejercicio": ejercicio, "tipo": tipo,
                 "tipo_nombre": dict(EJERCICIOS_CAMARA)[tipo],
                 "url_rutina": url_for("rutinas.seleccionar_ejercicio", id_rutina=id_rutina)}
-    return render_template("views/kine/cam.html", contexto=contexto, token=token)
+    return render_template("views/kine/cam.html", contexto=contexto, token=token, frases=frases_guia.para_el_navegador())

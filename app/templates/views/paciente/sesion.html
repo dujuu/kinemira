@@ -6,9 +6,13 @@
 {% block body %}
 {# Cada <section data-pantalla> es UNA pantalla del recorrido; el script muestra solo la de la fase en curso.
    Regla de HU-16: como maximo dos acciones visibles por pantalla, «Detener» incluida. #}
-<div id="sesion" data-plan="{{ plan|tojson|forceescape }}" data-url-token="{{ url_for('mi.token') }}" data-url-paso="{{ url_for('mi.paso') }}">
+<div id="sesion" data-plan="{{ plan|tojson|forceescape }}" data-url-token="{{ url_for('mi.token') }}" data-url-paso="{{ url_for('mi.paso') }}"
+     data-frases="{{ frases|tojson|forceescape }}" data-voz="{{ '1' if voz else '0' }}">
   <p class="px-grande px-suave" data-campo="encabezado" aria-live="polite"></p>
   <p class="px-mensaje px-mensaje--error" data-campo="error" role="alert" hidden></p>
+  {# Lo que la guia dice tambien se ve: una correccion a la vez y el refuerzo (la voz es una ayuda, no la unica via). #}
+  <p class="px-mensaje px-mensaje--aviso px-centro" data-campo="correccion" role="status" hidden></p>
+  <p class="px-mensaje px-mensaje--exito px-centro" data-campo="refuerzo" role="status" hidden></p>
 
   <section data-pantalla="video" hidden>
     <h1 class="px-titulo" tabindex="-1" data-titulo>Mira cómo se hace</h1>
@@ -67,7 +71,7 @@
   <section data-pantalla="terminada" hidden>
     <h1 class="px-titulo px-centro" tabindex="-1" data-titulo>¡Muy bien, terminaste!</h1>
     <p class="px-grande px-centro" data-campo="hechos"></p>
-    <div class="px-acciones"><a class="px-boton" href="{{ url_for('mi.inicio') }}">Volver al inicio</a></div>
+    <div class="px-acciones"><a class="px-boton" href="{{ url_for('mi.resumen') }}">Ver cómo me fue</a></div>
   </section>
 
   <section data-pantalla="detenida" hidden>
@@ -81,6 +85,9 @@
 {% block scripts %}
 <script src="{{ url_for('static', filename='js/socket.io.min.js') }}"></script>
 <script src="{{ url_for('static', filename='js/nucleo/transporte.js') }}"></script>
+<script src="{{ url_for('static', filename='js/nucleo/voz.js') }}"></script>
+<script src="{{ url_for('static', filename='js/guia/interprete.js') }}"></script>
+<script src="{{ url_for('static', filename='js/guia/guia.js') }}"></script>
 <script src="{{ url_for('static', filename='js/capsula/maquina.js') }}"></script>
 <script src="{{ url_for('static', filename='js/capsula/ejecutor.js') }}"></script>
 <script src="{{ url_for('static', filename='js/paciente/vista.js') }}"></script>

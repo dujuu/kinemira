@@ -28,7 +28,7 @@ from flask_socketio import ConnectionRefusedError, emit
 from app.extensions import socketio
 from app.functions import EjercicioSession, EJERCICIOS_VALIDOS
 from app.repositories import get_repo
-from app.services import evaluacion, registros
+from app.services import evaluacion, frases_guia, plan_paciente, progreso, registros
 from app.services.resumen_sesion import ResumenSesion
 from app.services.tope_cuadros import TopeCuadros
 from app.settings import get_settings
@@ -138,6 +138,17 @@ def _registrar_timing(decode_ms, procesar_ms, encode_ms):
     _timings.clear()
 
 
+def _logro(fila, contexto):
+    """Frase para felicitar al terminar la serie de una capsula, comparada con la vez anterior (HU-19); nunca falla el guardado."""
+    if not contexto.get("capsula"):
+        return None
+    try:
+        return progreso.logro_de(get_repo().como_servicio(), frases_guia.cargar(), fila, plan_paciente.inicio_de_hoy())
+    except Exception:
+        log.exception("No se pudo comparar la serie con la anterior")
+        return None
+
+
 def _guardar_sesion(sid, motivo):
     """Guarda el resultado de la sesion de ``sid`` si es de una rutina y hubo actividad.
 
@@ -159,6 +170,7 @@ def _guardar_sesion(sid, motivo):
         if fila is None:
             return False, resumen.repeticiones   # sin actividad: no hay nada que guardar
         contexto["guardada"] = True
+        contexto["logro"] = _logro(fila, contexto)
         if creado:
             try:
                 repo = get_repo().como_servicio()
@@ -342,7 +354,8 @@ def on_finalizar_sesion():
                    else "Sin actividad registrada: no se guardó nada.")
     else:
         mensaje = ""   # modo libre: no se guarda
-    return {"guardado": guardado, "repeticiones": repeticiones, "mensaje": mensaje}
+    return {"guardado": guardado, "repeticiones": repeticiones, "mensaje": mensaje,
+            "logro": (_contextos.get(request.sid) or {}).get("logro") if guardado else None}
 
 
 @socketio.on("disconnect")
