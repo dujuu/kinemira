@@ -5,3 +5,4 @@ hypothesis
 ruff
 bandit
 pip-audit
+pypdf==6.21.2         # leer el PDF del reporte de progreso en las pruebas (HU-26)

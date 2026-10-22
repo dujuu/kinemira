@@ -1071,3 +1071,21 @@ el cliente. Ahora la evaluación nace de un ejercicio de la rutina y el servidor
   no dispara ninguna alerta. **[PENDIENTE: grabar los 8 videos; sin ellos no se puede decir que cada alerta dispara cuando corresponde.]**
 - **HT-08, documentación técnica:** portada con la puesta en marcha reproducible, `docs/canal_tiempo_real.md` (cada evento, probado contra el
   código), `docs/decisiones_arquitectura.md` (empezando por no modificar el motor, con su porqué) y pruebas que impiden que se desfasen.
+
+## [2026-10-28] Sprint 6 — HU-24, HU-26 y HU-32
+- **HU-24, adherencia:** en la pestaña «Evolución» (esperadas contra hechas por semana, de lunes a domingo, recortadas a la vigencia de la cápsula;
+  una semana a medias espera una parte proporcional) y en la lista de pacientes (una marca por paciente con texto e icono, no solo color).
+  Una **sesión** es un día en que se guardó al menos un ejercicio. La semana en curso se muestra pero no entra al porcentaje, y hacer más de lo
+  asignado no pasa del 100 %. Quien nunca entrenó se mide desde que empezó su plan; la actividad anterior a un plan nuevo no lo marca de entrada.
+  La lista usa dos consultas para todos los pacientes (función `ultima_actividad_de`, con los permisos de quien pregunta), no una por fila.
+  **El umbral de «sin actividad reciente» lo define el cliente:** hoy es configurable (`ADHERENCIA_DIAS_SIN_ACTIVIDAD`) y parte en 7 días.
+  **[PENDIENTE: que el cliente confirme cuántos días sin actividad se consideran abandono.]**
+- **HU-26, reporte de progreso:** PDF (reportlab) con la identificación del paciente, el profesional a cargo, la fecha de generación, el plan,
+  la adherencia, la evolución por ejercicio, el historial de sesiones por día y las observaciones. Solo el kinesiólogo a cargo lo descarga
+  (403 para otro kinesiólogo, el administrador y la persona mayor); cada página lleva a quién pertenece y que es confidencial; se entrega como
+  adjunto sin caché, con el nombre de archivo sin el nombre de la persona, con tope por hora, y queda en la auditoría. Con menos de tres
+  sesiones no inventa tendencia; lo que falta lo dice. Se probó leyendo el PDF generado (`pypdf`, solo en pruebas).
+- **HU-32, gestión de cuentas:** ya estaba hecha en el Sprint 1 (alta, listado con filtros, desactivar y reactivar, restablecer contraseña,
+  rol asignable, solo administrador; el listado de prueba se reemplazó); queda trazada a la historia con sus pruebas (`test_usuarios.py`,
+  `test_integracion_app_rls.py`). No se escribió código nuevo.
+- **Pruebas:** reglas puras de la adherencia (24 con las pantallas), el reporte (19), la función SQL y la app real bajo las políticas de fila.

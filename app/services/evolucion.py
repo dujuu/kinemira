@@ -19,7 +19,7 @@ TENDENCIA = {"mejora": "Mejoró respecto de las sesiones anteriores", "baja": "B
              "estable": "Se mantiene parecida a las sesiones anteriores"}
 
 
-def _alertas(registro):
+def episodios_de_alerta(registro):
     """Episodios de alerta de la serie: repeticiones incompletas, movimientos bruscos, asimetrias y errores de forma."""
     forma = sum(((registro.get("detalle") or {}).get("errores_forma") or {}).values())
     return ((registro.get("repeticiones_incompletas") or 0) + (registro.get("movimientos_bruscos") or 0)
@@ -84,7 +84,7 @@ def por_ejercicio(registros):
         if medicion == "camara":
             d["valor"] += r.get("repeticiones") or 0
             d["repeticiones"] += r.get("repeticiones") or 0
-            d["alertas"] += _alertas(r)
+            d["alertas"] += episodios_de_alerta(r)
         else:
             d["valor"] += float(r.get("duracion") or 0)
 

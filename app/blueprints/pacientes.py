@@ -11,6 +11,8 @@ from app.blueprints._ficha import PACIENTE_VACIO, opciones, opciones_limitacione
 from app.constants import GENEROS, MSG_GUARDADO_ERROR, MSG_REVISA, PESTANAS_FICHA
 from app.forms.pacientes import PacienteForm
 from app.repositories import get_repo
+from app.services import adherencia
+from app.settings import get_settings
 from app.utils import formato
 from app.utils.texto import normalizar
 
@@ -21,6 +23,16 @@ bp = Blueprint("pacientes", __name__)
 def _render_listado(filas, q, error_carga=False, status=200):
     return render_template("views/kine/CRUDpacientes/listarPacientes.html", filas=filas, q=q,
                            error_carga=error_carga, total=len(filas)), status
+
+
+def _adherencia_de(pacientes):
+    """Estado de adherencia de cada paciente de la lista (HU-24). Si falla, la lista se ve igual, sin la marca."""
+    try:
+        return adherencia.de_pacientes(get_repo(), [p["id_paciente"] for p in pacientes], formato.hoy(),
+                                       get_settings().adherencia_dias_sin_actividad)
+    except Exception:
+        log.exception("No se pudo calcular la adherencia de la lista de pacientes")
+        return {}
 
 
 @bp.route("/pacientes", methods=["GET"])
@@ -38,8 +50,10 @@ def listar():
         termino = normalizar(q)
         lista = [p for p in lista if termino in normalizar(p.get("nombre_completo"))]
     lista = sorted(lista, key=lambda p: (normalizar(p.get("nombre_completo")), p.get("id_paciente") or 0))
+    estados = _adherencia_de(lista)
     filas = [{"id": p.get("id_paciente"), "nombre": p.get("nombre_completo") or "Sin nombre",
-              "edad": formato.edad_texto(p.get("fecha_nacimiento"), vacio="No registrada")} for p in lista]
+              "edad": formato.edad_texto(p.get("fecha_nacimiento"), vacio="No registrada"),
+              "adherencia": estados.get(p.get("id_paciente"))} for p in lista]
     return _render_listado(filas, q)
 
 

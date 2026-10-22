@@ -10,8 +10,9 @@ from app.auditoria import marcar_paciente
 from app.auth import puede_acceder_rutina, puede_acceder_sesion
 from app.constants import EVALUACIONES, GENEROS, MSG_CARGA_ERROR, OBJETIVOS_CAPSULA, OBJETIVOS_RUTINA
 from app.repositories import get_repo
-from app.services import acceso_paciente, asignaciones, evolucion
+from app.services import acceso_paciente, adherencia, asignaciones, evolucion
 from app.services.historial import pagina_de_historial
+from app.settings import get_settings
 from app.utils import formato
 from app.utils.formato import numero_texto
 
@@ -109,6 +110,7 @@ def _evolucion_de(repo, id_paciente):
     vigente = repo.get_asignacion_vigente(id_paciente, hoy.isoformat())
     return {**evolucion.por_ejercicio(repo.listar_registros_para_evolucion(id_paciente)),
             "observaciones": repo.listar_observaciones_de(id_paciente), "vigente": vigente,
+            "adherencia": adherencia.de_paciente(repo, id_paciente, hoy, get_settings().adherencia_dias_sin_actividad),
             "con_estado": asignaciones.estado(vigente, hoy) if vigente else None}
 
 

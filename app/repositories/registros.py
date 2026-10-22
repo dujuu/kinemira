@@ -58,6 +58,20 @@ class RegistrosMixin:
         return _filas(self._tabla("Registros").select("*, Ejercicios(nombre, tipo)").eq("fk_id_paciente", id_paciente)
                       .order("finalizado_en").order("id").limit(limite).execute())
 
+    def listar_instantes_de_actividad(self, id_paciente, desde, hasta, limite=5000):
+        """Instantes ISO en que el paciente guardo una serie entre ``desde`` (incluido) y ``hasta`` (excluido); solo la fecha,
+        sin ninguna medida (HU-24: de ahi salen los dias con actividad)."""
+        filas = _filas(self._tabla("Registros").select("finalizado_en, iniciado_en").eq("fk_id_paciente", id_paciente)
+                       .gte("finalizado_en", desde).lt("finalizado_en", hasta).limit(limite).execute())
+        return [f.get("finalizado_en") or f.get("iniciado_en") for f in filas]
+
+    def ultima_actividad_de(self, ids_pacientes):
+        """``{id_paciente: instante ISO}`` de la ultima serie guardada de cada uno (HU-24); sin series, no aparece."""
+        if not ids_pacientes:
+            return {}
+        respuesta = self.cliente.rpc("ultima_actividad_de", {"p_ids": [int(i) for i in ids_pacientes]}).execute()
+        return {f["fk_id_paciente"]: f["ultima"] for f in _filas(respuesta)}
+
     def listar_registros_previos(self, id_paciente, ids_ejercicio, antes_de, limite=300):
         """Series de esos ejercicios anteriores al instante ISO ``antes_de`` (para comparar con la vez pasada)."""
         if not ids_ejercicio:

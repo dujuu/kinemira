@@ -360,3 +360,23 @@ def test_las_incompatibilidades_las_define_el_administrador_y_las_lee_cualquier_
         assert len(servicio("GET", f"EjercicioIncompatibilidades?fk_id_ejercicio=eq.{ej}").json()) == 1
     finally:
         servicio("DELETE", f"EjercicioIncompatibilidades?fk_id_ejercicio=eq.{ej}")
+
+
+# ------------------------------------------------------------------------------------- adherencia (HU-24)
+def test_la_ultima_actividad_solo_devuelve_pacientes_que_quien_pregunta_puede_ver(mundo):
+    p1, p2 = mundo["p1"]["id_paciente"], mundo["p2"]["id_paciente"]
+    for p in (p1, p2):
+        _crear("Registros", {"fk_id_paciente": p, "fk_id_ejercicio": mundo["ejercicio"], "repeticiones": 4,
+                             "finalizado_en": "2026-03-04T15:00:00+00:00"})
+
+    def consulta(quien):
+        r = mundo[quien].pedir("POST", "rpc/ultima_actividad_de", json={"p_ids": [p1, p2]})
+        assert r.status_code == 200, r.text
+        return ids(r.json(), "fk_id_paciente")
+
+    assert consulta("como_k1") == {p1} and consulta("como_k2") == {p2}      # cada kinesiologo, solo lo suyo
+    assert consulta("como_p1") == {p1}                                       # el paciente, solo lo propio
+    assert consulta("como_admin") == {p1, p2}
+    assert Quien().pedir("POST", "rpc/ultima_actividad_de", json={"p_ids": [p1]}).status_code in (401, 403)
+    fila = mundo["como_k1"].pedir("POST", "rpc/ultima_actividad_de", json={"p_ids": [p1]}).json()[0]
+    assert fila["ultima"].startswith("2026-03-04T15:00:00")                  # un instante, no un dato clinico

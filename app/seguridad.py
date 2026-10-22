@@ -56,6 +56,7 @@ def configurar_seguridad(app, s: Settings):
         LIMITE_INGRESO_IP=s.limite_ingreso_ip,
         LIMITE_LOGIN_USUARIO=s.limite_login_usuario,
         LIMITE_CAMBIO_PASSWORD=s.limite_cambio_password,
+        LIMITE_REPORTE=s.limite_reporte,
     )
     if s.proxies_confiables:
         n = s.proxies_confiables

@@ -281,6 +281,9 @@ def test_evolucion_observaciones_y_ajuste_del_plan_con_la_app_real(cuentas):
 
     t = kine.get(f"/paciente/{pid}?pestana=evolucion").data.decode()
     assert "Mejoró respecto de las sesiones anteriores" in t and "Capsula APP HU30" in t
+    assert "Adherencia al plan" in t and "Al día" in kine.get("/pacientes").data.decode()          # HU-24 bajo las politicas
+    informe = kine.get(f"/paciente/{pid}/reporte.pdf")                                                # HU-26 bajo las politicas
+    assert informe.status_code == 200 and informe.data.startswith(b"%PDF")
 
     assert kine.post(f"/paciente/{pid}/observaciones", data={"texto": "Más firme al pararse"}).status_code == 302
     assert "Más firme al pararse" in kine.get(f"/paciente/{pid}?pestana=evolucion").data.decode()
@@ -296,6 +299,8 @@ def test_evolucion_observaciones_y_ajuste_del_plan_con_la_app_real(cuentas):
     otro = entrar("otro")
     assert otro.get(f"/paciente/{pid}?pestana=evolucion").status_code == 403
     assert otro.post(f"/paciente/{pid}/observaciones", data={"texto": "x"}).status_code == 403
+    assert otro.get(f"/paciente/{pid}/reporte.pdf").status_code == 403
+    assert entrar("admin").get(f"/paciente/{pid}/reporte.pdf").status_code == 403
 
 
 def test_el_administrador_define_una_incompatibilidad_y_el_kinesiologo_recibe_el_aviso_sin_bloqueo(cuentas):
