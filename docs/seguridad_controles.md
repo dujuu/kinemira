@@ -22,6 +22,10 @@ Estado: ✅ implementado y probado · 🟡 parcial · ⬜ pendiente (con su hist
 | ASVS V7 *Session Management* | Cookie `HttpOnly`, `SameSite=Lax`, `Secure` con HTTPS, vigencia de 8 h, `session_protection="strong"`, la sesión se invalida al cerrar. | `app/seguridad.py` | `test_seguridad.py` | ✅ |
 | Segundo factor | No hay. | — | — | ⬜ (decisión de producto; evaluar con el cliente) |
 
+| ISO A.5.15 / A.8.5 · ASVS V6, V7, V8 · cuenta de la persona mayor | Entra con un **código personal** (10 caracteres, ~49,5 bits) o su enlace, sin segundo factor por decisión registrada (RFN-2); en la base solo queda su **huella HMAC-SHA256** con una clave derivada del secreto del servidor; caduca (180 días), se revoca y se regenera; un único mensaje de error; límite de intentos por IP; sesión de la persona mayor tolerante al cambio de IP, las clínicas siguen en modo estricto. Su cuenta **solo alcanza sus datos**: ninguna ruta lleva el id de un paciente y una prueba abre todas las rutas del sistema con su sesión. | `services/acceso_paciente.py`, `blueprints/ingreso.py`, `blueprints/mi.py` | `test_acceso_paciente.py`, `test_integracion_acceso.py` | ✅ |
+| ASVS V13 · configuración | El **enlace de acceso** que se entrega a la persona mayor se arma con la dirección pública configurada (`URL_PUBLICA`), no con la cabecera `Host` de la petición (la manda quien la hace). Lo detectó semgrep (`flask-url-for-external-true`). En producción es obligatoria. | `blueprints/programa.py`, `.env.example` | `test_acceso_paciente.py` | ✅ |
+| ASVS V8 · integridad de lo medido | Cada serie del recorrido pide un **token firmado**; el navegador no decide qué ejercicio ni qué paciente se mide, y las series sin cámara no aceptan ningún valor del navegador (la de tiempo exige el 80 % del tiempo transcurrido). Lo medido por cámara, por tiempo y lo declarado se guardan distinguidos. | `services/sesion_capsula.py`, `blueprints/_recorrido.py` | `test_recorrido.py` | ✅ |
+
 ## 2. Protección de los datos y de los registros
 
 | Control | Qué hace el código | Dónde | Prueba | Estado |

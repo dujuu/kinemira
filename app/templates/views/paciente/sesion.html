@@ -1,0 +1,88 @@
+{% extends "layouts/paciente.html" %}
+
+{% block title %}Tu ejercicio{% endblock %}
+
+
+{% block body %}
+{# Cada <section data-pantalla> es UNA pantalla del recorrido; el script muestra solo la de la fase en curso.
+   Regla de HU-16: como maximo dos acciones visibles por pantalla, «Detener» incluida. #}
+<div id="sesion" data-plan="{{ plan|tojson|forceescape }}" data-url-token="{{ url_for('mi.token') }}" data-url-paso="{{ url_for('mi.paso') }}">
+  <p class="px-grande px-suave" data-campo="encabezado" aria-live="polite"></p>
+  <p class="px-mensaje px-mensaje--error" data-campo="error" role="alert" hidden></p>
+
+  <section data-pantalla="video" hidden>
+    <h1 class="px-titulo" tabindex="-1" data-titulo>Mira cómo se hace</h1>
+    <video class="px-video" data-campo="video" muted autoplay playsinline aria-label="Video que muestra cómo se hace el ejercicio"></video>
+    <div class="px-acciones">
+      <button type="button" class="px-boton" data-accion="saltar-video">Saltar el video</button>
+      <button type="button" class="px-boton px-boton--peligro" data-accion="detener">Detener</button>
+    </div>
+  </section>
+
+  <section data-pantalla="presentando" hidden>
+    <h1 class="px-titulo" tabindex="-1" data-titulo data-campo="nombre"></h1>
+    <p class="px-grande" data-campo="dosis"></p>
+    <p class="px-grande px-suave" data-campo="detalles" hidden></p>
+    <p class="px-mensaje px-mensaje--aviso" data-campo="aviso" hidden></p>
+    <ol class="px-texto" data-campo="instrucciones"></ol>
+    <div class="px-acciones">
+      <button type="button" class="px-boton" data-accion="empezar">Empezar</button>
+      <button type="button" class="px-boton px-boton--peligro" data-accion="detener">Detener</button>
+    </div>
+  </section>
+
+  <section data-pantalla="ejecutando" hidden>
+    <h1 class="px-visualmente-oculto" tabindex="-1" data-titulo>Haz el ejercicio</h1>
+    <p class="px-grande px-suave" data-campo="serie"></p>
+    <div data-bloque="camara" hidden>
+      <div class="px-escenario"><video id="px-camara" autoplay muted playsinline aria-label="Tu imagen en la cámara"></video></div>
+      <canvas id="px-captura" hidden></canvas>
+      <p class="px-numero px-centro" data-campo="conteo" aria-live="off"></p>
+      <p class="px-grande px-centro" data-campo="estado-camara" aria-live="polite"></p>
+    </div>
+    <div data-bloque="tiempo" hidden>
+      <p class="px-numero px-centro" data-campo="segundos-tiempo" aria-live="off"></p>
+      <p class="px-grande px-centro">segundos</p>
+    </div>
+    <div data-bloque="declarado" hidden>
+      <p class="px-titulo px-centro" data-campo="dosis-ejecucion"></p>
+      <p class="px-grande px-centro" data-campo="aviso-ejecucion"></p>
+    </div>
+    <div class="px-acciones">
+      <button type="button" class="px-boton" data-accion="termine" hidden>Terminé</button>
+      <button type="button" class="px-boton px-boton--peligro" data-accion="detener">Detener</button>
+    </div>
+  </section>
+
+  <section data-pantalla="descansando" hidden>
+    <h1 class="px-titulo px-centro" tabindex="-1" data-titulo>Descansa</h1>
+    <p class="px-numero px-centro" data-campo="segundos-descanso" aria-live="off"></p>
+    <p class="px-grande px-centro">segundos. Sigue: <span data-campo="nombre-descanso"></span></p>
+    <div class="px-acciones">
+      <button type="button" class="px-boton" data-accion="mas-tiempo">Más tiempo</button>
+      <button type="button" class="px-boton px-boton--peligro" data-accion="detener">Detener</button>
+    </div>
+  </section>
+
+  <section data-pantalla="terminada" hidden>
+    <h1 class="px-titulo px-centro" tabindex="-1" data-titulo>¡Muy bien, terminaste!</h1>
+    <p class="px-grande px-centro" data-campo="hechos"></p>
+    <div class="px-acciones"><a class="px-boton" href="{{ url_for('mi.inicio') }}">Volver al inicio</a></div>
+  </section>
+
+  <section data-pantalla="detenida" hidden>
+    <h1 class="px-titulo px-centro" tabindex="-1" data-titulo>Guardamos lo que hiciste</h1>
+    <p class="px-grande px-centro">Cuando quieras, puedes seguir.</p>
+    <div class="px-acciones"><a class="px-boton" href="{{ url_for('mi.inicio') }}">Volver al inicio</a></div>
+  </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/socket.io.min.js') }}"></script>
+<script src="{{ url_for('static', filename='js/nucleo/transporte.js') }}"></script>
+<script src="{{ url_for('static', filename='js/capsula/maquina.js') }}"></script>
+<script src="{{ url_for('static', filename='js/capsula/ejecutor.js') }}"></script>
+<script src="{{ url_for('static', filename='js/paciente/vista.js') }}"></script>
+<script src="{{ url_for('static', filename='js/paciente/sesion.js') }}"></script>
+{% endblock %}

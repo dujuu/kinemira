@@ -27,6 +27,10 @@ class Settings(BaseSettings):
     # Servidor
     flask_debug: bool = False
     log_nivel: str = "INFO"
+    # Direccion publica del sistema (p. ej. https://kinemira.cl). Con ella se arman los enlaces de acceso que se entregan a las
+    # personas mayores; sin ella se usa la direccion de la peticion (valido en desarrollo, no en produccion: la cabecera Host
+    # la manda quien hace la peticion).
+    url_publica: str = ""
     app_host: str = "127.0.0.1"
     allowed_origins: Annotated[list[str], NoDecode] = []
 
@@ -38,6 +42,7 @@ class Settings(BaseSettings):
     ratelimit_storage_uri: str = "memory://"
     limite_por_defecto: str = "300 per minute"
     limite_login_ip: str = "5 per minute;30 per hour"
+    limite_ingreso_ip: str = "10 per minute;60 per hour"      # codigo de la persona mayor (mas permisivo: se digita mal)
     limite_login_usuario: str = "20 per hour"
     limite_cambio_password: str = "10 per hour"
 

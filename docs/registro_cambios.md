@@ -897,3 +897,85 @@ el cliente. Ahora la evaluación nace de un ejercicio de la rutina y el servidor
 - **`docs/seguridad_controles.md`:** matriz de controles (qué hace el código, dónde y con qué prueba) alineada con ISO/IEC
   27001:2022 (Anexo A) y verificada contra OWASP ASVS 5.0, con el estado de cada uno y lo que queda abierto. No es una
   certificación.
+
+# Sprint 3
+
+## [2026-10-23] Transporte de la cámara compartido (base de HU-15 y HU-17)
+- **`static/js/nucleo/transporte.js`:** la captura de la cámara, la conexión por WebSocket y el bucle de envío de
+  cuadros salieron de `camara.js` (944 líneas pensadas para el kinesiólogo) a un módulo propio que también usará la
+  pantalla de la persona mayor. No dibuja nada: avisa con funciones (`onFrame`, `onSesionLista`, `onCamaraPerdida`...)
+  y cada pantalla decide qué mostrar. Nuevo: `iniciarSesion()` (la serie siguiente por la misma conexión, con los
+  cuadros pausados hasta que el servidor confirma) y `finalizarSesion()` (espera el acuse del guardado).
+- **Sin cambio de comportamiento, comprobado:** las pruebas en Chrome de HU-04 (Detener con acuse y cerrar la
+  pestaña) pasan igual, y la medición de caudal da lo mismo que antes (19,3 fps y 34,5 KB por cuadro, sin límite de
+  red). `camara.js` quedó en lo suyo: overlay, panel y voz.
+- **Pruebas de JavaScript sin dependencias:** `node --test tests/js` (el ejecutor que trae Node), con un socket, un
+  canvas y un video falsos: 10 pruebas (un cuadro a la vez, pausa entre series, acuse del guardado, errores de cuadro,
+  cierre limpio, reinicio). `tests/test_javascript.py` las incluye en la batería de pytest.
+
+## [2026-10-24] HU-12: acceso de la persona mayor (rol «Paciente»)
+- **Cuenta y rol:** nueva migración `20261024100000`: el rol `Paciente` vinculado a su ficha (`fk_id_paciente`, única;
+  rol y ficha se exigen mutuamente) y la tabla `AccesosPaciente`. La cuenta la crea el kinesiólogo desde la ficha
+  (pestaña Programa → «Generar acceso»); el administrador no la ve ni la gestiona; su contraseña es azar que nadie conoce
+  y por `/login` responde igual que una clave mala.
+- **Código personal en vez de usuario y contraseña** (sin segundo factor, por decisión del documento de requisitos,
+  RFN-2): 10 caracteres de un alfabeto de 31 sin letras ambiguas (~49,5 bits, `secrets`), que se escribe o llega como
+  enlace. De cada código **solo se guarda su huella** (HMAC-SHA256 con una clave derivada del secreto del servidor):
+  un volcado de la base no permite calcularlos. Se muestra **una sola vez** (modal de resultado, sin caché), caduca a
+  los 180 días, se deja sin efecto o se regenera (el nuevo anula el anterior), y hay uno activo por paciente.
+- **Ingreso** (`/ingreso`, `/ingreso/<código>`): el enlace saluda («Hola, María») con **un solo botón**; recién al pulsarlo
+  se inicia la sesión (abrir un enlace, p. ej. la vista previa de un mensaje, no entra). Un único mensaje de error para
+  código inexistente, caducado, revocado, ficha dada de baja o cuenta inactiva; límite de 10 intentos por minuto y 60 por
+  hora por IP (`LIMITE_INGRESO_IP`); nunca se registra el código. Dar de baja la ficha cierra también su sesión.
+- **Sesión pensada para una casa:** `session.permanent` más la cookie «recordarme» de 30 días; así el modo estricto de
+  Flask-Login no cierra la sesión cuando cambia la IP o el navegador (las cuentas clínicas siguen en modo estricto).
+- **Alcance, comprobado por barrido:** las rutas de la persona mayor (`/mi/...`) no llevan ningún id de paciente en la URL;
+  una prueba abre **todas** las rutas del sistema (GET y POST) con su sesión y exige que ninguna responda con éxito.
+  El barrido encontró dos rutas abiertas a cualquier sesión (`/perfil` y el modo libre de la cámara), ya restringidas.
+- **Pantallas base (HU-16):** layout propio sin Bootstrap (`layouts/paciente.html`, `paciente-app.css`) con tokens
+  `--px-*` en `tokens.css`: texto de 24 px, botones de 72 px, contraste mínimo calculado de 7:1.
+- **Pruebas:** 38 de aplicación y 7 contra Postgres real (rol y ficha, una sola cuenta, un solo código activo, huella
+  única, caducidad, cascada y tablas cerradas al anónimo).
+
+## [2026-10-24] HU-13, HU-14, HU-15 y HU-17: el recorrido de la cápsula
+- **Inicio de la persona mayor (HU-13):** «Ejercicio 2 de 6» como dato principal (número sobre total, sin barras ni
+  porcentajes), la secuencia completa con el ejercicio actual marcado, y un mensaje claro si no hay cápsula vigente o si ya
+  terminó por hoy. El avance sale de lo que ya hizo hoy (series completas guardadas).
+- **Tres tipos de paso** (hallazgo: el motor solo cuenta 2 de los 22 ejercicios de Otago): con **cámara** (el motor cuenta
+  y el paso termina al llegar al objetivo), de **tiempo** (cuenta regresiva) y **declarado** («Terminé»). Cada serie se guarda
+  con su `medicion` (`camara`, `tiempo` o `declarada`): lo medido por el sistema nunca se mezcla con lo que dijo la persona.
+  Si la cámara no se puede usar, el ejercicio sigue como declarado con un aviso en lenguaje simple. En los ejercicios «por
+  lado» la cámara cuenta ambos lados juntos (el objetivo es el total) y los demás se hacen un lado y luego el otro.
+- **Máquina de estados del recorrido (HU-15),** aparte de la del motor (`static/js/capsula/maquina.js`): presentando,
+  ejecutando, descansando, terminada y detenida. Es **pura** (recibe el instante en cada llamada): el descanso y la cuenta
+  regresiva se calculan por **marca de tiempo**, así siguen correctos aunque la ventana pierda el foco (un solo `tick`
+  tardío basta). El descanso se puede extender (+30 s, hasta 3 veces, sumado a lo que falta) y se puede detener en
+  cualquier momento sin perder lo realizado (la serie con cámara en curso se guarda como en HU-04).
+- **Ejecutor** (`capsula/ejecutor.js`): une la máquina, el transporte de la cámara y el servidor; lo usan igual la persona
+  mayor y el kinesiólogo. Cada serie pide al servidor un **token firmado** (ata paciente, cápsula, ejercicio, serie y modo; el
+  navegador no elige qué se mide); las series sin cámara se guardan con otro llamado que **no acepta ningún valor del
+  navegador** (se guarda lo pedido) y, en las de tiempo, exige que haya pasado al menos el 80 % del tiempo desde que el
+  servidor emitió el token.
+- **Video (HU-14):** si el ejercicio tiene uno propio (`static/videos`) se muestra antes, sin sonido y con «Saltar el video»;
+  si no tiene, o el archivo no existe, o es una dirección externa (la política de seguridad no la deja reproducir), el
+  recorrido sigue sin error. Hoy ningún ejercicio de Otago trae video: **[PENDIENTE: que el cliente los entregue,
+  con subtítulos]**.
+- **Sesión supervisada (HU-17):** `/paciente/<id>/supervisada` conduce la misma cápsula con el mismo ejecutor, con los
+  controles en manos del kinesiólogo (comenzar, terminó, más tiempo, saltar ejercicio, detener) y el detalle técnico que a
+  la persona no se le muestra (ángulo, estado de la detección, alertas). Se guarda igual, marcado `supervisado`; lo saltado
+  no se guarda.
+- **Base de datos:** migración `20261024110000`: los resultados llevan cápsula, ejercicio de la cápsula, asignación, `modo`,
+  `medicion` y repeticiones objetivo (`on delete set null`: borrar o editar la cápsula no borra el historial).
+- **Pruebas:** 55 de aplicación, 32 de JavaScript sin navegador (máquina y ejecutor con transporte, servidor y reloj
+  falsos) y 14 contra Postgres real; en Chrome real (cámara falsa con el video de sentadillas): el flujo completo de la
+  persona mayor, detener a mitad de una serie con cámara y la sesión supervisada.
+
+## [2026-10-24] HT-07 y HU-16: criterio de accesibilidad verificable
+- **Estándar:** WCAG 2.2 AA en todo el recorrido de la persona mayor, con contraste mejorado de 7:1, texto base de 24 px,
+  objetivos de 72 px y como máximo dos acciones por pantalla (`docs/accesibilidad.md`); criterio de aceptación de HU-12 a HU-17.
+- **Verificación automática:** `tests/test_accesibilidad_paciente.py` (calcula contraste y tamaños sobre los tokens y sobre cada
+  regla del CSS, cuenta acciones por pantalla, revisa etiquetas y busca vocabulario técnico en HTML, JavaScript y mensajes) y
+  **axe-core en Chrome real** en cada pantalla (`axe-playwright-python`, solo de pruebas). Nuevo job del CI «Pruebas de
+  navegador» (Chromium, Supabase y cámara falsa): también corre las pruebas de HU-04 y de las cápsulas.
+- **Hallazgo de axe:** el texto atenuado sobre el fondo azul del ejercicio actual no cumplía el contraste; corregido.
+- **Prueba con una persona mayor real:** pauta en `docs/pauta_prueba_persona_mayor.md`. **[PENDIENTE: realizarla.]**

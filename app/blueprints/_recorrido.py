@@ -1,0 +1,76 @@
+"""Piezas compartidas por la sesion de la persona mayor (autoguiada) y la del kinesiologo (supervisada).
+
+Las dos conducen el MISMO recorrido de la capsula; cambia quien la controla y que datos se muestran. Aqui vive lo que
+es igual: cargar el plan de hoy, entregarlo al navegador y atender las dos llamadas JSON de cada serie (pedir su token y
+registrar las series que no cuenta la camara)."""
+
+import logging
+import os
+
+from flask import current_app, jsonify, request, url_for
+from flask_login import current_user
+
+from app.repositories import get_repo
+from app.services import plan_paciente, recorrido, sesion_capsula
+from app.utils import formato
+
+log = logging.getLogger(__name__)
+
+
+def _existe_video(ruta):
+    return os.path.isfile(os.path.join(current_app.static_folder, ruta))
+
+
+def cargar_plan(id_paciente):
+    """Plan de hoy del paciente (None si no tiene una capsula vigente)."""
+    return plan_paciente.plan_de_hoy(get_repo(), id_paciente, formato.hoy(), _existe_video)
+
+
+def plan_cliente(plan, permite_saltar=False):
+    return recorrido.para_el_cliente(plan["pasos"], plan["resumen"], lambda ruta: url_for("static", filename=ruta),
+                                     permite_saltar=permite_saltar)
+
+
+def _json():
+    datos = request.get_json(silent=True)
+    return datos if isinstance(datos, dict) else {}
+
+
+def _entero(valor):
+    return valor if isinstance(valor, int) and not isinstance(valor, bool) else None
+
+
+def responder_token(id_paciente, modo):
+    """POST JSON ``{indice, serie, lado}`` -> ``{token}``: el servidor decide que ejercicio se mide, a partir del plan de hoy."""
+    datos = _json()
+    plan = cargar_plan(id_paciente)
+    if plan is None:
+        return jsonify({"mensaje": "No hay una cápsula vigente."}), 409
+    paso = sesion_capsula.paso_de(plan, _entero(datos.get("indice")))
+    serie, lado = _entero(datos.get("serie")), _entero(datos.get("lado")) or 1
+    if paso is None or not sesion_capsula.serie_valida(paso, serie) or not 1 <= lado <= paso["lados"]:
+        return jsonify({"mensaje": "Ese ejercicio no está en tu cápsula."}), 400
+    if datos.get("sin_camara") is True and paso["tipo"] == "camara":
+        # La camara no sirvio: el ejercicio se hace como declarado, con el total de repeticiones de ambos lados.
+        paso = {**paso, "tipo": "declarado", "cantidad": paso["objetivo_camara"], "lados": 1}
+    token = sesion_capsula.emitir_token(current_app.secret_key, plan, paso, serie, lado,
+                                        usuario=current_user.get_id(), modo=modo)
+    return jsonify({"token": token})
+
+
+def responder_paso(modo):
+    """POST JSON ``{token}`` -> registra la serie de tiempo o declarada. No acepta ningun valor del navegador."""
+    datos = _json()
+    token = datos.get("token")
+    try:
+        fila, creado = sesion_capsula.registrar_sin_camara(get_repo(), current_app.secret_key, token, current_user.get_id())
+    except Exception:
+        log.exception("Error al guardar una serie sin camara")
+        return jsonify({"mensaje": "No pudimos guardar este ejercicio."}), 500
+    if fila is None:
+        mensajes = {"token": "Esta sesión ya no sirve. Vuelve a empezar.", "tipo": "Este ejercicio se mide con la cámara.",
+                    "muy_corto": "Aún no pasó el tiempo del ejercicio."}
+        return jsonify({"mensaje": mensajes.get(creado, "No se pudo guardar.")}), 400
+    if fila.get("modo") != modo:
+        return jsonify({"mensaje": "Esta sesión no corresponde."}), 400
+    return jsonify({"guardado": True, "nuevo": bool(creado)})

@@ -11,7 +11,12 @@ def construir_registro(contexto, resumen, motivo, finalizado_en=None):
         raise ValueError(f"Motivo de fin no válido: {motivo}")
     return {
         "fk_id_paciente": contexto["paciente"],
-        "fk_id_rutina": contexto["rutina"],
+        "fk_id_rutina": contexto.get("rutina"),
+        # Si viene de una capsula (autoguiado o supervisado) se guarda de cual, y como se midio.
+        "fk_id_capsula": contexto.get("capsula"), "fk_id_item_capsula": contexto.get("item_capsula"),
+        "fk_id_asignacion": contexto.get("asignacion"), "serie": contexto.get("serie"),
+        "modo": contexto.get("modo") or "rutina", "medicion": contexto.get("medicion") or "camara",
+        "repeticiones_objetivo": contexto.get("objetivo"),
         "fk_id_ejercicio": contexto["ejercicio"],
         "sesion_camara": contexto["sesion_camara"],
         "iniciado_en": resumen.inicio.isoformat(),
@@ -38,3 +43,24 @@ def guardar(repo, contexto, resumen, motivo, finalizado_en=None):
     if not resumen.tiene_actividad:
         return None, False
     return repo.guardar_registro_de_camara(construir_registro(contexto, resumen, motivo, finalizado_en))
+
+
+def construir_registro_sin_camara(contexto, valor, inicio, fin):
+    """Fila de ``Registros`` de una serie que no cuenta el motor: ``medicion`` 'tiempo' (cuenta regresiva completa) o
+    'declarada' (la persona dijo que termino). Lo declarado guarda las repeticiones que se pedian; lo de tiempo, los
+    segundos mantenidos. Solo se guarda cuando la serie se completo."""
+    medicion = contexto["medicion"]
+    if medicion not in ("tiempo", "declarada"):
+        raise ValueError(f"Medicion no valida para una serie sin camara: {medicion}")
+    objetivo = contexto.get("objetivo")
+    return {
+        "fk_id_paciente": contexto["paciente"], "fk_id_ejercicio": contexto["ejercicio"],
+        "fk_id_capsula": contexto.get("capsula"), "fk_id_item_capsula": contexto.get("item_capsula"),
+        "fk_id_asignacion": contexto.get("asignacion"), "serie": contexto.get("serie"),
+        "sesion_camara": contexto["sesion"], "iniciado_en": inicio.isoformat(), "finalizado_en": fin.isoformat(),
+        "motivo_fin": "finalizada", "modo": contexto.get("modo") or "autoguiado", "medicion": medicion,
+        "repeticiones": objetivo if medicion == "declarada" else None,
+        "duracion": valor if medicion == "tiempo" else None,
+        "repeticiones_objetivo": objetivo if medicion == "declarada" else None,
+        "detalle": {"tipo": contexto.get("tipo"), "lado": contexto.get("lado")},
+    }

@@ -1,0 +1,104 @@
+"""Ingreso de la persona mayor con su codigo personal (HU-12).
+
+Sin usuario ni contrasena y sin segundo factor (RFN-2: la cuenta solo alcanza su propia informacion). La seguridad
+esta en el codigo (azar, huella en la base, caduca, se revoca), en el limite de intentos por IP y en un unico
+mensaje de error que no dice si el codigo existio. Ver ``app/services/acceso_paciente.py``."""
+
+import logging
+from datetime import datetime, timezone
+
+from flask import Blueprint, current_app, redirect, render_template, request, session, url_for
+from flask_login import current_user, login_user
+
+from app.auditoria import marcar_paciente
+from app.constants import ROL_PACIENTE
+from app.extensions import limiter
+from app.models import usuario_desde_fila
+from app.repositories import get_repo
+from app.services import acceso_paciente as acceso
+from app.utils.web import sin_cache
+
+log = logging.getLogger(__name__)
+bp = Blueprint("ingreso", __name__)
+
+MSG_CODIGO = "No reconocemos ese código. Revisa que esté bien escrito o pídele uno nuevo a tu kinesiólogo."
+MSG_TECNICO = "No pudimos entrar en este momento. Intenta de nuevo en un rato."
+
+
+def _limite():
+    return current_app.config["LIMITE_INGRESO_IP"]
+
+
+def _resolver(codigo_escrito):
+    """``(acceso, paciente, usuario)`` si el codigo sirve; None si no (por cualquier motivo: mismo mensaje)."""
+    codigo = acceso.normalizar(codigo_escrito)
+    if codigo is None:
+        return None
+    repo = get_repo()
+    fila = repo.get_acceso_por_huella(acceso.huella(codigo, current_app.secret_key))
+    if not acceso.esta_vigente(fila, datetime.now(timezone.utc)):
+        return None
+    paciente = repo.get_paciente(fila["fk_id_paciente"])
+    usuario = repo.get_usuario_de_paciente(fila["fk_id_paciente"])
+    if (paciente is None or paciente.get("activo", True) is False or usuario is None
+            or not usuario.get("activo", True) or usuario.get("rol") != ROL_PACIENTE):
+        return None
+    return fila, paciente, usuario
+
+
+def _pagina(plantilla, estado=200, **contexto):
+    return sin_cache(current_app.make_response((render_template(plantilla, **contexto), estado)))
+
+
+def _entrar(codigo_escrito, plantilla_error, **contexto_error):
+    try:
+        resuelto = _resolver(codigo_escrito)
+    except Exception:
+        log.exception("Error al validar un codigo de acceso")
+        return _pagina(plantilla_error, 500, error=MSG_TECNICO, **contexto_error)
+    if resuelto is None:
+        return _pagina(plantilla_error, 401, error=MSG_CODIGO, **contexto_error)
+    fila, paciente, usuario = resuelto
+    login_user(usuario_desde_fila(usuario), remember=True)
+    # Sesion «permanente»: Flask-Login en modo estricto cierra la sesion si cambian la IP o el navegador, y la IP de
+    # una casa cambia. La cuenta de la persona mayor solo alcanza su propia informacion; las cuentas clinicas
+    # siguen en modo estricto.
+    session.permanent = True
+    try:
+        get_repo().registrar_uso_de_acceso(fila["id"])
+    except Exception:
+        log.warning("No se pudo registrar el uso del acceso %s", fila.get("id"))
+    marcar_paciente(paciente["id_paciente"])
+    return redirect(url_for("mi.inicio"))
+
+
+@bp.route("/ingreso", methods=["GET", "POST"])
+@limiter.limit(_limite, methods=["POST"])
+def formulario():
+    if current_user.is_authenticated and getattr(current_user, "rol", None) == ROL_PACIENTE:
+        return redirect(url_for("mi.inicio"))
+    if request.method == "GET":
+        return _pagina("views/paciente/ingreso.html", error=None, escrito="")
+    escrito = (request.form.get("codigo") or "")[:40]
+    return _entrar(escrito, "views/paciente/ingreso.html", escrito=escrito)
+
+
+@bp.route("/ingreso/<codigo>", methods=["GET", "POST"])
+@limiter.limit(_limite)
+def enlace(codigo):
+    """El enlace personal: muestra un saludo con UN boton y recien al pulsarlo se inicia la sesion (abrir un enlace,
+    p. ej. una vista previa de mensajeria, no inicia sesion por si solo)."""
+    if current_user.is_authenticated and getattr(current_user, "rol", None) == ROL_PACIENTE:
+        return redirect(url_for("mi.inicio"))
+    if request.method == "POST":
+        return _entrar(codigo, "views/paciente/ingreso.html", escrito="")
+    try:
+        resuelto = _resolver(codigo)
+    except Exception:
+        log.exception("Error al validar un enlace de acceso")
+        return _pagina("views/paciente/ingreso.html", 500, error=MSG_TECNICO, escrito="")
+    if resuelto is None:
+        return _pagina("views/paciente/ingreso.html", 401, error=MSG_CODIGO, escrito="")
+    _, paciente, _ = resuelto
+    primer_nombre = (paciente.get("nombre_completo") or "").split(" ")[0]
+    return _pagina("views/paciente/confirmar.html", nombre=primer_nombre, codigo=codigo)

@@ -62,6 +62,8 @@ class _Consulta:
         self.rangos, self.ventana, self.contar, self.orden = [], None, False, []
         self.filtros_in = []
         self.filtros_like = []
+        self.filtros_neq = []
+        self.filtros_nulos = []
         self.con_ejercicio = False
         self.con_capsula = False
 
@@ -95,6 +97,15 @@ class _Consulta:
     def or_(self, _expr):
         return self
 
+    def neq(self, k, v):
+        self.filtros_neq.append((k, v))
+        return self
+
+    def is_(self, k, valor):
+        """``is.null`` de PostgREST."""
+        self.filtros_nulos.append(k)
+        return self
+
     def ilike(self, k, patron):
         self.filtros_like.append((k, patron))
         return self
@@ -126,7 +137,9 @@ class _Consulta:
         filas = self.db.setdefault(self.tabla, [])
         sel = [f for f in filas if all(f.get(k) == v for k, v in self.filtros)
                and all(f.get(k) in vs for k, vs in self.filtros_in)
-               and all(_coincide(f, k, p) for k, p in self.filtros_like)]
+               and all(_coincide(f, k, p) for k, p in self.filtros_like)
+               and all(f.get(k) != v for k, v in self.filtros_neq)
+               and all(f.get(k) is None for k in self.filtros_nulos)]
         pk = PK.get(self.tabla, "id")
         if self.op == "insert":
             nueva = dict(self.payload)
@@ -138,6 +151,10 @@ class _Consulta:
                 nueva.setdefault("ultimo_acceso", None)
             if self.tabla == "Pacientes":
                 nueva.setdefault("activo", True)
+            if self.tabla == "AccesosPaciente":
+                nueva.setdefault("revocado_en", None)
+                nueva.setdefault("ultimo_uso", None)
+                nueva.setdefault("creado_en", datetime.now(timezone.utc).isoformat())
             if self.tabla == "Auditoria":  # default now() de la columna
                 nueva.setdefault("ocurrido_en", datetime.now(timezone.utc).isoformat())
             filas.append(nueva)
@@ -390,12 +407,41 @@ def client_csrf(app_csrf):
     return app_csrf.test_client()
 
 
+CODIGO_PACIENTE = "ABCDEFGHJK"      # codigo de acceso de la persona mayor del paciente 1 (María González)
+PACIENTE_USUARIO = 6
+
+
+def dar_acceso_al_paciente(fake_db, id_paciente=1, codigo=CODIGO_PACIENTE, id_usuario=PACIENTE_USUARIO, **cambios):
+    """Crea la cuenta de la persona mayor y un codigo de acceso vigente en la base falsa (la huella usa el secreto
+    en vigor, por eso se llama dentro de la prueba)."""
+    from datetime import datetime, timedelta, timezone
+
+    from app.services import acceso_paciente
+    paciente = next(p for p in fake_db.rows("Pacientes") if p["id_paciente"] == id_paciente)
+    if not any(u["id"] == id_usuario for u in fake_db.rows("Usuarios")):
+        fake_db.rows("Usuarios").append({
+            "id": id_usuario, "username": f"paciente-{id_paciente}", "password": "no-se-usa", "rol": "Paciente",
+            "nombre_completo": paciente["nombre_completo"], "activo": True, "debe_cambiar_password": False,
+            "creado_en": "2026-10-01T10:00:00+00:00", "ultimo_acceso": None, "fk_id_paciente": id_paciente})
+    ahora = datetime.now(timezone.utc)
+    acceso = {"id": len(fake_db.rows("AccesosPaciente")) + 1, "fk_id_paciente": id_paciente,
+              "huella": acceso_paciente.huella(codigo, flask_app.secret_key), "creado_por": KINE_A,
+              "creado_en": (ahora - timedelta(days=1)).isoformat(), "expira_en": (ahora + timedelta(days=100)).isoformat(),
+              "revocado_en": None, "ultimo_uso": None, **cambios}
+    fake_db.rows("AccesosPaciente").append(acceso)
+    return acceso
+
+
 @pytest.fixture
-def login_as(app):
-    """Fabrica de clientes ya autenticados: ``login_as('kinea')``."""
+def login_as(app, fake_db):
+    """Fabrica de clientes ya autenticados: ``login_as('kinea')``; ``login_as('paciente')`` entra con su codigo."""
     def _login(username):
         c = app.test_client()
-        r = login(c, username, CLAVES[username])
+        if username == "paciente":
+            dar_acceso_al_paciente(fake_db)
+            r = c.post("/ingreso", data={"codigo": CODIGO_PACIENTE})
+        else:
+            r = login(c, username, CLAVES[username])
         assert r.status_code == 302, (username, r.status_code)
         return c
     return _login

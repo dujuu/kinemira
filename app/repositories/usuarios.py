@@ -24,7 +24,8 @@ class UsuariosMixin:
 
     def listar_usuarios(self, q=None, rol=None, estado=None):
         """Filtra por texto (username/nombre), rol y estado ('activo'/'inactivo')."""
-        consulta = self._tabla("Usuarios").select("*")
+        # Las cuentas de las personas mayores (rol Paciente) se gestionan desde la ficha de cada una, no aqui.
+        consulta = self._tabla("Usuarios").select("*").neq("rol", "Paciente")
         termino = _limpiar_busqueda(q) if q else ""
         if termino:
             consulta = consulta.or_(

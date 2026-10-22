@@ -42,6 +42,7 @@ def _es_estatico():
 def configurar_seguridad(app, s: Settings):
     app.config.update(
         SESSION_COOKIE_HTTPONLY=True,
+        REMEMBER_COOKIE_DURATION=timedelta(days=30),   # la persona mayor no vuelve a escribir su codigo cada dia
         SESSION_COOKIE_SAMESITE="Lax",
         SESSION_COOKIE_SECURE=s.forzar_https,
         REMEMBER_COOKIE_HTTPONLY=True,
@@ -52,6 +53,7 @@ def configurar_seguridad(app, s: Settings):
         RATELIMIT_DEFAULT=s.limite_por_defecto,
         RATELIMIT_HEADERS_ENABLED=True,
         LIMITE_LOGIN_IP=s.limite_login_ip,
+        LIMITE_INGRESO_IP=s.limite_ingreso_ip,
         LIMITE_LOGIN_USUARIO=s.limite_login_usuario,
         LIMITE_CAMBIO_PASSWORD=s.limite_cambio_password,
     )

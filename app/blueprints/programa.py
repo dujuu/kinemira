@@ -1,8 +1,9 @@
 """Programa del paciente: que capsula tiene asignada, con que vigencia y con que frecuencia."""
 
 import logging
+from datetime import datetime, timezone
 
-from flask import Blueprint, abort, flash, redirect, request
+from flask import Blueprint, abort, current_app, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 
 from app import forms
@@ -11,9 +12,14 @@ from app.blueprints._ficha import render_ficha, url_ficha
 from app.constants import FRECUENCIA_OTAGO, MSG_GUARDADO_ERROR, MSG_REVISA
 from app.forms.capsulas import AsignacionForm
 from app.repositories import get_repo
+from app.auth import hash_password
+from app.blueprints import _recorrido
+from app.services import acceso_paciente
 from app.services import asignaciones as reglas
+from app.settings import get_settings
 from app.utils import formato
 from app.utils.formato import a_fecha
+from app.utils.web import sin_cache
 
 log = logging.getLogger(__name__)
 bp = Blueprint("programa", __name__)
@@ -119,3 +125,88 @@ def quitar(id_paciente, id_asignacion):
     else:
         flash("Asignación quitada.", "success")
     return redirect(url_ficha(id_paciente, "programa"))
+
+
+# ------------------------------------------------------ acceso de la persona mayor (HU-12)
+def _enlace_publico(codigo):
+    """Enlace que se le entrega a la persona. Se arma con la direccion publica configurada (``URL_PUBLICA``) y no con la
+    cabecera Host de la peticion, que la manda quien la hace (un enlace con otro dominio llevaria el codigo a un tercero)."""
+    ruta = url_for("ingreso.enlace", codigo=codigo)
+    base = (get_settings().url_publica or request.host_url).rstrip("/")
+    return base + ruta
+
+
+
+@bp.route("/paciente/<int:id_paciente>/acceso", methods=["POST"])
+@login_required
+@roles_required("Kinesiologo")
+@owns_paciente
+def generar_acceso(id_paciente):
+    """Crea (o renueva) el codigo de acceso de la persona mayor y lo muestra UNA sola vez (en la respuesta, sin cache):
+    en la base solo queda su huella. Si ya tenia un codigo activo, este lo reemplaza."""
+    repo = get_repo()
+    paciente = repo.get_paciente(id_paciente)
+    try:
+        if repo.get_usuario_de_paciente(id_paciente) is None:
+            # La contrasena de esta cuenta es azar que nadie conoce: la persona mayor entra solo con el codigo.
+            repo.crear_usuario_de_paciente(
+                id_paciente, acceso_paciente.nombre_de_usuario(id_paciente),
+                hash_password(acceso_paciente.generar_codigo() + acceso_paciente.generar_codigo()),
+                paciente.get("nombre_completo") or "Paciente")
+        codigo = acceso_paciente.generar_codigo()
+        repo.revocar_accesos_de(id_paciente)
+        repo.crear_acceso(id_paciente, acceso_paciente.huella(codigo, current_app.secret_key),
+                          datetime.now(timezone.utc) + acceso_paciente.VIGENCIA, current_user.id)
+    except Exception:
+        log.exception("Error al generar el acceso del paciente %s", id_paciente)
+        flash(MSG_GUARDADO_ERROR, "danger")
+        return redirect(url_ficha(id_paciente, "programa"))
+    nuevo = {"codigo": acceso_paciente.con_guion(codigo), "enlace": _enlace_publico(codigo)}
+    return sin_cache(current_app.make_response(render_ficha(paciente, "programa", acceso_nuevo=nuevo)))
+
+
+@bp.route("/paciente/<int:id_paciente>/acceso/revocar", methods=["POST"])
+@login_required
+@roles_required("Kinesiologo")
+@owns_paciente
+def revocar_acceso(id_paciente):
+    try:
+        get_repo().revocar_accesos_de(id_paciente)
+    except Exception:
+        log.exception("Error al revocar el acceso del paciente %s", id_paciente)
+        flash(MSG_GUARDADO_ERROR, "danger")
+    else:
+        flash("El acceso quedó sin efecto: el código anterior ya no sirve.", "success")
+    return redirect(url_ficha(id_paciente, "programa"))
+
+
+# ------------------------------------------------------ sesion supervisada (HU-17)
+@bp.route("/paciente/<int:id_paciente>/supervisada", methods=["GET"])
+@login_required
+@roles_required("Kinesiologo")
+@owns_paciente
+def supervisada(id_paciente):
+    """El kinesiologo conduce la cápsula vigente del paciente (mismo recorrido, mismo ejecutor; controles suyos)."""
+    paciente = get_repo().get_paciente(id_paciente)
+    plan = _recorrido.cargar_plan(id_paciente)
+    if plan is None or not plan["pasos"]:
+        flash("El paciente no tiene una cápsula vigente con ejercicios para conducir.", "warning")
+        return redirect(url_ficha(id_paciente, "programa"))
+    return render_template("views/kine/CRUDcapsulas/sesionSupervisada.html", paciente=paciente, capsula=plan["capsula"],
+                           plan=_recorrido.plan_cliente(plan, permite_saltar=True), url_programa=url_ficha(id_paciente, "programa"))
+
+
+@bp.route("/paciente/<int:id_paciente>/supervisada/token", methods=["POST"])
+@login_required
+@roles_required("Kinesiologo")
+@owns_paciente
+def supervisada_token(id_paciente):
+    return _recorrido.responder_token(id_paciente, "supervisado")
+
+
+@bp.route("/paciente/<int:id_paciente>/supervisada/paso", methods=["POST"])
+@login_required
+@roles_required("Kinesiologo")
+@owns_paciente
+def supervisada_paso(id_paciente):
+    return _recorrido.responder_paso("supervisado")

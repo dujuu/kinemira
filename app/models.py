@@ -25,14 +25,25 @@ def load_user(id):
         return None
     if fila is None or not fila.get("activo", True):
         return None
+    if fila.get("rol") == "Paciente" and _paciente_dado_de_baja(fila.get("fk_id_paciente")):
+        return None        # dar de baja la ficha cierra tambien la cuenta de la persona mayor
     return usuario_desde_fila(fila)
+
+
+def _paciente_dado_de_baja(id_paciente):
+    try:
+        paciente = get_repo().get_paciente(id_paciente)
+    except Exception:
+        log.exception("No se pudo revisar la ficha %s de la cuenta de la sesion", id_paciente)
+        return True
+    return paciente is None or paciente.get("activo", True) is False
 
 
 class Usuario(UserMixin):
     """Usuario en sesion. No guarda la contrasena ni su hash."""
 
     def __init__(self, id, username, rol, nombre_completo, activo=True,
-                 debe_cambiar_password=False, ultimo_acceso=None):
+                 debe_cambiar_password=False, ultimo_acceso=None, fk_id_paciente=None):
         self.id = id
         self.username = username
         self.rol = rol
@@ -40,6 +51,7 @@ class Usuario(UserMixin):
         self.activo = True if activo is None else activo
         self.debe_cambiar_password = bool(debe_cambiar_password)
         self.ultimo_acceso = ultimo_acceso
+        self.fk_id_paciente = fk_id_paciente   # solo la cuenta de la persona mayor (rol Paciente)
 
     @property
     def is_active(self):
@@ -58,4 +70,5 @@ def usuario_desde_fila(fila):
         activo=fila.get("activo", True),
         debe_cambiar_password=bool(fila.get("debe_cambiar_password", False)),
         ultimo_acceso=fila.get("ultimo_acceso"),
+        fk_id_paciente=fila.get("fk_id_paciente"),
     )

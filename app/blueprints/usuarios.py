@@ -108,6 +108,8 @@ def _render_form(modo, valores, errores=None, usuario=None, status=200):
 
 def _usuario_o_aviso(id_usuario):
     usuario = get_repo().get_usuario(id_usuario)
+    if usuario is not None and usuario.get("rol") == "Paciente":
+        usuario = None          # la cuenta de una persona mayor no se administra desde aqui
     if usuario is None:
         flash(MSG_USUARIO_NO_ENCONTRADO, "warning")
     return usuario

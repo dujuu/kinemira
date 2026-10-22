@@ -1,0 +1,35 @@
+{#
+  Layout de las pantallas de la persona mayor (HU-16). Aparte del layout del profesional: sin barra de navegación,
+  sin Bootstrap, solo tokens.css (--px-*) y paciente-app.css.
+
+  Bloques: title, head, body (dentro de <main id="contenido">), scripts.
+  Los avisos (flash) se muestran grandes y en lenguaje simple; nunca códigos de error.
+#}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <title>{% block title %}{% endblock %}{% if self.title()|trim %} · {% endif %}{{ brand.nombre }}</title>
+    {% if brand.favicon or brand.logo %}<link rel="icon" type="image/png" href="{{ url_for('static', filename=brand.favicon or brand.logo) }}">{% endif %}
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/tokens.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/paciente-app.css') }}">
+    {% block head %}{% endblock %}
+</head>
+<body class="px">
+    <main id="contenido" class="px-main" tabindex="-1">
+        {% with mensajes = get_flashed_messages(with_categories=true) %}
+        {% if mensajes %}
+        <div role="status" aria-live="polite">
+            {% for categoria, texto in mensajes %}
+            <p class="px-mensaje px-mensaje--{{ 'exito' if categoria == 'success' else ('error' if categoria in ('danger', 'error') else 'aviso') }}">{{ texto }}</p>
+            {% endfor %}
+        </div>
+        {% endif %}
+        {% endwith %}
+        {% block body %}{% endblock %}
+    </main>
+    {% block scripts %}{% endblock %}
+</body>
+</html>
