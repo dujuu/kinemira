@@ -63,14 +63,21 @@ class _Consulta:
         self.filtros_in = []
         self.filtros_like = []
         self.con_ejercicio = False
+        self.con_capsula = False
 
     def select(self, *columnas, count=None):
         self.op, self.contar = "select", count == "exact"
-        self.con_ejercicio = any("Ejercicios(" in str(c) for c in columnas)   # union embebida de PostgREST
+        texto = " ".join(str(c) for c in columnas)
+        self.con_ejercicio = "Ejercicios(" in texto     # uniones embebidas de PostgREST
+        self.con_capsula = "Capsulas(" in texto
         return self
 
     def gte(self, k, v):
         self.rangos.append((k, "gte", v))
+        return self
+
+    def lte(self, k, v):
+        self.rangos.append((k, "lte", v))
         return self
 
     def lt(self, k, v):
@@ -140,18 +147,25 @@ class _Consulta:
                 f.update(self.payload)
             return SimpleNamespace(data=[dict(f) for f in sel])
         if self.op == "delete":
+            if self.tabla == "Capsulas" and any(a["fk_id_capsula"] in {f["id"] for f in sel}
+                                                for a in self.db.get("AsignacionesCapsula", [])):
+                raise Exception("23503 update or delete on table Capsulas violates foreign key constraint")
             for f in sel:
                 filas.remove(f)
                 if self.tabla == "Pacientes":
                     ids_rutinas = {r["id"] for r in self.db.get("Rutinas", []) if r.get("fk_id_paciente") == f[pk]}
-                    for hija in ("Sesiones", "Rutinas", "Registros"):
+                    for hija in ("Sesiones", "Rutinas", "Registros", "AsignacionesCapsula"):
                         self.db[hija] = [h for h in self.db.get(hija, []) if h.get("fk_id_paciente") != f[pk]]
                     self._borrar_items(ids_rutinas)
                 if self.tabla == "Rutinas":
                     self._borrar_items({f["id"]})
+                if self.tabla == "Capsulas":
+                    self.db["CapsulaEjercicios"] = [i for i in self.db.get("CapsulaEjercicios", [])
+                                                    if i.get("fk_id_capsula") != f["id"]]
             return SimpleNamespace(data=[dict(f) for f in sel])
         for k, op, v in self.rangos:
-            sel = [f for f in sel if (str(f.get(k)) >= str(v) if op == "gte" else str(f.get(k)) < str(v))]
+            comparar = {"gte": lambda a, b: a >= b, "lte": lambda a, b: a <= b, "lt": lambda a, b: a < b}[op]
+            sel = [f for f in sel if f.get(k) is not None and comparar(str(f.get(k)), str(v))]
         total = len(sel)
         for k, desc in reversed(self.orden):
             sel = sorted(sel, key=lambda f: (f.get(k) is None, f.get(k) if f.get(k) is not None else 0), reverse=desc)
@@ -163,6 +177,11 @@ class _Consulta:
             for d in datos:
                 e = catalogo.get(d.get("fk_id_ejercicio"))
                 d["Ejercicios"] = {"nombre": e.get("nombre"), "tipo": e.get("tipo")} if e else None
+        if self.con_capsula:
+            capsulas = {c["id"]: c for c in self.db.get("Capsulas", [])}
+            for d in datos:
+                c = capsulas.get(d.get("fk_id_capsula"))
+                d["Capsulas"] = {"nombre": c.get("nombre"), "objetivo": c.get("objetivo")} if c else None
         return SimpleNamespace(data=datos, count=total if self.contar else None)
 
 
@@ -235,6 +254,14 @@ class FakeSupabase:
                 {"id": 2, "fk_id_rutina": 1, "fk_id_ejercicio": 9, "orden": 20},
                 {"id": 3, "fk_id_rutina": 2, "fk_id_ejercicio": 9, "orden": 10},
             ],
+            "Capsulas": [
+                {"id": 1, "fk_id_usuario": KINE_A, "nombre": "CapsulaDeKinea", "objetivo": "salud", "notas": None,
+                 "modificado_en": "2026-10-01T10:00:00+00:00"},
+            ],
+            "CapsulaEjercicios": [
+                {"id": 1, "fk_id_capsula": 1, "fk_id_ejercicio": 9, "orden": 10, "series": 1, "cantidad": 10,
+                 "descanso_seg": 0, "nivel": None, "apoyo": None, "tobillera_kg": None},
+            ],
             "Ejercicios": [
                 {"id": 9, "nombre": "Sentadilla", "tipo": "fortalecimiento", "unidad_dosis": "repeticiones",
                  "cantidad_base": 10, "por_lado": False, "usa_tobillera": False,
@@ -247,11 +274,57 @@ class FakeSupabase:
     def table(self, nombre):
         return _Consulta(self.db, nombre)
 
+    def rpc(self, nombre, params):
+        """Emula las funciones SQL de capsulas (la prueba contra Postgres real esta en
+        tests/test_integracion_capsulas.py): todo o nada, y la capsula ajena no se toca."""
+        return SimpleNamespace(execute=lambda: SimpleNamespace(data=_FUNCIONES_SQL[nombre](self, params)))
+
     def rows(self, tabla):
         return self.db.setdefault(tabla, [])
 
     def usuario(self, username):
         return next((u for u in self.db["Usuarios"] if u["username"] == username), None)
+
+
+def _guardar_capsula(fake, p):
+    items = p["p_items"]
+    if not items or len(items) > 30:
+        raise Exception("22023 La cápsula necesita entre 1 y 30 ejercicios")
+    for i in items:   # restricciones de la tabla CapsulaEjercicios (segunda barrera)
+        if not (1 <= i["series"] <= 10 and 1 <= i["cantidad"] <= 999 and 0 <= (i.get("descanso_seg") or 0) <= 600):
+            raise Exception("23514 check constraint")
+    capsulas = fake.db.setdefault("Capsulas", [])
+    if p["p_id"] is None:
+        cap = {"id": max([c["id"] for c in capsulas] or [0]) + 1, "fk_id_usuario": p["p_usuario"],
+               "modificado_en": "2026-10-23T12:00:00+00:00"}
+        capsulas.append(cap)
+    else:
+        cap = next((c for c in capsulas if c["id"] == p["p_id"] and c["fk_id_usuario"] == p["p_usuario"]), None)
+        if cap is None:
+            raise Exception("P0002 Cápsula no encontrada")
+    cap.update(nombre=p["p_nombre"].strip(), objetivo=p["p_objetivo"], notas=p["p_notas"])
+    filas = [f for f in fake.db.setdefault("CapsulaEjercicios", []) if f["fk_id_capsula"] != cap["id"]]
+    base = max([f["id"] for f in fake.db["CapsulaEjercicios"]] or [0])
+    filas += [{"id": base + n, "fk_id_capsula": cap["id"], "orden": n * 10, **i} for n, i in enumerate(items, start=1)]
+    fake.db["CapsulaEjercicios"] = filas
+    return cap["id"]
+
+
+def _duplicar_capsula(fake, p):
+    capsulas = fake.db.setdefault("Capsulas", [])
+    orig = next((c for c in capsulas if c["id"] == p["p_id"] and c["fk_id_usuario"] == p["p_usuario"]), None)
+    if orig is None:
+        raise Exception("P0002 Cápsula no encontrada")
+    nueva = {**orig, "id": max(c["id"] for c in capsulas) + 1, "nombre": p["p_nombre"] or f"{orig['nombre']} (copia)"}
+    capsulas.append(nueva)
+    items = fake.db.setdefault("CapsulaEjercicios", [])
+    base = max([f["id"] for f in items] or [0])
+    items += [{**f, "id": base + n, "fk_id_capsula": nueva["id"]}
+              for n, f in enumerate([f for f in items if f["fk_id_capsula"] == orig["id"]], start=1)]
+    return nueva["id"]
+
+
+_FUNCIONES_SQL = {"guardar_capsula": _guardar_capsula, "duplicar_capsula": _duplicar_capsula}
 
 
 def crear_usuario(fake_db, username, password=None, rol="Kinesiologo", nombre="Usuario Prueba",

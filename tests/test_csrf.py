@@ -56,6 +56,10 @@ CASOS = [
     ("ejercicios.eliminar", {"id_ejercicio": 9}, "admin", {}),
     ("ejercicios.listar", {}, "admin", EJERCICIO),
     ("ejercicios.editar", {"id_ejercicio": 9}, "admin", EJERCICIO),
+    ("capsulas.nueva", {}, "kinea", {}),
+    ("capsulas.editar", {"id_capsula": 1}, "kinea", {}),
+    ("capsulas.duplicar", {"id_capsula": 1}, "kinea", {}),
+    ("capsulas.eliminar", {"id_capsula": 1}, "kinea", {}),
     ("vision.camara", {}, "kinea", {}),
 ]
 

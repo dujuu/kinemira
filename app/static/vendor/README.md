@@ -6,6 +6,7 @@ seguridad (CSP) no necesita permitir ningún origen ajeno.
 | Biblioteca | Versión | Origen | Licencia |
 |---|---|---|---|
 | Bootstrap (css + bundle js) | 5.3.2 | paquete npm `bootstrap@5.3.2`, `dist/` | MIT |
+| htmx (htmx.min.js) | 2.0.10 | paquete npm `htmx.org@2.0.10`, `dist/` (archivo idéntico al del paquete; integridad del paquete verificada contra npm) | Zero-Clause BSD |
 | Font Awesome Free (css + webfonts woff2) | 6.7.2 | paquete npm `@fortawesome/fontawesome-free@6.7.2` | Iconos CC BY 4.0, fuentes SIL OFL 1.1, código MIT |
 
 Los archivos de Bootstrap se verificaron contra los hashes SRI sha384 que

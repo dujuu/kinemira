@@ -53,13 +53,24 @@ def _tiempo_por_unidad(ejercicio):
     return SEGUNDOS_REPETICION_OTRA, True
 
 
+def _n(valor):
+    """Entero no negativo desde texto o numero; lo que no se entiende cuenta como 0."""
+    return max(_entero(valor) or 0, 0)
+
+
+def fila_a_item(fila):
+    """Fila del formulario (texto crudo, nombres del HTML) -> item con los nombres de la base."""
+    return {"fk_id_ejercicio": fila.get("fkIdEjercicio"), "series": fila.get("series"),
+            "cantidad": fila.get("cantidad"), "descanso_seg": fila.get("descanso")}
+
+
 def duracion_item(item, ejercicio):
     """``(segundos, aproximada)`` de un ejercicio de la capsula: series de trabajo (por cada lado si
-    corresponde) mas el descanso entre series."""
+    corresponde) mas el descanso entre series. Tolera texto a medio escribir (cuenta como 0)."""
     por_unidad, pendiente = _tiempo_por_unidad(ejercicio)
-    series = int(item.get("series") or 0)
-    cantidad = int(item.get("cantidad") or 0)
-    descanso = int(item.get("descanso_seg") or 0)
+    series = _n(item.get("series"))
+    cantidad = _n(item.get("cantidad"))
+    descanso = _n(item.get("descanso_seg"))
     lados = 2 if ejercicio.get("por_lado") else 1
     trabajo = series * cantidad * por_unidad * lados
     return trabajo + max(series - 1, 0) * descanso, pendiente

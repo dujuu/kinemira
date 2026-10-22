@@ -1,5 +1,5 @@
 from wtforms import FieldList, Form, FormField, SelectField, StringField, TextAreaField
-from wtforms.validators import AnyOf, DataRequired, Length, NumberRange, Optional, Regexp
+from wtforms.validators import AnyOf, DataRequired, Length, NumberRange, Optional, Regexp, ValidationError
 
 from app.constants import (APOYOS, CANTIDAD_RANGO, DESCANSO_RANGO, FRECUENCIA_RANGO, MAX_EJERCICIOS_CAPSULA,
                            NIVELES_OTAGO, OBJETIVOS_CAPSULA, SERIES_RANGO, TOBILLERA_RANGO)
@@ -55,7 +55,7 @@ class CapsulaForm(Form):
 
     def validate_items(self, campo):
         if not campo.entries:
-            raise ValueError("Agrega al menos un ejercicio a la cápsula.")
+            raise ValidationError("Agrega al menos un ejercicio a la cápsula.")
 
     def datos(self):
         return {"nombre": self.nombre.data, "objetivo": self.objetivo.data, "notas": self.notas.data or "",

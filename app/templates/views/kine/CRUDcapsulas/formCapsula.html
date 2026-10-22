@@ -1,0 +1,132 @@
+{% extends "layouts/base.html" %}
+{% from "components/page_header.html" import page_header %}
+{% from "components/form_field.html" import form_field %}
+
+{% block title %}{{ 'Editar cápsula' if id_capsula else 'Nueva cápsula' }}{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/paciente.css') }}">
+{# htmx solo suaviza los botones (no recarga la página); sin él funciona igual. Sin eval, compatible con la CSP. #}
+<meta name="htmx-config" content='{"includeIndicatorStyles": false, "allowEval": false, "allowScriptTags": false, "selfRequestsOnly": true}'>
+{% endblock %}
+
+{% block body %}
+<div class="gt-container">
+  {{ page_header('Editar cápsula' if id_capsula else 'Nueva cápsula',
+                 'Elige los ejercicios, ordénalos y define cuánto hará la persona de cada uno. Nada se guarda hasta que pulses «Guardar cápsula».',
+                 migas=[{'etiqueta': 'Inicio', 'url': url_for('kine.inicio')}, {'etiqueta': 'Cápsulas', 'url': url_for('capsulas.listar')},
+                        {'etiqueta': 'Editar' if id_capsula else 'Nueva'}]) }}
+
+  {% set accion_url = url_for('capsulas.editar', id_capsula=id_capsula) if id_capsula else url_for('capsulas.nueva') %}
+  <form method="post" action="{{ accion_url }}" id="compositor" novalidate
+        hx-post="{{ accion_url }}" hx-target="#compositor" hx-select="#compositor" hx-swap="outerHTML">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {# Primer botón del formulario: es el que se activa al pulsar Enter en un campo (guardar, nunca subir/quitar). #}
+    <button type="submit" name="accion" value="guardar" class="visually-hidden" tabindex="-1" aria-hidden="true">Guardar cápsula</button>
+    <p class="gt-form-legend">Los campos con * son obligatorios.</p>
+
+    <section class="gt-card mb-4" aria-labelledby="titulo-datos">
+      <h2 class="h5" id="titulo-datos">Datos de la cápsula</h2>
+      {{ form_field('nombre', 'Nombre', valor=valores.nombre, error=errores.nombre, requerido=True, maxlength=100, autocomplete='off',
+                    placeholder='Ejemplo: Equilibrio y fuerza, semana 1') }}
+      {{ form_field('objetivo', 'Objetivo', tipo='select', valor=valores.objetivo, error=errores.objetivo, requerido=True,
+                    placeholder='Selecciona un objetivo', opciones=opciones_objetivo) }}
+      {{ form_field('notas', 'Notas', tipo='textarea', valor=valores.notas, error=errores.notas, maxlength=500, rows=2) }}
+    </section>
+
+    <section class="gt-card mb-4" aria-labelledby="titulo-secuencia">
+      <h2 class="h5" id="titulo-secuencia">Secuencia de ejercicios ({{ filas|length }})</h2>
+      {% if errores.secuencia %}<p class="gt-field__error" role="alert"><i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i> {{ errores.secuencia }}</p>{% endif %}
+
+      {% if filas %}
+      <ol class="gt-ejercicios-rutina">
+        {% for fila in filas %}
+        {% set i = loop.index0 %}
+        {% set ej = catalogo.get(fila.fkIdEjercicio|int(0)) %}
+        {% set nombre = ej.nombre if ej else 'Ejercicio eliminado' %}
+        {% set err = errores_filas[i] %}
+        {% set niveles_ej = niveles.get(ej.id, {}) if ej else {} %}
+        <li class="gt-ejercicio-rutina">
+          <span class="gt-ejercicio-rutina__pos" aria-hidden="true">{{ loop.index }}</span>
+          <div class="gt-ejercicio-rutina__texto w-100">
+            <input type="hidden" name="items-{{ i }}-fkIdEjercicio" value="{{ fila.fkIdEjercicio }}">
+            <strong>{{ nombre }}</strong>
+            {% if err.fkIdEjercicio %}<span class="gt-field__error" role="alert">{{ err.fkIdEjercicio }}</span>{% endif %}
+            <span class="gt-ejercicio-rutina__meta">{% if ej %}Se mide en {{ ej.unidad_dosis }}{{ ' · por cada lado' if ej.por_lado }}{{ ' · con pesa de tobillo' if ej.usa_tobillera }}{% endif %}</span>
+            <div class="row g-2 mt-1">
+              <div class="col-6 col-md-2">{{ form_field('items-' ~ i ~ '-series', 'Series', valor=fila.series, error=err.series, requerido=True, inputmode='numeric', autocomplete='off', maxlength=2) }}</div>
+              <div class="col-6 col-md-2">{{ form_field('items-' ~ i ~ '-cantidad', 'Cantidad' ~ (' (' ~ ej.unidad_dosis ~ ')' if ej else ''), valor=fila.cantidad, error=err.cantidad, requerido=True, inputmode='numeric', autocomplete='off', maxlength=3) }}</div>
+              <div class="col-6 col-md-2">{{ form_field('items-' ~ i ~ '-descanso', 'Descanso (s)', valor=fila.descanso, error=err.descanso, inputmode='numeric', autocomplete='off', maxlength=3, ayuda='Entre series.') }}</div>
+              {% if niveles_ej %}
+              <div class="col-6 col-md-2">{{ form_field('items-' ~ i ~ '-nivel', 'Nivel', tipo='select', valor=fila.nivel, error=err.nivel,
+                                                         opciones=opciones_nivel[ej.id]) }}</div>
+              {% else %}<input type="hidden" name="items-{{ i }}-nivel" value="">{% endif %}
+              <div class="col-12 col-md-3">{{ form_field('items-' ~ i ~ '-apoyo', 'Apoyo', tipo='select', valor=fila.apoyo, error=err.apoyo, opciones=opciones_apoyo) }}</div>
+              {% if ej and ej.usa_tobillera %}
+              <div class="col-6 col-md-2">{{ form_field('items-' ~ i ~ '-tobillera', 'Pesa (kg)', valor=fila.tobillera, error=err.tobillera, inputmode='decimal', autocomplete='off', maxlength=4, ayuda='Hasta 20 kg.') }}</div>
+              {% else %}<input type="hidden" name="items-{{ i }}-tobillera" value="">{% endif %}
+            </div>
+            {# Errores de campos que esta fila no muestra (solo llegan con un envio manipulado): que no queden mudos. #}
+            {% if err.tobillera and not (ej and ej.usa_tobillera) %}<span class="gt-field__error" role="alert">{{ err.tobillera }}</span>{% endif %}
+            {% if err.nivel and not niveles_ej %}<span class="gt-field__error" role="alert">{{ err.nivel }}</span>{% endif %}
+          </div>
+          <span class="gt-actions-row">
+            <button type="submit" name="accion" value="subir:{{ i }}" class="btn btn-outline-secondary"{% if loop.first %} disabled{% endif %}
+                    aria-label="Subir {{ nombre }} (posición {{ loop.index }})">Subir</button>
+            <button type="submit" name="accion" value="bajar:{{ i }}" class="btn btn-outline-secondary"{% if loop.last %} disabled{% endif %}
+                    aria-label="Bajar {{ nombre }} (posición {{ loop.index }})">Bajar</button>
+            <button type="submit" name="accion" value="quitar:{{ i }}" class="btn btn-outline-danger"
+                    aria-label="Quitar {{ nombre }} de la cápsula (posición {{ loop.index }})">Quitar</button>
+          </span>
+        </li>
+        {% endfor %}
+      </ol>
+      {% else %}
+      <p class="gt-text-muted">La cápsula aún no tiene ejercicios. Agrégalos desde la lista de abajo.</p>
+      {% endif %}
+
+      <div class="row g-3 align-items-end mt-2">
+        <div class="col-12 col-md-6">
+          <label class="gt-field__label" for="nuevoEjercicio">Agregar un ejercicio de la biblioteca</label>
+          <select class="form-select" id="nuevoEjercicio" name="nuevoEjercicio"{% if filas|length >= maximo %} disabled{% endif %}>
+            <option value="">Selecciona un ejercicio…</option>
+            {% for etiqueta, lista in grupos %}
+            <optgroup label="{{ etiqueta }}">
+              {% for e in lista %}<option value="{{ e.id }}">{{ e.nombre }}</option>{% endfor %}
+            </optgroup>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-6 col-md-3">
+          <label class="gt-field__label" for="nuevoNivel">Nivel inicial</label>
+          <select class="form-select" id="nuevoNivel" name="nuevoNivel"{% if filas|length >= maximo %} disabled{% endif %}>
+            <option value="">Dosis habitual</option>
+            {% for n in niveles_otago %}<option value="{{ n }}">Nivel {{ n }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="col-6 col-md-3">
+          <button type="submit" name="accion" value="agregar" class="btn btn-outline-primary w-100"{% if filas|length >= maximo %} disabled{% endif %}>
+            <i class="fa-solid fa-plus" aria-hidden="true"></i> Agregar</button>
+        </div>
+      </div>
+      <p class="gt-field__help mt-2">El nivel (A a D) propone la dosis de la Tabla 4 del Programa de Ejercicios de Otago; puedes ajustarla después.</p>
+    </section>
+
+    <section class="gt-card mb-4" aria-live="polite" aria-labelledby="titulo-duracion">
+      <h2 class="h5" id="titulo-duracion">Duración estimada</h2>
+      <p class="fs-4 mb-1"><strong>{{ duracion_texto }}</strong></p>
+      <p class="gt-text-muted mb-0">Se calcula con las series, la cantidad y los descansos; no incluye el tiempo de pasar de un ejercicio a otro.
+        {% if duracion.aproximada %}Es aproximada: algunos tiempos (pasos, vueltas y repeticiones de equilibrio) aún se validan con el kinesiólogo.{% endif %}</p>
+    </section>
+
+    <div class="gt-actions-row">
+      <button type="submit" name="accion" value="guardar" class="btn btn-primary" data-loading-text="Guardando...">Guardar cápsula</button>
+      <a class="btn btn-outline-secondary" href="{{ url_for('capsulas.listar') }}">Cancelar</a>
+    </div>
+  </form>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='vendor/htmx/htmx.min.js') }}"></script>
+{% endblock %}
