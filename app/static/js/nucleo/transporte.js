@@ -5,22 +5,23 @@
  * quién pide la cámara, cómo se arma y se corta la conexión, y el bucle de envío. NO dibuja nada ni
  * sabe de pantallas: avisa lo que pasa con funciones («hooks») y cada pantalla decide qué mostrar.
  *
- * ARQUITECTURA (heredada de camara.js, sin cambios de comportamiento): getUserMedia() da la cámara sin
- * que el servidor toque hardware; cada cuadro se dibuja en un <canvas> oculto, se codifica a JPEG
- * binario (Blob, no base64) y se envía por Socket.IO. El siguiente cuadro sale apenas llega la respuesta
- * del anterior (con un piso de tiempo), así la tasa se adapta sola a lo que el backend y la red sostienen.
+ * ARQUITECTURA (heredada de camara.js): getUserMedia() da la cámara sin que el servidor toque hardware;
+ * cada cuadro se dibuja en un <canvas> oculto, se codifica a JPEG binario (Blob, no base64) y se envía por
+ * Socket.IO. HU-28: pueden ir 1 a 3 cuadros en vuelo a la vez y la calidad del JPEG baja o sube según la
+ * conexión medida en vivo (nucleo/adaptacion.js); sin adaptación (`adaptar: false`) es un cuadro a la vez, el
+ * siguiente sale apenas llega la respuesta del anterior. El motor de visión no se entera.
  *
  * Se carga como script clásico (queda en window.Kinemira.Transporte) y como módulo de Node para las
  * pruebas (`node --test`).
  */
 (function (raiz, fabrica) {
   if (typeof module === "object" && module.exports) {
-    module.exports = fabrica();
+    module.exports = fabrica(require("./adaptacion.js"));
   } else {
     raiz.Kinemira = raiz.Kinemira || {};
-    raiz.Kinemira.Transporte = fabrica();
+    raiz.Kinemira.Transporte = fabrica(raiz.Kinemira.Adaptacion);
   }
-})(typeof self !== "undefined" ? self : this, function () {
+})(typeof self !== "undefined" ? self : this, function (modAdaptacion) {
   "use strict";
 
   // Valores «ideal» (no «exact»): cualquier cámara elige el modo soportado más cercano. Se pide frameRate
@@ -40,9 +41,9 @@
      *   io                 fábrica de Socket.IO (por defecto window.io)
      *   dispositivos       navigator.mediaDevices (por defecto el del navegador)
      *   payloadIniciar     () => objeto que se envía en «iniciar_sesion» (se evalúa en cada conexión)
-     *   fpsMax, calidadJpeg
+     *   fpsMax, calidadJpeg, adaptar (false = un cuadro a la vez y calidad fija), adaptacion (opciones de Adaptacion)
      *   hooks              onCamaraPerdida, onConectado, onSesionLista, onErrorSesion, onErrorFrame,
-     *                      onFrame(datos, meta), onDesconexion, onReconectando
+     *                      onFrame(datos, meta), onDesconexion, onReconectando, onConexionLenta(bool)
      */
     constructor(opciones) {
       this.video = opciones.video;
@@ -57,10 +58,13 @@
       this.stream = null;
       this.socket = null;
       this._temporizador = null;
-      this._enviando = false;
+      this.adaptacion = opciones.adaptar === false || !modAdaptacion ? null : new modAdaptacion.Adaptacion(opciones.adaptacion);
+      this.enVueloMax = this.adaptacion ? this.adaptacion.enVuelo : 1;
+      this._vuelo = [];          // cuadros enviados que aún no tienen respuesta: { inicio, enviado, bytes }
+      this._descartar = 0;       // respuestas de la sesión anterior que aún pueden llegar y no se deben usar
+      this._codificando = false;
+      this._lenta = false;
       this._ultimoEnvioTs = 0;
-      this._cicloInicioMs = 0;
-      this._bytesEnvio = 0;
       this._pausado = true;      // no se envían cuadros hasta que el servidor confirma la sesión
     }
 
@@ -133,24 +137,29 @@
       });
       socket.on("error_sesion", (datos) => this._aviso("onErrorSesion", datos));
       // Error de un cuadro puntual (el backend lo descarta): hay que reanudar el envío o la sesión queda
-      // congelada, porque `_enviando` solo se limpia al recibir «frame_procesado».
+      // congelada, porque el cuadro en vuelo solo se libera al recibir su respuesta.
       socket.on("error_frame", (datos) => {
+        if (this._descartar > 0) { this._descartar -= 1; return; }
         this._aviso("onErrorFrame", datos);
-        this._enviando = false;
-        this._programar(Math.max(0, this.intervaloMinimoMs - (performance.now() - this._ultimoEnvioTs)));
+        this._vuelo.shift();
+        this._programar(this._retraso());
       });
       socket.on("frame_procesado", (datos) => {
-        this._enviando = false;
+        if (this._descartar > 0) { this._descartar -= 1; return; }     // es de la serie anterior: no cuenta
         const llegada = performance.now();
-        this._aviso("onFrame", datos, {
+        const enviado = this._vuelo.shift();
+        const inicio = enviado ? enviado.inicio : llegada;
+        const meta = {
           llegada,
-          capturaMs: this._ultimoEnvioTs - this._cicloInicioMs,
-          cicloMs: llegada - this._cicloInicioMs,
-          bytesSubida: this._bytesEnvio,
-          inicioCicloMs: this._cicloInicioMs,
-        });
+          capturaMs: enviado ? enviado.enviado - enviado.inicio : 0,
+          cicloMs: llegada - inicio,
+          bytesSubida: enviado ? enviado.bytes : 0,
+          inicioCicloMs: inicio,
+        };
+        this._adaptar(datos, meta);
+        this._aviso("onFrame", datos, meta);
         if (this._pausado) return;
-        this._programar(Math.max(0, this.intervaloMinimoMs - (performance.now() - this._ultimoEnvioTs)));
+        this._programar(this._retraso());
       });
       socket.on("disconnect", () => {
         this._cancelarTemporizador();
@@ -194,9 +203,17 @@
         this.socket.disconnect();
         this.socket = null;
       }
-      this._enviando = false;
-      this._cicloInicioMs = 0;
+      this._vuelo = [];
+      this._descartar = 0;
+      this._codificando = false;
       this._pausado = true;
+      if (this.adaptacion) {
+        this.adaptacion.reiniciar();
+        this.calidadJpeg = this.adaptacion.calidad;
+        this.enVueloMax = this.adaptacion.enVuelo;
+        this._aplicarEscala(this.adaptacion.escala);
+      }
+      if (this._lenta) { this._lenta = false; this._aviso("onConexionLenta", false); }
     }
 
     /** Corta todo (conexión y cámara) y deja el transporte listo para un arranque limpio. */
@@ -209,6 +226,36 @@
     _pausar() {
       this._pausado = true;
       this._cancelarTemporizador();
+      // Lo que aún está en vuelo es de la sesión que se cierra: sus respuestas llegarán después y se ignoran.
+      this._descartar += this._vuelo.length;
+      this._vuelo = [];
+    }
+
+    // Un cuadro más chico pesa menos; el motor reduce todo a 640 de ancho igual, así que el conteo no cambia.
+    _aplicarEscala(escala) {
+      if (!this.video.videoWidth) return;
+      const ancho = Math.round(this.video.videoWidth * escala);
+      if (this.canvas.width !== ancho) {
+        this.canvas.width = ancho;
+        this.canvas.height = Math.round((this.video.videoHeight || 480) * escala);
+      }
+    }
+
+    _retraso() {
+      return Math.max(0, this.intervaloMinimoMs - (performance.now() - this._ultimoEnvioTs));
+    }
+
+    // HU-28: ajusta calidad y cuadros en vuelo con lo que se mide en vivo, y avisa si la conexión no da para más.
+    _adaptar(datos, meta) {
+      if (!this.adaptacion) return;
+      const r = this.adaptacion.registrar({ llegadaMs: meta.llegada, cicloMs: meta.cicloMs, backendMs: datos && datos.tiempo_backend_ms });
+      this.calidadJpeg = r.calidad;
+      this.enVueloMax = r.enVuelo;
+      this._aplicarEscala(r.escala);
+      if (r.lenta !== this._lenta) {
+        this._lenta = r.lenta;
+        this._aviso("onConexionLenta", r.lenta);
+      }
     }
 
     _cancelarTemporizador() {
@@ -224,20 +271,21 @@
     }
 
     _enviarCuadro() {
-      if (this._enviando || this._pausado || !this.conectado) return;
-      this._cicloInicioMs = performance.now();
+      if (this._codificando || this._pausado || !this.conectado || this._vuelo.length >= this.enVueloMax) return;
+      const inicio = performance.now();
       this.ctx.drawImage(this.video, 0, 0, this.canvas.width, this.canvas.height);
-      this._enviando = true;
+      this._codificando = true;
       // `toBlob` es asíncrono (no bloquea el hilo principal mientras comprime) y el Blob se manda tal cual,
-      // sin pasar por base64. `_enviando` ya quedó en true para no reencolar mientras se codifica.
+      // sin pasar por base64. `_codificando` evita reencolar mientras se codifica.
       this.canvas.toBlob((blob) => {
-        if (!blob || !this.conectado || this._pausado) {
-          this._enviando = false;
-          return;
-        }
-        this._ultimoEnvioTs = performance.now();
-        this._bytesEnvio = blob.size;
+        this._codificando = false;
+        if (!blob || !this.conectado || this._pausado) return;
+        const enviado = performance.now();
+        this._ultimoEnvioTs = enviado;
+        this._vuelo.push({ inicio, enviado, bytes: blob.size });
         this.socket.emit("frame", blob);
+        // Con lugar para otro cuadro en vuelo, sale el siguiente sin esperar la respuesta (HU-28).
+        if (this._vuelo.length < this.enVueloMax) this._programar(this.intervaloMinimoMs);
       }, "image/jpeg", this.calidadJpeg);
     }
   }

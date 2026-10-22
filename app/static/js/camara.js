@@ -532,7 +532,10 @@
         ciclo_ms: Math.round(meta.cicloMs * 10) / 10,
         backend_ms: data.tiempo_backend_ms ?? null,
         camara: `${canvasEntrada.width}x${canvasEntrada.height}`,
+        calidad: transporte.calidadJpeg,
+        en_vuelo: transporte.enVueloMax,
       });
+      window.__calidadJpeg = transporte.calidadJpeg;
     }
     if (diagnosticoCamaraTexto) {
       const fps = fpsMedido();

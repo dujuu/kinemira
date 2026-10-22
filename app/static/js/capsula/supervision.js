@@ -60,6 +60,7 @@
     // Lo que ve la persona mayor (y dice la voz), para que el profesional sepa que se le esta mostrando.
     mostrarCorreccion(texto) { q("[data-campo=correccion]").textContent = texto || "—"; },
     mostrarRefuerzo(texto) { q("[data-campo=refuerzo]").textContent = texto; },
+    alConexion(lenta) { q("[data-campo=estado-deteccion]").textContent = lenta ? "Conexión lenta: la imagen llega con retraso" : "Conexión normal"; },
     error(texto) { const el = q("[data-campo=error]"); el.textContent = texto; el.hidden = false; },
     alTerminar(vm) { this.render({ ...vm, fase: "terminada" }); },
     alDetener(vm) { this.render({ ...vm, fase: "detenida" }); },
