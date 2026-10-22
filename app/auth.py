@@ -5,7 +5,6 @@ las funciones que lo necesitan), de modo que las funciones de contrasenas se
 pueden usar desde scripts y tests sin arrancar el servidor.
 """
 
-import hmac
 import secrets
 from functools import wraps
 from urllib.parse import urlparse
@@ -14,12 +13,13 @@ from flask import abort
 from flask_login import current_user
 from werkzeug.security import check_password_hash, generate_password_hash
 
+from app.settings import get_settings
+
 MIN_LARGO_PASSWORD = 8
 MAX_LARGO_PASSWORD = 128
 MSG_PASSWORD_LARGA = f"La contraseña no puede superar {MAX_LARGO_PASSWORD} caracteres."
 LARGO_PASSWORD_TEMPORAL = 12
 PREFIJOS_HASH = ("scrypt:", "pbkdf2:")
-METODO_POR_DEFECTO = "scrypt"
 
 _LETRAS = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz"
 _DIGITOS = "23456789"
@@ -31,9 +31,15 @@ def _repo():
 
 
 # ---------------------------------------------------------------- Contrasenas
+def _metodo_hash():
+    """``scrypt:N:r:p`` con el costo de la configuracion (PASSWORD_SCRYPT_*; ver docs/seguridad_controles.md)."""
+    s = get_settings()
+    return f"scrypt:{s.password_scrypt_n}:{s.password_scrypt_r}:{s.password_scrypt_p}"
+
+
 def hash_password(plain):
-    """Hash con el metodo por defecto de werkzeug (scrypt en 3.x)."""
-    return generate_password_hash(plain)
+    """Valor derivado con scrypt y el costo configurado; la sal es aleatoria y viaja dentro del valor."""
+    return generate_password_hash(plain, method=_metodo_hash())
 
 
 def is_hashed(stored):
@@ -41,31 +47,29 @@ def is_hashed(stored):
 
 
 def check_password(stored, plain):
-    """True si ``plain`` coincide con un hash (nunca con texto plano legado)."""
+    """True si ``plain`` coincide con un valor derivado (nunca con texto plano)."""
     if not is_hashed(stored) or not isinstance(plain, str):
         return False
     return check_password_hash(stored, plain)
 
 
 def _necesita_rehash(stored):
-    return not stored.startswith(METODO_POR_DEFECTO + ":")
+    """Verdadero si el valor se derivo con otro metodo o con un costo distinto al configurado hoy."""
+    return not stored.startswith(_metodo_hash() + "$")
 
 
 def verify_and_upgrade(stored, plain):
     """Verifica y devuelve ``(ok, nuevo_hash)``.
 
-    ``nuevo_hash`` es un hash para persistir cuando la contrasena es correcta y
-    el valor almacenado era texto plano legado o un metodo de hash anterior;
-    en cualquier otro caso es ``None``.
+    ``nuevo_hash`` es un valor para persistir cuando la contrasena es correcta y el almacenado usaba otro metodo o un costo
+    menor que el configurado; en cualquier otro caso es ``None``. El texto plano ya no se acepta: las cuentas heredadas
+    del prototipo se migran con ``flask migrar-contrasenas`` (HU-29).
     """
-    if not stored or not isinstance(plain, str):
+    if not is_hashed(stored) or not isinstance(plain, str):
         return False, None
-    if is_hashed(stored):
-        if not check_password_hash(stored, plain):
-            return False, None
-        return True, (hash_password(plain) if _necesita_rehash(stored) else None)
-    coincide = hmac.compare_digest(stored.encode("utf-8"), plain.encode("utf-8"))
-    return (True, hash_password(plain)) if coincide else (False, None)
+    if not check_password_hash(stored, plain):
+        return False, None
+    return True, (hash_password(plain) if _necesita_rehash(stored) else None)
 
 
 def _coincide_con_actual(current_hash, plain):

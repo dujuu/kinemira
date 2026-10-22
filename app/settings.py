@@ -10,7 +10,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Annotated
 
-from pydantic import Field, SecretStr, field_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 RAIZ = Path(__file__).resolve().parent.parent
@@ -47,6 +47,22 @@ class Settings(BaseSettings):
     limite_cambio_password: str = "10 per hour"
 
     sesion_horas: int = Field(default=8, ge=1, le=72)
+
+    # Costo de scrypt para las contrasenas (HU-29). Por defecto el minimo que recomienda OWASP (N=2^17, r=8, p=1: 128 MiB y
+    # ~0,3 s por verificacion). Subirlo endurece el hash; los valores guardados con otro costo se actualizan solos al ingresar.
+    # N debe ser potencia de 2 y la memoria (128 * N * r bytes) no puede pasar del tope de werkzeug (132 MiB).
+    password_scrypt_n: int = Field(default=2**17, ge=2**10)
+    password_scrypt_r: int = Field(default=8, ge=1, le=32)
+    password_scrypt_p: int = Field(default=1, ge=1, le=16)
+
+    @model_validator(mode="after")
+    def _costo_scrypt_valido(self):
+        n = self.password_scrypt_n
+        if n & (n - 1):
+            raise ValueError("PASSWORD_SCRYPT_N debe ser una potencia de 2.")
+        if 128 * n * self.password_scrypt_r > 132 * 1024 * 1024 - 128 * self.password_scrypt_r * (self.password_scrypt_p + 2):
+            raise ValueError("PASSWORD_SCRYPT_N y PASSWORD_SCRYPT_R piden mas de los 132 MiB que admite werkzeug.")
+        return self
 
     @field_validator("allowed_origins", mode="before")
     @classmethod

@@ -22,6 +22,10 @@ class UsuariosMixin:
             self._tabla("Usuarios").select("*").eq("username", username).limit(1).execute()
         )
 
+    def listar_todos_los_usuarios(self):
+        """Todas las cuentas con su valor de contrasena; solo para el comando de mantenimiento de HU-29."""
+        return _filas(self._tabla("Usuarios").select("id,username,password").order("id").execute())
+
     def listar_usuarios(self, q=None, rol=None, estado=None):
         """Filtra por texto (username/nombre), rol y estado ('activo'/'inactivo')."""
         # Las cuentas de las personas mayores (rol Paciente) se gestionan desde la ficha de cada una, no aqui.
