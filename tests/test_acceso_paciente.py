@@ -273,3 +273,12 @@ def test_el_administrador_no_ve_ni_gestiona_las_cuentas_de_las_personas_mayores(
 
 def test_otro_kinesiologo_no_ve_el_estado_del_acceso_de_un_paciente_ajeno(login_as, fake_db):
     assert login_as("kineb").get("/paciente/1?pestana=programa").status_code == 403
+
+
+def test_el_enlace_de_acceso_usa_la_direccion_publica_configurada_y_no_la_cabecera_host(kine_a, monkeypatch):
+    from app import settings
+    monkeypatch.setattr(settings.get_settings(), "url_publica", "https://kinemira.example.cl/")
+    t = kine_a.post("/paciente/1/acceso").get_data(as_text=True)
+    assert "https://kinemira.example.cl/ingreso/" in t and "localhost" not in t
+    monkeypatch.setattr(settings.get_settings(), "url_publica", "")                  # sin configurar: la de la peticion (desarrollo)
+    assert "http://localhost/ingreso/" in kine_a.post("/paciente/1/acceso").get_data(as_text=True)

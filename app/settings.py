@@ -27,6 +27,10 @@ class Settings(BaseSettings):
     # Servidor
     flask_debug: bool = False
     log_nivel: str = "INFO"
+    # Direccion publica del sistema (p. ej. https://kinemira.cl). Con ella se arman los enlaces de acceso que se entregan a las
+    # personas mayores; sin ella se usa la direccion de la peticion (valido en desarrollo, no en produccion: la cabecera Host
+    # la manda quien hace la peticion).
+    url_publica: str = ""
     app_host: str = "127.0.0.1"
     allowed_origins: Annotated[list[str], NoDecode] = []
 

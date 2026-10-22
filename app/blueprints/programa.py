@@ -16,6 +16,7 @@ from app.auth import hash_password
 from app.blueprints import _recorrido
 from app.services import acceso_paciente
 from app.services import asignaciones as reglas
+from app.settings import get_settings
 from app.utils import formato
 from app.utils.formato import a_fecha
 from app.utils.web import sin_cache
@@ -127,6 +128,15 @@ def quitar(id_paciente, id_asignacion):
 
 
 # ------------------------------------------------------ acceso de la persona mayor (HU-12)
+def _enlace_publico(codigo):
+    """Enlace que se le entrega a la persona. Se arma con la direccion publica configurada (``URL_PUBLICA``) y no con la
+    cabecera Host de la peticion, que la manda quien la hace (un enlace con otro dominio llevaria el codigo a un tercero)."""
+    ruta = url_for("ingreso.enlace", codigo=codigo)
+    base = (get_settings().url_publica or request.host_url).rstrip("/")
+    return base + ruta
+
+
+
 @bp.route("/paciente/<int:id_paciente>/acceso", methods=["POST"])
 @login_required
 @roles_required("Kinesiologo")
@@ -151,7 +161,7 @@ def generar_acceso(id_paciente):
         log.exception("Error al generar el acceso del paciente %s", id_paciente)
         flash(MSG_GUARDADO_ERROR, "danger")
         return redirect(url_ficha(id_paciente, "programa"))
-    nuevo = {"codigo": acceso_paciente.con_guion(codigo), "enlace": url_for("ingreso.enlace", codigo=codigo, _external=True)}
+    nuevo = {"codigo": acceso_paciente.con_guion(codigo), "enlace": _enlace_publico(codigo)}
     return sin_cache(current_app.make_response(render_ficha(paciente, "programa", acceso_nuevo=nuevo)))
 
 
