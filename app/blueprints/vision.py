@@ -15,4 +15,4 @@ bp = Blueprint("vision", __name__)
 @bp.route("/video_template", methods=["GET", "POST"])
 @login_required
 def camara():
-    return render_template("views/kine/cam.html")
+    return render_template("views/kine/cam.html", contexto=None, token=None)

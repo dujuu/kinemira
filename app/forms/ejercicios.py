@@ -1,6 +1,7 @@
 from wtforms import Form, StringField, TextAreaField
-from wtforms.validators import DataRequired, Length, Optional, Regexp
+from wtforms.validators import AnyOf, DataRequired, Length, Optional, Regexp
 
+from app.constants import EJERCICIOS_CAMARA
 from app.forms import limpiar
 
 
@@ -17,6 +18,11 @@ class EjercicioForm(Form):
     grupoMuscular = StringField(filters=[limpiar], validators=[Length(max=100)])
     descripcion = TextAreaField(filters=[limpiar], validators=[Length(max=1000)])
     linkVideo = StringField(filters=[limpiar], validators=[Length(max=500)])
+    # Vacio = la camara aun no evalua este ejercicio.
+    tipoEvaluacion = StringField(filters=[limpiar], validators=[
+        Optional(),
+        AnyOf(["", *[clave for clave, _ in EJERCICIOS_CAMARA]], message="Elige un movimiento de la lista."),
+    ])
     fkIdLimitacion = StringField(filters=[limpiar], validators=[
         Optional(), Regexp(r"^[1-9]\d*$", message="Selecciona una limitación válida."),
     ])
@@ -27,4 +33,5 @@ class EjercicioForm(Form):
             "equipamiento": self.equipamiento.data, "grupo_muscular": self.grupoMuscular.data,
             "descripcion": self.descripcion.data or "", "link_video": self.linkVideo.data,
             "fk_id_limitacion": self.fkIdLimitacion.data or "1",
+            "tipo_evaluacion": self.tipoEvaluacion.data or None,
         }

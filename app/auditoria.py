@@ -43,6 +43,7 @@ ETIQUETAS = {
     "rutinas.agregar_ejercicio": "Agregar ejercicio a una rutina",
     "rutinas.quitar_ejercicio": "Quitar ejercicio de una rutina",
     "rutinas.mover_ejercicio": "Reordenar ejercicios de una rutina",
+    "rutinas.evaluar": "Abrir la evaluación con cámara de un ejercicio",
     "rutinas.seleccionar_ejercicio": "Ver rutina y ejercicios",
     "usuarios.listar": "Lista de usuarios",
     "usuarios.nuevo": "Crear usuario",

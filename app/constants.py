@@ -13,6 +13,14 @@ OBJETIVOS_RUTINA = (
     ("fuerza", "Aumentar la fuerza muscular"),
     ("flexibilidad", "Mejorar la flexibilidad"),
 )
+# Movimientos que el motor de visión sabe evaluar (claves de app/functions.EJERCICIOS_VALIDOS, sin
+# la de depuración «dibujar_articulaciones»); un test comprueba que no se desalineen.
+EJERCICIOS_CAMARA = (
+    ("squat", "Sentadilla"),
+    ("pushup", "Flexión de brazos"),
+    ("sit_to_stand", "Sentarse y pararse (sit-to-stand)"),
+    ("knee_extension", "Extensión de rodilla sentado"),
+)
 PESTANAS_FICHA = ("datos", "sesiones", "rutinas")
 
 LARGO_NOMBRE = 100

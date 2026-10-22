@@ -46,6 +46,12 @@
           <span class="gt-ejercicio-rutina__meta">{{ [item.ejercicio.get('tipo'), item.ejercicio.get('dificultad')]|select|join(' · ') or 'Sin tipo' }}</span>
         </span>
         <span class="gt-actions-row">
+          {% if item.ejercicio.get('tipo_evaluacion') %}
+          <a class="btn btn-success" href="{{ url_for('rutinas.evaluar', id_rutina=rutina.id, id_item=item.id) }}"
+             aria-label="Evaluar {{ nombre }} con la cámara (posición {{ loop.index }})"><i class="fa-solid fa-video" aria-hidden="true"></i> Evaluar</a>
+          {% else %}
+          <span class="gt-text-muted" title="Un administrador puede asociarle un movimiento en la biblioteca de ejercicios.">Sin evaluación por cámara</span>
+          {% endif %}
           {{ accion(url_for('rutinas.mover_ejercicio', id_rutina=rutina.id, id_item=item.id), 'Subir', 'Subir ' ~ nombre ~ ' (posición ' ~ loop.index ~ ')',
                     {'direccion': 'arriba'}, loop.first) }}
           {{ accion(url_for('rutinas.mover_ejercicio', id_rutina=rutina.id, id_item=item.id), 'Bajar', 'Bajar ' ~ nombre ~ ' (posición ' ~ loop.index ~ ')',

@@ -1,6 +1,6 @@
 {#
   Formulario de ejercicio (alta y edición). Se incluye con contexto.
-  Variables: accion (URL POST), valores, errores, opciones_tipo, opciones_dificultad,
+  Variables: accion (URL POST), valores, errores, opciones_tipo, opciones_dificultad, opciones_evaluacion,
   enviar (texto del botón), url_cancelar (opcional; sin ella no hay botón Cancelar),
   una_columna (opcional; apila todos los campos, para columnas angostas).
   El autor no es un campo: siempre es el usuario en sesión (y no cambia al editar).
@@ -31,6 +31,9 @@
                     autocomplete='off', maxlength=100) }}
     </div>
   </div>
+  {{ form_field('tipoEvaluacion', 'Evaluación con cámara', tipo='select', valor=valores.tipoEvaluacion,
+                error=errores.tipoEvaluacion, opciones=opciones_evaluacion,
+                ayuda='Movimiento del motor de visión con el que se mide este ejercicio. Sin él, se puede asignar a una rutina pero no evaluar.') }}
   {{ form_field('descripcion', 'Descripción', tipo='textarea', valor=valores.descripcion, error=errores.descripcion,
                 rows=3, maxlength=1000) }}
   {{ form_field('linkVideo', 'Enlace al video de referencia', valor=valores.linkVideo, error=errores.linkVideo,

@@ -650,3 +650,32 @@ kinesiólogo arma la rutina: agrega, quita y reordena ejercicios de la bibliotec
   aceptación) y `tests/test_integracion_rutinas.py` (6, contra Postgres real: repetición,
   cascadas, restricción y el repositorio con el cliente real de Supabase).
 - Pendiente de Jira: marcar HU-01 (el backlog vive en Jira; no se actualiza desde aquí).
+
+## 2026-10-22 — HU-03: la cámara evalúa el ejercicio real de la rutina
+
+Antes `cam.html` fijaba el ejercicio en el navegador y el servidor aceptaba el que dijera
+el cliente. Ahora la evaluación nace de un ejercicio de la rutina y el servidor decide.
+
+- **Catálogo → motor** (`20261022110000_ejercicio_evaluacion_camara.sql`): cada ejercicio
+  de la biblioteca tiene `tipo_evaluacion` (`squat`, `pushup`, `sit_to_stand`,
+  `knee_extension` o vacío) con `check` en la base. El administrador lo elige en el
+  formulario de ejercicios; los dos del seed quedaron asociados. Un test comprueba que
+  esa lista y `EJERCICIOS_VALIDOS` del motor no se desalineen.
+- **Ruta** `/rutina/<id>/ejercicios/<id_item>/evaluar`: el `id_item` ya fija rutina,
+  paciente y ejercicio, así que no hay parámetro que cambiar para evaluar otro (un ítem
+  de otra rutina da 404; rutina ajena, 403). Si el ejercicio no tiene movimiento
+  asociado, avisa y vuelve a la rutina. La rutina muestra «Evaluar» solo cuando se puede.
+- **Token firmado** (`app/services/evaluacion.py`, `itsdangerous`, vigencia 6 h): ata
+  usuario, paciente, rutina, ejercicio y tipo. El canal de tiempo real lo exige y toma
+  el tipo **del token, no del navegador**; token inválido, vencido o de otro usuario
+  → «La sesión de evaluación no es válida». El selector de ejercicio queda fijo.
+  Es también lo que HU-04 necesita para guardar el resultado con el paciente correcto.
+- **Modo libre** (`/video_template`, «Tiempo real»): se conserva para probar la cámara,
+  con aviso de que no se asocia a ningún paciente ni se guarda.
+- `app/functions.py` y `EjercicioSession` **no se tocaron**.
+- Verificado en Chrome contra el servidor: con token válido y tipo falsificado en el
+  mensaje, la sesión usó el del token; con el token alterado se rechazó.
+- Pruebas: `tests/test_evaluacion_camara.py` (36; los cuatro movimientos, permisos,
+  token, formulario del administrador y el canal con un cliente Socket.IO de prueba) y
+  2 de integración contra Postgres real.
+- No probado: el flujo con una cámara real (pide permiso del navegador).

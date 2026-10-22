@@ -2,16 +2,17 @@
 
 import logging
 
-from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
-from flask_login import login_required
+from flask import Blueprint, abort, current_app, flash, redirect, render_template, request, url_for
+from flask_login import current_user, login_required
 
 from app import forms
 from app.auth import owns_paciente, roles_required
 from app.blueprints._ficha import render_ficha, rutina_autorizada, url_ficha
-from app.constants import MSG_CARGA_ERROR, MSG_GUARDADO_ERROR, MSG_REVISA
+from app.constants import EJERCICIOS_CAMARA, MSG_CARGA_ERROR, MSG_GUARDADO_ERROR, MSG_REVISA
 from app.forms.pacientes import RutinaForm
 from app.forms.rutinas import AgregarEjercicioForm, MoverEjercicioForm
 from app.repositories import get_repo
+from app.services import evaluacion
 from app.services.rutinas import plan_mover
 
 log = logging.getLogger(__name__)
@@ -150,3 +151,33 @@ def mover_ejercicio(id_rutina, id_item):
         log.exception("Error al mover el item %s de la rutina %s", id_item, id_rutina)
         flash(MSG_GUARDADO_ERROR, "danger")
     return _volver(id_rutina)
+
+
+@bp.route("/rutina/<int:id_rutina>/ejercicios/<int:id_item>/evaluar", methods=["GET"])
+@login_required
+@roles_required("Kinesiologo")
+def evaluar(id_rutina, id_item):
+    """Abre la cámara para evaluar un ejercicio de la rutina.
+
+    El ``id_item`` ya identifica rutina, paciente y ejercicio: no hay parámetros que
+    el usuario pueda cambiar para evaluar otro ejercicio. El tipo de movimiento sale
+    del catálogo (no del navegador) y viaja firmado hacia el canal de tiempo real."""
+    rutina = rutina_autorizada(id_rutina)
+    item = _item_de(id_rutina, id_item)
+    repo = get_repo()
+    ejercicio = repo.get_ejercicio(item["fk_id_ejercicio"])
+    if ejercicio is None:
+        abort(404)
+    tipo = ejercicio.get("tipo_evaluacion")
+    if tipo not in dict(EJERCICIOS_CAMARA):
+        flash(f"«{ejercicio.get('nombre')}» aún no se evalúa con cámara. "
+              "Un administrador puede asociarle un movimiento en la biblioteca de ejercicios.", "warning")
+        return _volver(id_rutina)
+    paciente = repo.get_paciente(rutina["fk_id_paciente"])
+    token = evaluacion.emitir(
+        current_app.secret_key, usuario=current_user.id, paciente=paciente["id_paciente"], rutina=id_rutina,
+        item=id_item, ejercicio=ejercicio["id"], tipo=tipo)
+    contexto = {"paciente": paciente, "rutina": rutina, "ejercicio": ejercicio, "tipo": tipo,
+                "tipo_nombre": dict(EJERCICIOS_CAMARA)[tipo],
+                "url_rutina": url_for("rutinas.seleccionar_ejercicio", id_rutina=id_rutina)}
+    return render_template("views/kine/cam.html", contexto=contexto, token=token)

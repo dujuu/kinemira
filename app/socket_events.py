@@ -17,15 +17,18 @@ import traceback
 
 import cv2 as cv
 import numpy as np
-from flask import request
+from flask import current_app, request
 from flask_login import current_user
 from flask_socketio import emit
 
 from app.extensions import socketio
 from app.functions import EjercicioSession, EJERCICIOS_VALIDOS
+from app.services import evaluacion
 
 # sid -> EjercicioSession
 _sesiones: dict[str, EjercicioSession] = {}
+# sid -> contexto verificado de la evaluacion (paciente, rutina, ejercicio); ausente = modo libre
+_contextos: dict[str, dict] = {}
 
 # OPTIMIZACIÓN DE FLUIDEZ: distintas cámaras (webcam integrada, Obsbot USB,
 # etc.) negocian con el navegador resoluciones muy distintas — el selector de
@@ -114,7 +117,19 @@ def on_iniciar_sesion(payload):
         emit("error_sesion", {"mensaje": "No autenticado"})
         return
 
-    tipo_ejercicio = (payload or {}).get("tipo_ejercicio")
+    token = (payload or {}).get("token")
+    contexto = None
+    if token:
+        # Sesion ligada a una rutina: manda el token firmado por el servidor; el tipo de
+        # ejercicio que declare el navegador se ignora (no se puede forzar otro).
+        contexto = evaluacion.verificar(current_app.secret_key, token, current_user.get_id())
+        if contexto is None:
+            emit("error_sesion", {"mensaje": "La sesión de evaluación no es válida o venció. "
+                                              "Vuelve a abrirla desde la rutina del paciente."})
+            return
+        tipo_ejercicio = contexto["tipo"]
+    else:
+        tipo_ejercicio = (payload or {}).get("tipo_ejercicio")
     if tipo_ejercicio not in EJERCICIOS_VALIDOS:
         emit("error_sesion", {"mensaje": f"Ejercicio inválido: {tipo_ejercicio}"})
         return
@@ -133,6 +148,10 @@ def on_iniciar_sesion(payload):
     _sesiones[sid] = EjercicioSession(
         tipo_ejercicio, usar_filtro=usar_filtro, incluir_landmarks=modo_overlay
     )
+    if contexto:
+        _contextos[sid] = contexto
+    else:
+        _contextos.pop(sid, None)
     emit("sesion_lista", {
         "tipo_ejercicio": tipo_ejercicio,
         "usar_filtro": usar_filtro,
@@ -206,6 +225,7 @@ def on_frame(datos_jpeg):
 
 @socketio.on("disconnect")
 def on_disconnect():
+    _contextos.pop(request.sid, None)
     sesion = _sesiones.pop(request.sid, None)
     if sesion:
         sesion.cerrar()

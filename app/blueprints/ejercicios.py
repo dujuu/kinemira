@@ -7,7 +7,7 @@ from flask_login import current_user, login_required
 
 from app import forms
 from app.auth import roles_required
-from app.constants import MSG_GUARDADO_ERROR, MSG_REVISA
+from app.constants import EJERCICIOS_CAMARA, MSG_GUARDADO_ERROR, MSG_REVISA
 from app.forms.ejercicios import EjercicioForm
 from app.repositories import get_repo
 
@@ -17,7 +17,7 @@ bp = Blueprint("ejercicios", __name__)
 TIPOS = ("Aeróbico", "Equilibrio", "Fortalecimiento muscular", "Movilidad")
 DIFICULTADES = ("Principiante", "Intermedio", "Avanzado")
 _VALORES_VACIOS = {"nombre": "", "tipo": "", "dificultad": "", "equipamiento": "", "grupoMuscular": "",
-                   "descripcion": "", "linkVideo": "", "fkIdLimitacion": "1"}
+                   "descripcion": "", "linkVideo": "", "tipoEvaluacion": "", "fkIdLimitacion": "1"}
 
 
 def _opciones(catalogo, actual):
@@ -34,13 +34,16 @@ def _valores_de(ejercicio):
             "dificultad": ejercicio.get("dificultad") or "", "equipamiento": ejercicio.get("equipamiento") or "",
             "grupoMuscular": ejercicio.get("grupo_muscular") or "", "descripcion": ejercicio.get("descripcion") or "",
             "linkVideo": ejercicio.get("link_video") or "",
+            "tipoEvaluacion": ejercicio.get("tipo_evaluacion") or "",
             "fkIdLimitacion": str(ejercicio.get("fk_id_limitacion") or "1")}
 
 
 def _contexto_form(valores, errores):
     return {"valores": valores, "errores": errores,
             "opciones_tipo": _opciones(TIPOS, valores.get("tipo")),
-            "opciones_dificultad": _opciones(DIFICULTADES, valores.get("dificultad"))}
+            "opciones_dificultad": _opciones(DIFICULTADES, valores.get("dificultad")),
+            "opciones_evaluacion": [{"valor": "", "etiqueta": "Ninguna (aún no se evalúa con cámara)"}]
+            + [{"valor": k, "etiqueta": v} for k, v in EJERCICIOS_CAMARA]}
 
 
 def _render_listado(valores=None, errores=None, status=200):

@@ -23,7 +23,7 @@ CAMPOS_SESION = ("fk_id_paciente", "fecha", "objetivo", "evaluacion", "comentari
 CAMPOS_RUTINA = ("fk_id_paciente", "titulo", "objetivo", "duracion", "notas")
 CAMPOS_EJERCICIO = (
     "fk_id_usuario", "fk_id_limitacion", "tipo", "dificultad", "equipamiento",
-    "grupo_muscular", "descripcion", "link_video", "nombre",
+    "grupo_muscular", "descripcion", "link_video", "nombre", "tipo_evaluacion",
 )
 
 CAMPOS_AUDITORIA = (

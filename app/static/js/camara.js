@@ -22,6 +22,11 @@
   const canvasEntrada = document.getElementById("canvasEntrada");
   const imagenSalida = document.getElementById("imagenProcesada");
   const selectorEjercicio = document.getElementById("selectorEjercicio");
+  // Sesión ligada a una rutina: el servidor fija el ejercicio y firma un token; el
+  // navegador solo lo reenvía. Sin esto es el modo libre (no se asocia a nadie).
+  const configuracionCamara = document.getElementById("configuracionCamara");
+  const tokenEvaluacion = configuracionCamara ? configuracionCamara.dataset.token : null;
+  const tipoFijo = Boolean(tokenEvaluacion);
   const selectorCamara = document.getElementById("selectorCamara");
   const botonActualizarCamaras = document.getElementById("botonActualizarCamaras");
   const checkboxFiltro = document.getElementById("checkboxFiltro");
@@ -547,6 +552,7 @@
       // motivo (ver "reconnect" más abajo para el caso de corte real).
       estadoTexto.textContent = "Conectado. Iniciando sesión de ejercicio...";
       socket.emit("iniciar_sesion", {
+        token: tokenEvaluacion || undefined,
         tipo_ejercicio: selectorEjercicio.value,
         usar_filtro: checkboxFiltro.checked,
         modo_overlay: modoOverlayActivo,
@@ -831,7 +837,7 @@
     ultimoCount = 0;
     botonIniciar.disabled = false;
     botonDetener.disabled = true;
-    selectorEjercicio.disabled = false;
+    selectorEjercicio.disabled = tipoFijo;  // en una rutina el ejercicio nunca se puede cambiar
     selectorCamara.disabled = false;
     botonActualizarCamaras.disabled = false;
     if (checkboxOverlay) checkboxOverlay.disabled = false;

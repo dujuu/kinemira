@@ -106,3 +106,17 @@ def test_el_repositorio_funciona_con_el_cliente_real(escenario):
     repo.quitar_ejercicio_de_rutina(a["id"])
     assert repo.contar_ejercicios_por_rutina([r]) == {r: 1}
     assert repo.contar_ejercicios_por_rutina([]) == {}
+
+
+def test_la_base_solo_acepta_movimientos_del_motor_en_tipo_evaluacion(escenario):
+    ok = api("PATCH", f"Ejercicios?id=eq.{escenario['ejercicio']}", json={"tipo_evaluacion": "pushup"})
+    assert ok.status_code == 200 and ok.json()[0]["tipo_evaluacion"] == "pushup"
+    malo = api("PATCH", f"Ejercicios?id=eq.{escenario['ejercicio']}", json={"tipo_evaluacion": "moonwalk"})
+    assert malo.status_code == 400, malo.text                  # check constraint
+    nulo = api("PATCH", f"Ejercicios?id=eq.{escenario['ejercicio']}", json={"tipo_evaluacion": None})
+    assert nulo.status_code == 200
+
+
+def test_los_ejercicios_del_seed_quedaron_asociados_a_su_movimiento():
+    filas = {e["nombre"]: e["tipo_evaluacion"] for e in api("GET", "Ejercicios?nombre=in.(Sentadilla,Flexión de brazos)").json()}
+    assert filas.get("Sentadilla") == "squat" and filas.get("Flexión de brazos") == "pushup"

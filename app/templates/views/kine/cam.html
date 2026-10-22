@@ -1,7 +1,7 @@
 {% extends "layouts/base.html" %}
 {% from "components/page_header.html" import page_header %}
 
-{% block title %}Retroalimentación en tiempo real{% endblock %}
+{% block title %}{{ ('Evaluar: ' ~ contexto.ejercicio.nombre) if contexto else 'Retroalimentación en tiempo real' }}{% endblock %}
 
 {% block head %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/camara.css') }}">
@@ -9,11 +9,27 @@
 
 {% block body %}
 <div class="gt-container">
+  {% if contexto %}
+  {% call page_header('Evaluar: ' ~ contexto.ejercicio.nombre,
+                      'Paciente: ' ~ contexto.paciente.nombre_completo ~ ' · Rutina: ' ~ contexto.rutina.titulo ~ '.',
+                      migas=[{'etiqueta': 'Inicio', 'url': url_for('kine.inicio')},
+                             {'etiqueta': 'Pacientes', 'url': url_for('pacientes.listar')},
+                             {'etiqueta': contexto.paciente.nombre_completo, 'url': url_for('pacientes.ficha', id_paciente=contexto.paciente.id_paciente, pestana='rutinas')},
+                             {'etiqueta': 'Ejercicios', 'url': contexto.url_rutina},
+                             {'etiqueta': 'Evaluar'}]) %}
+    <button class="btn btn-primary" type="button" id="toggleButton">Ver retroalimentación en vivo</button>
+  {% endcall %}
+  {# Sesión ligada a la rutina: el tipo y el paciente los fija el servidor (token firmado), no el navegador. #}
+  <div id="configuracionCamara" hidden data-token="{{ token }}" data-tipo-fijo="{{ contexto.tipo }}"></div>
+  {% else %}
   {% call page_header('Retroalimentación en tiempo real',
                       'Cuenta las repeticiones y avisa cuando la postura no es la correcta, usando solo la cámara.',
                       migas=[{'etiqueta': 'Inicio', 'url': url_for('kine.inicio')}, {'etiqueta': 'Tiempo real'}]) %}
     <button class="btn btn-primary" type="button" id="toggleButton">Ver retroalimentación en vivo</button>
   {% endcall %}
+  <p class="gt-text-muted" role="note">Modo libre: sirve para probar la cámara, pero no se asocia a ningún paciente ni se guarda.
+    Para evaluar a un paciente, abre el ejercicio desde su rutina.</p>
+  {% endif %}
 
   {#
     Los ids de este bloque los usa static/js/camara.js y el script del final: no
@@ -26,6 +42,12 @@
       <div class="col-12 col-md-5">
         <label class="gt-field__label" for="selectorEjercicio">Ejercicio</label>
         {# El video de tutorial cambia con el ejercicio elegido. #}
+        {% if contexto %}
+        <select id="selectorEjercicio" class="form-select form-select-lg" disabled aria-describedby="ayuda-ejercicio-fijo">
+          <option value="{{ contexto.tipo }}" selected>{{ contexto.tipo_nombre }}</option>
+        </select>
+        <p class="gt-field__help" id="ayuda-ejercicio-fijo">Es el ejercicio de la rutina; no se puede cambiar desde aquí.</p>
+        {% else %}
         <select id="selectorEjercicio" class="form-select form-select-lg">
           <option value="squat">Sentadilla</option>
           <option value="pushup">Flexión de brazos</option>
@@ -33,6 +55,7 @@
           <option value="knee_extension">Extensión de rodilla sentado</option>
           <option value="dibujar_articulaciones">Solo articulaciones (depuración)</option>
         </select>
+        {% endif %}
       </div>
       <div class="col-12 col-md-7">
         <label class="gt-field__label" for="selectorCamara">Cámara</label>
