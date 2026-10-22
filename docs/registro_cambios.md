@@ -936,3 +936,46 @@ el cliente. Ahora la evaluación nace de un ejercicio de la rutina y el servidor
   `--px-*` en `tokens.css`: texto de 24 px, botones de 72 px, contraste mínimo calculado de 7:1.
 - **Pruebas:** 38 de aplicación y 7 contra Postgres real (rol y ficha, una sola cuenta, un solo código activo, huella
   única, caducidad, cascada y tablas cerradas al anónimo).
+
+## [2026-10-24] HU-13, HU-14, HU-15 y HU-17: el recorrido de la cápsula
+- **Inicio de la persona mayor (HU-13):** «Ejercicio 2 de 6» como dato principal (número sobre total, sin barras ni
+  porcentajes), la secuencia completa con el ejercicio actual marcado, y un mensaje claro si no hay cápsula vigente o si ya
+  terminó por hoy. El avance sale de lo que ya hizo hoy (series completas guardadas).
+- **Tres tipos de paso** (hallazgo: el motor solo cuenta 2 de los 22 ejercicios de Otago): con **cámara** (el motor cuenta
+  y el paso termina al llegar al objetivo), de **tiempo** (cuenta regresiva) y **declarado** («Terminé»). Cada serie se guarda
+  con su `medicion` (`camara`, `tiempo` o `declarada`): lo medido por el sistema nunca se mezcla con lo que dijo la persona.
+  Si la cámara no se puede usar, el ejercicio sigue como declarado con un aviso en lenguaje simple. En los ejercicios «por
+  lado» la cámara cuenta ambos lados juntos (el objetivo es el total) y los demás se hacen un lado y luego el otro.
+- **Máquina de estados del recorrido (HU-15),** aparte de la del motor (`static/js/capsula/maquina.js`): presentando,
+  ejecutando, descansando, terminada y detenida. Es **pura** (recibe el instante en cada llamada): el descanso y la cuenta
+  regresiva se calculan por **marca de tiempo**, así siguen correctos aunque la ventana pierda el foco (un solo `tick`
+  tardío basta). El descanso se puede extender (+30 s, hasta 3 veces, sumado a lo que falta) y se puede detener en
+  cualquier momento sin perder lo realizado (la serie con cámara en curso se guarda como en HU-04).
+- **Ejecutor** (`capsula/ejecutor.js`): une la máquina, el transporte de la cámara y el servidor; lo usan igual la persona
+  mayor y el kinesiólogo. Cada serie pide al servidor un **token firmado** (ata paciente, cápsula, ejercicio, serie y modo; el
+  navegador no elige qué se mide); las series sin cámara se guardan con otro llamado que **no acepta ningún valor del
+  navegador** (se guarda lo pedido) y, en las de tiempo, exige que haya pasado al menos el 80 % del tiempo desde que el
+  servidor emitió el token.
+- **Video (HU-14):** si el ejercicio tiene uno propio (`static/videos`) se muestra antes, sin sonido y con «Saltar el video»;
+  si no tiene, o el archivo no existe, o es una dirección externa (la política de seguridad no la deja reproducir), el
+  recorrido sigue sin error. Hoy ningún ejercicio de Otago trae video: **[PENDIENTE: que el cliente los entregue,
+  con subtítulos]**.
+- **Sesión supervisada (HU-17):** `/paciente/<id>/supervisada` conduce la misma cápsula con el mismo ejecutor, con los
+  controles en manos del kinesiólogo (comenzar, terminó, más tiempo, saltar ejercicio, detener) y el detalle técnico que a
+  la persona no se le muestra (ángulo, estado de la detección, alertas). Se guarda igual, marcado `supervisado`; lo saltado
+  no se guarda.
+- **Base de datos:** migración `20261024110000`: los resultados llevan cápsula, ejercicio de la cápsula, asignación, `modo`,
+  `medicion` y repeticiones objetivo (`on delete set null`: borrar o editar la cápsula no borra el historial).
+- **Pruebas:** 55 de aplicación, 32 de JavaScript sin navegador (máquina y ejecutor con transporte, servidor y reloj
+  falsos) y 14 contra Postgres real; en Chrome real (cámara falsa con el video de sentadillas): el flujo completo de la
+  persona mayor, detener a mitad de una serie con cámara y la sesión supervisada.
+
+## [2026-10-24] HT-07 y HU-16: criterio de accesibilidad verificable
+- **Estándar:** WCAG 2.2 AA en todo el recorrido de la persona mayor, con contraste mejorado de 7:1, texto base de 24 px,
+  objetivos de 72 px y como máximo dos acciones por pantalla (`docs/accesibilidad.md`); criterio de aceptación de HU-12 a HU-17.
+- **Verificación automática:** `tests/test_accesibilidad_paciente.py` (calcula contraste y tamaños sobre los tokens y sobre cada
+  regla del CSS, cuenta acciones por pantalla, revisa etiquetas y busca vocabulario técnico en HTML, JavaScript y mensajes) y
+  **axe-core en Chrome real** en cada pantalla (`axe-playwright-python`, solo de pruebas). Nuevo job del CI «Pruebas de
+  navegador» (Chromium, Supabase y cámara falsa): también corre las pruebas de HU-04 y de las cápsulas.
+- **Hallazgo de axe:** el texto atenuado sobre el fondo azul del ejercicio actual no cumplía el contraste; corregido.
+- **Prueba con una persona mayor real:** pauta en `docs/pauta_prueba_persona_mayor.md`. **[PENDIENTE: realizarla.]**

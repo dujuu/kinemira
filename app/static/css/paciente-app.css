@@ -99,3 +99,4 @@ body.px {
 /* Los elementos con el atributo hidden no ocupan lugar aunque la clase les ponga display. */
 [hidden] { display: none !important; }
 .px-boton[hidden] { display: none !important; }
+.px-paso--actual .px-suave { color: inherit; }   /* sobre el fondo azul el texto atenuado dejaba de cumplir el contraste (lo encontró axe) */

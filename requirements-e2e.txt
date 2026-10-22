@@ -2,3 +2,4 @@
 # equipo, no descarga navegadores: `pip install -r requirements-e2e.txt` y listo.
 -r requirements-dev.txt
 playwright==1.63.0
+axe-playwright-python==0.1.8   # axe-core: verificación automática de accesibilidad (HT-07)

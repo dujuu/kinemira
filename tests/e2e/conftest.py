@@ -25,6 +25,7 @@ RAIZ = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 VIDEOS = os.path.join(RAIZ, "app", "static", "videos")
 
 try:
+    import axe_playwright_python  # noqa: F401
     import playwright  # noqa: F401
 except ImportError:
     collect_ignore_glob = ["test_*.py"]
@@ -92,7 +93,9 @@ def chrome(camara_falsa):
     from playwright.sync_api import sync_playwright
 
     with sync_playwright() as p:
-        navegador = p.chromium.launch(channel="chrome", headless=True, args=[
+        # En el CI se usa el Chromium de Playwright (E2E_CANAL=chromium); en el equipo, el Chrome instalado.
+        canal = os.environ.get("E2E_CANAL", "chrome")
+        navegador = p.chromium.launch(channel=None if canal == "chromium" else canal, headless=True, args=[
             "--use-fake-ui-for-media-stream",          # concede la cámara sin preguntar
             "--use-fake-device-for-media-stream",
             f"--use-file-for-fake-video-capture={camara_falsa}",
