@@ -834,3 +834,16 @@ el cliente. Ahora la evaluación nace de un ejercicio de la rutina y el servidor
   historial se conserva.
 - **Pruebas:** 30 nuevas de aplicación (alta, validación, filtros, edición) y 4 contra Postgres real
   (biblioteca completa, Tabla 4, búsqueda sin tildes con el índice, categorías válidas).
+
+## [2026-10-23] HU-05: historial de evaluaciones en la ficha del paciente
+- **Pestaña «Historial»** en la ficha: lista los resultados que guarda HU-04, del más reciente al más
+  antiguo, con fecha y hora, ejercicio (y su categoría), repeticiones, duración y calidad (repeticiones
+  incompletas, movimientos bruscos y avisos de asimetría, o «Sin alertas»). Un paciente sin
+  evaluaciones muestra un mensaje que explica cómo generarlas, no una tabla vacía.
+- **Consulta:** una sola por página, con la unión al ejercicio hecha por PostgREST
+  (`Ejercicios(nombre, tipo)`) y el índice `(paciente, ejercicio, fecha)` de HT-06; paginada de a 10.
+- **Reutilización:** la paginación quedó en `services/paginacion.py` y en el componente
+  `components/paginacion.html`; la auditoría pasó a usarlos (antes tenía su propia copia). El formato
+  de cada fila vive en `services/historial.py` (puro, sin Flask).
+- **Pruebas:** 16 nuevas (formato, plural de alertas, paginación incluida la página fuera de rango,
+  aislamiento entre pacientes, permisos) y 1 contra Postgres real (la unión y el conteo en una consulta).

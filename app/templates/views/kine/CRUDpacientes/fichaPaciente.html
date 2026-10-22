@@ -5,6 +5,7 @@
 {% from "components/form_field.html" import form_field %}
 {% from "components/data_table.html" import data_table with context %}
 {% from "components/confirm_modal.html" import confirm_modal %}
+{% from "components/paginacion.html" import paginacion %}
 
 {% macro celda_sesion(fila, col) -%}
   {%- if col.clave == 'fecha' -%}{{ fila.fecha|fecha_dia }}
@@ -18,7 +19,18 @@
   {%- endif -%}
 {%- endmacro %}
 
-{% block title %}{{ paciente.nombre_completo }}: {{ {'sesiones': 'Sesiones', 'rutinas': 'Rutinas'}.get(pestana, 'Datos') }}{% endblock %}
+{% macro celda_historial(fila, col) -%}
+  {%- if col.clave == 'fecha' -%}{{ fila.fecha|fecha_hora }}
+  {%- elif col.clave == 'ejercicio' -%}<strong>{{ fila.ejercicio }}</strong>{% if fila.categoria %} <span class="gt-text-muted">· {{ fila.categoria }}</span>{% endif %}
+  {%- elif col.clave == 'repeticiones' -%}{{ fila.repeticiones }}
+  {%- elif col.clave == 'duracion' -%}{{ fila.duracion }}{% if fila.motivo == 'Finalizada' %}{% elif fila.motivo %} <span class="gt-text-muted">({{ fila.motivo }})</span>{% endif %}
+  {%- elif col.clave == 'alertas' -%}
+    {%- if fila.alertas -%}{% for a in fila.alertas %}{{ chip('etiqueta', None, texto=a, icono='fa-solid fa-triangle-exclamation') }} {% endfor %}
+    {%- else -%}<span class="gt-text-muted">Sin alertas</span>{%- endif -%}
+  {%- endif -%}
+{%- endmacro %}
+
+{% block title %}{{ paciente.nombre_completo }}: {{ {'sesiones': 'Sesiones', 'rutinas': 'Rutinas', 'historial': 'Historial'}.get(pestana, 'Datos') }}{% endblock %}
 
 {% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/paciente.css') }}">{% endblock %}
 
@@ -48,7 +60,7 @@
 
   <nav aria-label="Secciones de la ficha de {{ nombre }}">
     <ul class="gt-tabs">
-      {% for clave, etiqueta, cantidad in [('datos', 'Datos', none), ('sesiones', 'Sesiones', sesiones|length), ('rutinas', 'Rutinas', rutinas|length)] %}
+      {% for clave, etiqueta, cantidad in [('datos', 'Datos', none), ('sesiones', 'Sesiones', sesiones|length), ('rutinas', 'Rutinas', rutinas|length), ('historial', 'Historial', none)] %}
       <li class="gt-tabs__item">
         <a class="gt-tabs__link" href="{{ url_for('pacientes.ficha', id_paciente=id_p, pestana=clave) }}"{% if pestana == clave %} aria-current="page"{% endif %}>{{ etiqueta }}{% if cantidad is not none and not error_carga %} ({{ cantidad }}){% endif %}</a>
       </li>
@@ -77,6 +89,25 @@
       <dt>Peso</dt><dd>{% set p = paciente.peso|decimal_es('') %}{{ (p ~ ' kg') if p else 'No registrado' }}</dd>
       <dt>Estatura</dt><dd>{% set e = paciente.estatura|decimal_es('') %}{{ (e ~ ' m') if e else 'No registrada' }}</dd>
     </dl>
+    {% endif %}
+  </section>
+
+  {% elif pestana == 'historial' %}
+  <section aria-labelledby="titulo-pestana">
+    <div class="gt-section-head">
+      <h2 class="gt-section-head__title" id="titulo-pestana">Historial de evaluaciones con cámara</h2>
+    </div>
+    {% if historial is not none %}
+    <p class="gt-text-muted">{{ historial.total }} {{ 'evaluación registrada' if historial.total == 1 else 'evaluaciones registradas' }}, de la más reciente a la más antigua.</p>
+    {{ data_table(
+         columnas=[{'clave': 'fecha', 'etiqueta': 'Fecha'}, {'clave': 'ejercicio', 'etiqueta': 'Ejercicio'},
+                   {'clave': 'repeticiones', 'etiqueta': 'Repeticiones'}, {'clave': 'duracion', 'etiqueta': 'Duración'},
+                   {'clave': 'alertas', 'etiqueta': 'Calidad'}],
+         filas=historial.filas, caption='Historial de evaluaciones de ' ~ nombre, celda=celda_historial,
+         vacio={'icono': 'fa-solid fa-clock-rotate-left', 'titulo': 'Aún no hay evaluaciones con cámara', 'nivel': 3,
+                'texto': 'Cuando evalúes un ejercicio de una rutina con la cámara, el resultado quedará guardado aquí.',
+                'accion': {'etiqueta': 'Ir a las rutinas', 'url': url_for('pacientes.ficha', id_paciente=id_p, pestana='rutinas')}}) }}
+    {{ paginacion(historial.pagina, historial.paginas_total, urls_historial.anterior, urls_historial.siguiente, 'Paginación del historial') }}
     {% endif %}
   </section>
 

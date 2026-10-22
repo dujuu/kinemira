@@ -8,6 +8,7 @@ from app.auditoria import marcar_paciente
 from app.auth import puede_acceder_rutina, puede_acceder_sesion
 from app.constants import EVALUACIONES, GENEROS, MSG_CARGA_ERROR, OBJETIVOS_RUTINA
 from app.repositories import get_repo
+from app.services.historial import pagina_de_historial
 from app.utils import formato
 from app.utils.formato import numero_texto
 
@@ -30,10 +31,11 @@ def opciones_evaluacion():
     return opciones([(e, e) for e in EVALUACIONES])
 
 
-def url_ficha(id_paciente, pestana="datos"):
+def url_ficha(id_paciente, pestana="datos", pagina=1):
     if pestana == "datos":
         return url_for("pacientes.ficha", id_paciente=id_paciente)
-    return url_for("pacientes.ficha", id_paciente=id_paciente, pestana=pestana)
+    extra = {"pagina": pagina} if pagina and pagina > 1 else {}
+    return url_for("pacientes.ficha", id_paciente=id_paciente, pestana=pestana, **extra)
 
 
 def sesion_autorizada(id_sesion):
@@ -75,24 +77,36 @@ def valores_de_sesion(sesion):
 
 
 def render_ficha(paciente, pestana="datos", edicion=False, status=200, val_paciente=None, err_paciente=None,
-                 val_sesion=None, err_sesion=None, val_rutina=None, err_rutina=None):
+                 val_sesion=None, err_sesion=None, val_rutina=None, err_rutina=None, pagina=1):
     repo = get_repo()
     sesiones, rutinas, error_carga = [], [], False
     ejercicios_por_rutina = {}
+    historial = None
     try:
         sesiones = repo.listar_sesiones_de(paciente["id_paciente"])
         rutinas = repo.listar_rutinas_de(paciente["id_paciente"])
         ejercicios_por_rutina = repo.contar_ejercicios_por_rutina([r["id"] for r in rutinas])
+        if pestana == "historial" and not edicion:
+            historial = pagina_de_historial(repo, paciente["id_paciente"], pagina)
     except Exception:
         log.exception("Error al cargar sesiones/rutinas del paciente %s", paciente.get("id_paciente"))
         flash(MSG_CARGA_ERROR, "danger")
         error_carga, status = True, 500
     sesiones = sorted(sesiones, key=lambda s: (str(s.get("fecha") or ""), s.get("id") or 0), reverse=True)
     hoy = formato.hoy().isoformat()
+    urls_historial = {}
+    if historial is not None:
+        n, total = historial.pagina, historial.paginas_total
+        id_p = paciente["id_paciente"]
+        urls_historial = {
+            "anterior": url_ficha(id_p, "historial", n - 1) if n > 1 else None,
+            "siguiente": url_ficha(id_p, "historial", n + 1) if n < total else None,
+        }
     return render_template(
         "views/kine/CRUDpacientes/fichaPaciente.html", paciente=paciente,
         pestana="datos" if edicion else pestana, edicion=edicion, sesiones=sesiones, rutinas=rutinas,
         ejercicios_por_rutina=ejercicios_por_rutina,
+        historial=historial, urls_historial=urls_historial,
         error_carga=error_carga, hoy=hoy, generos=opciones(GENEROS), evaluaciones=opciones_evaluacion(),
         limitaciones=opciones_limitaciones(),
         limitacion_texto={o["valor"]: o["etiqueta"] for o in opciones_limitaciones()},

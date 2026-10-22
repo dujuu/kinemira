@@ -38,7 +38,7 @@ APOYOS = (
     ("dos_manos", "Dos manos de apoyo"),
     ("una_mano", "Una mano de apoyo"),
 )
-PESTANAS_FICHA = ("datos", "sesiones", "rutinas")
+PESTANAS_FICHA = ("datos", "sesiones", "rutinas", "historial")
 
 LARGO_NOMBRE = 100
 POR_PAGINA = 10

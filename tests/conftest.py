@@ -62,9 +62,11 @@ class _Consulta:
         self.rangos, self.ventana, self.contar, self.orden = [], None, False, []
         self.filtros_in = []
         self.filtros_like = []
+        self.con_ejercicio = False
 
-    def select(self, *_, count=None):
+    def select(self, *columnas, count=None):
         self.op, self.contar = "select", count == "exact"
+        self.con_ejercicio = any("Ejercicios(" in str(c) for c in columnas)   # union embebida de PostgREST
         return self
 
     def gte(self, k, v):
@@ -155,7 +157,13 @@ class _Consulta:
             sel = sorted(sel, key=lambda f: (f.get(k) is None, f.get(k) if f.get(k) is not None else 0), reverse=desc)
         if self.ventana:
             sel = sel[self.ventana[0]:self.ventana[1] + 1]
-        return SimpleNamespace(data=[dict(f) for f in sel], count=total if self.contar else None)
+        datos = [dict(f) for f in sel]
+        if self.con_ejercicio:
+            catalogo = {e["id"]: e for e in self.db.get("Ejercicios", [])}
+            for d in datos:
+                e = catalogo.get(d.get("fk_id_ejercicio"))
+                d["Ejercicios"] = {"nombre": e.get("nombre"), "tipo": e.get("tipo")} if e else None
+        return SimpleNamespace(data=datos, count=total if self.contar else None)
 
 
 def _borrar_items(self, ids_rutinas):

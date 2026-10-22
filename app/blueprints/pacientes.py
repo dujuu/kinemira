@@ -85,7 +85,11 @@ def nuevo():
 def ficha(id_paciente):
     paciente = get_repo().get_paciente(id_paciente)
     pestana = request.args.get("pestana", "datos")
-    return render_ficha(paciente, pestana if pestana in PESTANAS_FICHA else "datos")
+    try:
+        pagina = int(request.args.get("pagina", 1))
+    except ValueError:
+        pagina = 1
+    return render_ficha(paciente, pestana if pestana in PESTANAS_FICHA else "datos", pagina=pagina)
 
 
 @bp.route("/paciente/<int:id_paciente>/editar", methods=["GET", "POST"])

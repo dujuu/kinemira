@@ -344,9 +344,16 @@ class Repositorio:
             raise
         return fila, True
 
-    def listar_registros_de(self, id_paciente):
-        filas = _filas(self._tabla("Registros").select("*").eq("fk_id_paciente", id_paciente).execute())
-        return sorted(filas, key=lambda r: str(r.get("finalizado_en") or ""), reverse=True)
+    def listar_registros_de(self, id_paciente, offset=0, limite=10):
+        """Resultados de evaluacion del paciente, del mas reciente al mas antiguo; ``(filas, total)``.
+
+        El ejercicio se resuelve con una union (``Ejercicios(...)``): una consulta para toda la pagina,
+        no una por fila."""
+        respuesta = (self._tabla("Registros").select("*, Ejercicios(nombre, tipo)", count="exact")
+                     .eq("fk_id_paciente", id_paciente)
+                     .order("finalizado_en", desc=True).order("id", desc=True)
+                     .range(offset, offset + limite - 1).execute())
+        return _filas(respuesta), getattr(respuesta, "count", None) or 0
 
     # ------------------------------------------------------------ Auditoria
     def registrar_auditoria(self, evento):

@@ -64,7 +64,7 @@ def listar():
     n, total = resultado.pagina, resultado.paginas_total
     return render_template(
         "views/admin/auditoria/listarAuditoria.html", error_carga=False,
-        filas=[_fila(e) for e in resultado.eventos], total=resultado.total, p=p,
+        filas=[_fila(e) for e in resultado.filas], total=resultado.total, p=p,
         usuarios=[{"valor": str(u["id"]), "etiqueta": u.get("nombre_completo") or u.get("username")}
                   for u in usuarios],
         opciones_resultado=_OPCIONES_RESULTADO, url_limpiar=url_for("auditoria.listar"),

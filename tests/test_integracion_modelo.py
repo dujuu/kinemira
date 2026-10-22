@@ -31,7 +31,8 @@ CAB = {"apikey": CLAVE or "", "Authorization": f"Bearer {CLAVE}", "Content-Type"
 
 
 def api(metodo, tabla, **kw):
-    return httpx.request(metodo, f"{URL}/rest/v1/{tabla}", headers=CAB, timeout=10, **kw)
+    cabeceras = {**CAB, **kw.pop("headers", {})}
+    return httpx.request(metodo, f"{URL}/rest/v1/{tabla}", headers=cabeceras, timeout=10, **kw)
 
 
 @pytest.fixture
@@ -119,3 +120,16 @@ def test_la_busqueda_ignora_acentos_y_mayusculas_con_el_indice_de_trigramas():
 def test_la_categoria_solo_admite_las_del_programa(escenario):
     r = api("PATCH", f"Ejercicios?id=eq.{escenario['ejercicio']}", json={"tipo": "yoga"})
     assert r.status_code == 400 and "23514" in r.text
+
+
+def test_el_historial_se_pide_en_una_sola_consulta_con_la_union_al_ejercicio(escenario):
+    for i in range(3):
+        api("POST", "Registros", json={"fk_id_paciente": escenario["paciente"], "fk_id_ejercicio": escenario["ejercicio"],
+                                       "repeticiones": i, "finalizado_en": f"2026-10-0{i + 1}T12:00:00+00:00"})
+    r = api("GET", f"Registros?select=*,Ejercicios(nombre,tipo)&fk_id_paciente=eq.{escenario['paciente']}"
+                   "&order=finalizado_en.desc,id.desc", headers={"Prefer": "count=exact", "Range": "0-1"})
+    filas = r.json()
+    assert r.headers["content-range"].endswith("/3") and [f["repeticiones"] for f in filas] == [2, 1]
+    assert filas[0]["Ejercicios"]["nombre"] == "Ejercicio HT-06"
+
+
