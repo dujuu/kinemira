@@ -3,3 +3,8 @@
 # resuelve, ver docs/registro_cambios.md) y el código actual ya no la contiene: se lee de variables de entorno.
 # Se deja registrada en vez de reescribir la historia. Si el proyecto antiguo siguiera activo, hay que rotar esa clave.
 01e7b5a1318b14519b4baa68be8afe46b9705ecf:app/__init__.py:jwt:15
+
+# Relleno de prueba (no son secretos): valor ficticio del secreto JWT que las pruebas ponen en el entorno para que la
+# configuración valide (HU-30). Ya se cambió por un valor trivial; el commit queda en la historia y se registra aquí.
+e99be0062b00c89102fd4186e2a8597056080d76:tests/conftest.py:generic-api-key:26
+e99be0062b00c89102fd4186e2a8597056080d76:tests/test_identidad.py:generic-api-key:11

@@ -8,7 +8,7 @@ from app.repositories import Repositorio
 from app.repositories import identidad as idm
 from app.repositories.identidad import Identidad, cliente_para, emitir_jwt
 
-SECRETO = "secreto-jwt-de-prueba-no-usar-0123456789"
+SECRETO = "prueba" * 7                                 # relleno de prueba, no es un secreto
 
 
 class _Ajustes:

@@ -23,7 +23,7 @@ os.environ.setdefault("PASSWORD_SCRYPT_N", "1024")   # costo minimo: los tests h
 os.environ.setdefault("SUPABASE_URL", "http://127.0.0.1:54321")
 # HU-30: valores de relleno; las pruebas usan un repositorio falso, y las de integracion reciben los reales (SUPABASE_TEST_*).
 os.environ.setdefault("SUPABASE_ANON_KEY", "anon-de-prueba-no-usar")
-os.environ.setdefault("SUPABASE_JWT_SECRET", "secreto-jwt-de-prueba-no-usar-0123456789")
+os.environ.setdefault("SUPABASE_JWT_SECRET", "prueba" * 7)
 os.environ.setdefault(
     "SUPABASE_SERVICE_ROLE_KEY",
     "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoic2VydmljZV9yb2xlIn0.prueba",
