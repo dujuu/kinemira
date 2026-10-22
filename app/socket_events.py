@@ -23,13 +23,15 @@ import cv2 as cv
 import numpy as np
 from flask import current_app, request
 from flask_login import current_user
-from flask_socketio import emit
+from flask_socketio import ConnectionRefusedError, emit
 
 from app.extensions import socketio
 from app.functions import EjercicioSession, EJERCICIOS_VALIDOS
 from app.repositories import get_repo
 from app.services import evaluacion, registros
 from app.services.resumen_sesion import ResumenSesion
+from app.services.tope_cuadros import TopeCuadros
+from app.settings import get_settings
 
 log = logging.getLogger("evaluacion")
 
@@ -43,6 +45,20 @@ _resumenes: dict[str, ResumenSesion] = {}
 _candado_guardado = threading.Lock()
 # sid -> caudal acumulado de la conexion (HT-27): solo contadores, nunca contenido.
 _caudal: dict[str, dict] = {}
+
+# HT-09: tope de cuadros por segundo de cada conexion (el navegador legitimo manda ~20).
+_tope_cuadros = TopeCuadros(get_settings().limite_cuadros)
+_MAX_BYTES_CUADRO = get_settings().socket_max_bytes
+# sid de las conexiones a las que ya se les aviso el exceso (para registrar una sola vez).
+_avisadas: set[str] = set()
+
+
+@socketio.on("connect")
+def on_connect(auth=None):
+    """HT-09: el canal solo lo abre quien tiene sesion; un visitante anonimo ni siquiera llega a conectarse."""
+    if not current_user.is_authenticated:
+        raise ConnectionRefusedError("no autenticado")
+
 
 # OPTIMIZACIÓN DE FLUIDEZ: distintas cámaras (webcam integrada, Obsbot USB,
 # etc.) negocian con el navegador resoluciones muy distintas — el selector de
@@ -253,6 +269,16 @@ def on_frame(datos_jpeg):
     if sesion is None:
         emit("error_sesion", {"mensaje": "Sesión no inicializada. Envía 'iniciar_sesion' primero."})
         return
+    # HT-09: solo bytes y de tamano razonable, y no mas cuadros por segundo de los que manda un navegador de verdad.
+    if not isinstance(datos_jpeg, (bytes, bytearray)) or not datos_jpeg or len(datos_jpeg) > _MAX_BYTES_CUADRO:
+        emit("error_frame", {"mensaje": "Cuadro inválido, se descarta."})
+        return
+    if not _tope_cuadros.permitir(sid):
+        if sid not in _avisadas:
+            _avisadas.add(sid)
+            log.warning("Conexion %s sobrepasa el tope de cuadros por segundo; se descartan los excedentes", sid)
+        emit("error_frame", {"mensaje": "Demasiados cuadros por segundo, se descarta."})
+        return
 
     t0 = time.perf_counter()
     frame = _decodificar_frame(datos_jpeg)
@@ -321,6 +347,8 @@ def on_finalizar_sesion():
 
 @socketio.on("disconnect")
 def on_disconnect():
+    _tope_cuadros.olvidar(request.sid)
+    _avisadas.discard(request.sid)
     _guardar_sesion(request.sid, "desconexion")
     _olvidar_sesion(request.sid)
     _resumir_caudal(request.sid)

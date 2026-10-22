@@ -45,6 +45,10 @@ class Settings(BaseSettings):
     limite_ingreso_ip: str = "10 per minute;60 per hour"      # codigo de la persona mayor (mas permisivo: se digita mal)
     limite_login_usuario: str = "20 per hour"
     limite_cambio_password: str = "10 per hour"
+    # Canal de camara (HT-09): cuadros por segundo que acepta cada conexion (el navegador manda ~20) y tamano maximo de un
+    # mensaje; un cuadro JPEG de 640x480 pesa ~35 KB.
+    limite_cuadros: str = "60 per second"
+    socket_max_bytes: int = Field(default=2 * 1024 * 1024, ge=64 * 1024, le=16 * 1024 * 1024)
 
     sesion_horas: int = Field(default=8, ge=1, le=72)
 
@@ -63,6 +67,12 @@ class Settings(BaseSettings):
         if 128 * n * self.password_scrypt_r > 132 * 1024 * 1024 - 128 * self.password_scrypt_r * (self.password_scrypt_p + 2):
             raise ValueError("PASSWORD_SCRYPT_N y PASSWORD_SCRYPT_R piden mas de los 132 MiB que admite werkzeug.")
         return self
+
+    @property
+    def origenes_websocket(self):
+        """Origenes que pueden abrir el canal de tiempo real: los listados y el propio dominio publico; vacio = mismo origen."""
+        propios = [self.url_publica.rstrip("/")] if self.url_publica else []
+        return list(dict.fromkeys([*self.allowed_origins, *propios]))
 
     @field_validator("allowed_origins", mode="before")
     @classmethod

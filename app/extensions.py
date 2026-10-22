@@ -30,9 +30,11 @@ def _omitir_estaticos():
 
 # La camara la captura el navegador (getUserMedia) y envia los frames por
 # WebSocket; el backend nunca abre la camara (ver app/socket_events.py).
-# Sin cors_allowed_origins solo se aceptan conexiones del mismo origen; para
-# otros origenes (p. ej. un front separado) listarlos en ALLOWED_ORIGINS.
-socketio = SocketIO(async_mode="threading", cors_allowed_origins=get_settings().allowed_origins or None)
+# Sin lista de origenes solo se aceptan conexiones del mismo origen; con URL_PUBLICA el canal queda atado a ese dominio y
+# para otros origenes (p. ej. un front separado) se listan en ALLOWED_ORIGINS (HT-09). El tamano del mensaje esta acotado.
+_ajustes = get_settings()
+socketio = SocketIO(async_mode="threading", cors_allowed_origins=_ajustes.origenes_websocket or None,
+                    max_http_buffer_size=_ajustes.socket_max_bytes)
 
 
 def crear_cliente_supabase() -> Client:

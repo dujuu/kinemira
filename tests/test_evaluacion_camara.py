@@ -239,9 +239,9 @@ def test_sin_token_un_ejercicio_invalido_se_rechaza(canal):
 
 
 def test_sin_sesion_iniciada_no_hay_canal(client):
+    # HT-09: el visitante anonimo ni siquiera logra conectarse.
     c = socketio.test_client(flask_app, flask_test_client=client)
-    c.emit("iniciar_sesion", {"tipo_ejercicio": "squat"})
-    assert respuesta(c, "error_sesion")[0]["mensaje"] == "No autenticado"
+    assert not c.is_connected()
 
 
 def test_al_desconectar_se_limpia_el_contexto(canal):
@@ -252,3 +252,62 @@ def test_al_desconectar_se_limpia_el_contexto(canal):
     assert socket_events._contextos
     c.disconnect()
     assert socket_events._contextos == {} and socket_events._sesiones == {}
+
+
+# ---------------------------------------------------------- HT-09: canal endurecido
+def _sesion_con_frame(canal, monkeypatch):
+    c = canal()
+    c.emit("iniciar_sesion", {"tipo_ejercicio": "squat"})
+    c.get_received()
+    monkeypatch.setattr(socket_events, "_decodificar_frame", lambda datos: None)   # el contenido no importa aqui
+    return c
+
+
+def test_un_cuadro_que_no_son_bytes_o_es_enorme_se_descarta(canal, monkeypatch):
+    c = _sesion_con_frame(canal, monkeypatch)
+    llamadas = []
+    monkeypatch.setattr(socket_events, "_decodificar_frame", lambda datos: llamadas.append(1))
+    for malo in ("texto", 123, b"", b"x" * (socket_events._MAX_BYTES_CUADRO + 1)):
+        c.emit("frame", malo)
+        assert "inválido" in respuesta(c, "error_frame")[0]["mensaje"]
+    assert llamadas == []
+    c.emit("frame", b"jpeg")
+    assert llamadas == [1]
+
+
+def test_pasado_el_tope_por_segundo_los_cuadros_sobrantes_se_descartan(canal, monkeypatch):
+    c = _sesion_con_frame(canal, monkeypatch)
+    monkeypatch.setattr(socket_events, "_tope_cuadros", socket_events.TopeCuadros("3 per minute"))
+    procesados = []
+    monkeypatch.setattr(socket_events, "_decodificar_frame", lambda datos: procesados.append(1))
+    for _ in range(5):
+        c.emit("frame", b"jpeg")
+    avisos = respuesta(c, "error_frame")
+    assert len(procesados) == 3 and len(avisos) == 2 and "Demasiados" in avisos[0]["mensaje"]
+
+
+def test_el_tope_es_por_conexion(canal, monkeypatch):
+    monkeypatch.setattr(socket_events, "_tope_cuadros", socket_events.TopeCuadros("1 per minute"))
+    a, b = _sesion_con_frame(canal, monkeypatch), _sesion_con_frame(canal, monkeypatch)
+    for c in (a, b):
+        c.emit("frame", b"jpeg")
+        c.emit("frame", b"jpeg")
+        assert len(respuesta(c, "error_frame")) == 1
+
+
+def test_el_canal_rechaza_un_origen_ajeno_y_acepta_el_propio(client):
+    """Apreton de manos real de Engine.IO por el WSGI de la app (no un cliente simulado)."""
+    url = "/socket.io/?EIO=4&transport=polling"
+    assert client.get(url, headers={"Origin": "https://sitio-malicioso.example"}).status_code in (400, 403)
+    assert client.get(url, headers={"Origin": "http://localhost"}).status_code == 200
+
+
+def test_con_url_publica_el_canal_queda_atado_a_ese_dominio(monkeypatch):
+    from app.settings import Settings
+    base = {"_env_file": None, "flask_secret_key": "x" * 40, "supabase_url": "http://x", "supabase_service_role_key": "k"}
+    monkeypatch.delenv("ALLOWED_ORIGINS", raising=False)
+    monkeypatch.delenv("URL_PUBLICA", raising=False)
+    assert Settings(**base).origenes_websocket == []
+    assert Settings(**base, url_publica="https://kinemira.cl/").origenes_websocket == ["https://kinemira.cl"]
+    monkeypatch.setenv("ALLOWED_ORIGINS", "https://kinemira.cl,https://otro.cl")
+    assert Settings(**base, url_publica="https://kinemira.cl").origenes_websocket == ["https://kinemira.cl", "https://otro.cl"]
