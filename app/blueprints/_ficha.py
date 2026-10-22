@@ -84,6 +84,14 @@ def programa_valores_vacios():
     return valores_vacios()
 
 
+def _advertencia_del_plan(repo, paciente, vigente):
+    """HU-11: ejercicios de la capsula vigente que figuran como no aptos para la limitacion del paciente (texto, o vacio)."""
+    if not vigente:
+        return ""
+    from app.blueprints import _advertencias
+    return _advertencias.para(paciente, [i["fk_id_ejercicio"] for i in repo.listar_items_de_capsula(vigente["fk_id_capsula"])])
+
+
 def _programa_de(repo, id_paciente):
     """Lo que muestra la pestaña Programa: la capsula vigente, el resto del historial y las capsulas asignables."""
     hoy = formato.hoy()
@@ -129,6 +137,7 @@ def render_ficha(paciente, pestana="datos", edicion=False, status=200, val_pacie
             historial = pagina_de_historial(repo, paciente["id_paciente"], pagina)
         if pestana == "programa" and not edicion:
             programa = _programa_de(repo, paciente["id_paciente"])
+            programa["advertencia"] = _advertencia_del_plan(repo, paciente, programa["vigente"])
         if pestana == "evolucion" and not edicion:
             seguimiento = _evolucion_de(repo, paciente["id_paciente"])
     except Exception:

@@ -364,7 +364,17 @@ def _ajustar_plan(fake, p):
     return {"id_capsula": nueva_capsula, "id_asignacion": nueva["id"]}
 
 
-_FUNCIONES_SQL = {"guardar_capsula": _guardar_capsula, "duplicar_capsula": _duplicar_capsula, "ajustar_plan": _ajustar_plan}
+def _definir_incompatibilidades(fake, p):
+    """Emula public.definir_incompatibilidades: reemplaza todo lo marcado para el ejercicio."""
+    filas = [f for f in fake.db.setdefault("EjercicioIncompatibilidades", []) if f["fk_id_ejercicio"] != p["p_ejercicio"]]
+    filas += [{"fk_id_ejercicio": p["p_ejercicio"], "fk_id_limitacion": i["fk_id_limitacion"], "motivo": i["motivo"],
+               "definido_por": p["p_usuario"]} for i in p["p_items"]]
+    fake.db["EjercicioIncompatibilidades"] = filas
+    return len(p["p_items"])
+
+
+_FUNCIONES_SQL = {"guardar_capsula": _guardar_capsula, "duplicar_capsula": _duplicar_capsula, "ajustar_plan": _ajustar_plan,
+                  "definir_incompatibilidades": _definir_incompatibilidades}
 
 
 def crear_usuario(fake_db, username, password=None, rol="Kinesiologo", nombre="Usuario Prueba",

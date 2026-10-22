@@ -296,3 +296,22 @@ def test_evolucion_observaciones_y_ajuste_del_plan_con_la_app_real(cuentas):
     otro = entrar("otro")
     assert otro.get(f"/paciente/{pid}?pestana=evolucion").status_code == 403
     assert otro.post(f"/paciente/{pid}/observaciones", data={"texto": "x"}).status_code == 403
+
+
+def test_el_administrador_define_una_incompatibilidad_y_el_kinesiologo_recibe_el_aviso_sin_bloqueo(cuentas):
+    admin, kine = entrar("admin"), entrar("kine")
+    silla = uno("Limitaciones", "nombre=eq.Silla de ruedas")["id"]
+    kine.post("/pacientes/nuevo", data={**PACIENTE, "fkIdLimitacion": str(silla)})
+    pid = uno("Pacientes", "nombre_completo=eq.Paciente APP HU30")["id_paciente"]
+    kine.post(f"/paciente/{pid}/rutinas", data=RUTINA)
+    rid = uno("Rutinas", f"fk_id_paciente=eq.{pid}")["id"]
+    ej = servicio("GET", "Ejercicios?select=id&limit=1").json()[0]["id"]
+    try:
+        assert admin.post(f"/editar_ejercicio/{ej}/incompatibilidades", data={f"lim_{silla}": "1", f"motivo_{silla}": "pide ponerse de pie"}).status_code == 302
+        r = kine.post(f"/rutina/{rid}/ejercicios", data={"fkIdEjercicio": str(ej)}, follow_redirects=True)
+        t = r.data.decode()
+        assert "Atención" in t and "pide ponerse de pie" in t and "la decisión es tuya" in t
+        assert len(servicio("GET", f"RutinaEjercicios?fk_id_rutina=eq.{rid}").json()) == 1       # se guardo igual
+        assert kine.post(f"/editar_ejercicio/{ej}/incompatibilidades", data={f"lim_{silla}": "1"}).status_code == 403
+    finally:
+        servicio("DELETE", f"EjercicioIncompatibilidades?fk_id_ejercicio=eq.{ej}")

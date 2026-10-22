@@ -76,6 +76,7 @@ ETIQUETAS = {
     "usuarios.restablecer": "Restablecer contraseña de usuario",
     "ejercicios.listar": "Biblioteca de ejercicios",
     "ejercicios.editar": "Editar ejercicio",
+    "ejercicios.incompatibilidades": "Definir para qué limitaciones no es apto un ejercicio",
     "ejercicios.eliminar": "Eliminar ejercicio",
     "auditoria.listar": "Consultar la auditoría",
 }

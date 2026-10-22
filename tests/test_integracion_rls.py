@@ -336,3 +336,27 @@ def test_ajustar_el_plan_es_atomico_y_no_toca_el_historial(mundo):
     otra = k1.pedir("POST", "rpc/ajustar_plan", json={"p_asignacion": vigente["id"], "p_usuario": mundo["k1"]["id"],
                                                       "p_nombre": "otra HU30", "p_hoy": (hoy + timedelta(days=400)).isoformat()})
     assert otra.status_code >= 400
+
+
+# ----------------------------------------------------------------------------------- incompatibilidades (HU-11)
+def test_las_incompatibilidades_las_define_el_administrador_y_las_lee_cualquier_identidad(mundo):
+    ej, lim = mundo["ejercicio"], mundo["ninguna"]
+    items = [{"fk_id_limitacion": lim, "motivo": "definido por el cliente"}]
+    try:
+        for quien in ("como_k1", "como_p1"):
+            r = mundo[quien].pedir("POST", "rpc/definir_incompatibilidades", json={"p_ejercicio": ej, "p_items": items, "p_usuario": mundo["k1"]["id"]})
+            assert r.status_code in (401, 403), (quien, r.text)                       # solo el administrador
+        assert servicio("GET", f"EjercicioIncompatibilidades?fk_id_ejercicio=eq.{ej}").json() == []
+        r = mundo["como_admin"].pedir("POST", "rpc/definir_incompatibilidades", json={"p_ejercicio": ej, "p_items": items, "p_usuario": mundo["admin"]["id"]})
+        assert r.status_code == 200 and r.json() == 1
+        for quien in ("como_k1", "como_p1", "como_admin"):
+            assert mundo[quien].ver(f"EjercicioIncompatibilidades?fk_id_ejercicio=eq.{ej}")[0]["motivo"] == "definido por el cliente"
+        # nadie con identidad de usuario las escribe directo en la tabla
+        for quien in ("como_k1", "como_admin"):
+            assert denegado(mundo[quien].pedir("POST", "EjercicioIncompatibilidades", json={"fk_id_ejercicio": ej, "fk_id_limitacion": mundo["ninguna"]}))
+        # reemplazo atomico: una lista invalida no borra lo que habia
+        mal = mundo["como_admin"].pedir("POST", "rpc/definir_incompatibilidades", json={"p_ejercicio": ej, "p_items": [{"fk_id_limitacion": 999999}], "p_usuario": mundo["admin"]["id"]})
+        assert mal.status_code >= 400
+        assert len(servicio("GET", f"EjercicioIncompatibilidades?fk_id_ejercicio=eq.{ej}").json()) == 1
+    finally:
+        servicio("DELETE", f"EjercicioIncompatibilidades?fk_id_ejercicio=eq.{ej}")

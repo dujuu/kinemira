@@ -18,6 +18,7 @@ from app.repositories.auditoria import CAMPOS_AUDITORIA, AuditoriaMixin
 from app.repositories.base import RepositorioBase
 from app.repositories.capsulas import CapsulasMixin
 from app.repositories.ejercicios import CAMPOS_EJERCICIO, EjerciciosMixin
+from app.repositories.incompatibilidades import IncompatibilidadesMixin
 from app.repositories.observaciones import ObservacionesMixin
 from app.repositories.pacientes import CAMPOS_PACIENTE, PacientesMixin
 from app.repositories.registros import CAMPOS_REGISTRO, RegistrosMixin
@@ -30,7 +31,8 @@ __all__ = ["Repositorio", "get_repo", "set_repo", "CAMPOS_ASIGNACION", "CAMPOS_A
 
 
 class Repositorio(UsuariosMixin, PacientesMixin, SesionesMixin, RutinasMixin, EjerciciosMixin, CapsulasMixin,
-                  AsignacionesMixin, AccesosMixin, RegistrosMixin, ObservacionesMixin, AuditoriaMixin, RepositorioBase):
+                  AsignacionesMixin, AccesosMixin, RegistrosMixin, ObservacionesMixin, IncompatibilidadesMixin, AuditoriaMixin,
+                  RepositorioBase):
     """Acceso a datos con cliente de Supabase inyectable."""
 
 
