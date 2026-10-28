@@ -1,8 +1,8 @@
 {#
   Layout de las pantallas de la persona mayor (HU-16). Aparte del layout del profesional: sin barra de navegación,
-  sin Bootstrap, solo tokens.css (--px-*) y paciente-app.css.
+  sin Bootstrap, solo tokens.css (--px-*), paciente-app.css y los iconos de Font Awesome (propios, sin CDN).
 
-  Bloques: title, head, body (dentro de <main id="contenido">), scripts.
+  Bloques: title, head, cabecera, body (dentro de <main id="contenido">), scripts.
   Los avisos (flash) se muestran grandes y en lenguaje simple; nunca códigos de error.
 #}
 <!DOCTYPE html>
@@ -14,11 +14,18 @@
     <title>{% block title %}{% endblock %}{% if self.title()|trim %} · {% endif %}{{ brand.nombre }}</title>
     {% if brand.favicon or brand.logo %}<link rel="icon" type="image/png" href="{{ url_for('static', filename=brand.favicon or brand.logo) }}">{% endif %}
     <link rel="stylesheet" href="{{ url_for('static', filename='css/tokens.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='vendor/fontawesome/css/all.min.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/paciente-app.css') }}">
     {% block head %}{% endblock %}
 </head>
 <body class="px">
     <main id="contenido" class="px-main" tabindex="-1">
+        {# La marca va en todas las pantallas; la del ejercicio trae la suya (con «Ejercicio N de M») y la reemplaza. #}
+        {% block cabecera %}
+        <header class="px-cabecera">
+            <span class="px-marca"><span class="px-marca__sello" aria-hidden="true"></span>{{ brand.nombre }}</span>
+        </header>
+        {% endblock %}
         {% with mensajes = get_flashed_messages(with_categories=true) %}
         {% if mensajes %}
         <div role="status" aria-live="polite">

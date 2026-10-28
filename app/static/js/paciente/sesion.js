@@ -8,6 +8,7 @@
   const raiz = document.getElementById("sesion");
   const plan = JSON.parse(raiz.dataset.plan);
   const vista = new K.VistaPaciente(raiz);
+  vista.esqueleto = new K.Esqueleto(document.getElementById("px-esqueleto"), document.getElementById("px-camara"));
 
   const transporte = new K.Transporte({
     video: document.getElementById("px-camara"),
