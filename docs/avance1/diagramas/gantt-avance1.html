@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Carta Gantt de Adult-Trainer</title>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root { --color-paper:#f5f5f5; --color-ink:#2d3142; --color-muted:#4f5d75; --color-accent:#eb6c36;
+      --font-sans:'Geist',system-ui,sans-serif; --font-serif:'Instrument Serif',serif; --font-mono:'Geist Mono',ui-monospace,monospace; }
+    body { font-family:var(--font-sans); background:var(--color-paper); color:var(--color-ink); min-height:100vh; display:flex; align-items:center; justify-content:center; padding:3rem 2rem; }
+    .frame { max-width:1200px; width:100%; }
+    .diagram-container { width:100%; overflow-x:auto; }
+    .eyebrow { font-family:var(--font-mono); font-size:.66rem; font-weight:500; letter-spacing:.18em; text-transform:uppercase; color:var(--color-muted); margin-bottom:.5rem; }
+    h1 { font-family:var(--font-serif); font-size:clamp(1.5rem,2.4vw + .75rem,2rem); font-weight:400; letter-spacing:-.02em; line-height:1.15; margin-bottom:1.5rem; }
+    svg { width:100%; min-width:960px; display:block; }
+    @media print { .diagram-container { overflow-x:visible; } svg { min-width:0; } }
+  </style>
+</head>
+<body>
+  <div class="frame">
+    <p class="eyebrow">Carta Gantt · Proyecto IV</p>
+    <h1>Carta Gantt de Adult-Trainer</h1>
+    <div class="diagram-container">
+      <svg viewBox="0 0 960 600" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="gantt-avance1-title gantt-avance1-desc">
+        <title id="gantt-avance1-title">Carta Gantt de Adult-Trainer</title>
+        <desc id="gantt-avance1-desc">Fase 0 realizada y seis sprints quincenales planificados entre el 17 de agosto y el 14 de diciembre de 2026, con los hitos del ramo.</desc>
+        <defs>
+          <marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#4f5d75"/></marker>
+          <marker id="arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#eb6c36"/></marker>
+          <marker id="arrow-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#2e5aa8"/></marker>
+          <marker id="arrow-open" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polyline points="0 0, 8 3, 0 6" fill="none" stroke="#4f5d75" stroke-width="1.2"/></marker>
+        </defs>
+        <rect width="100%" height="100%" fill="#f5f5f5"/>
+<text x="20" y="30" fill="#7a8399" font-size="8" font-weight="500" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start" letter-spacing="0.14em">CARTA GANTT · PROYECTO IV · 17/08 → 14/12/2026</text>
+<rect x="14" y="80" width="932" height="88" rx="8" fill="rgba(45,49,66,0.02)" stroke="rgba(45,49,66,0.10)" stroke-width="1"/><rect x="24" y="74" width="66" height="12" rx="2" fill="#f5f5f5"/><text x="32" y="83" fill="#7a8399" font-size="8" font-weight="500" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start" letter-spacing="0.14em">REALIZADO</text>
+<rect x="14" y="174" width="932" height="288" rx="8" fill="rgba(45,49,66,0.02)" stroke="rgba(45,49,66,0.10)" stroke-width="1"/><rect x="24" y="168" width="78" height="12" rx="2" fill="#f5f5f5"/><text x="32" y="177" fill="#7a8399" font-size="8" font-weight="500" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start" letter-spacing="0.14em">PLANIFICADO</text>
+<line x1="250" y1="60" x2="250" y2="466" stroke="rgba(45,49,66,0.12)" stroke-width="1"/>
+<text x="254.0" y="56" fill="#4f5d75" font-size="8" font-weight="500" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start" letter-spacing="0.14em">AGO</text>
+<line x1="335" y1="60" x2="335" y2="466" stroke="rgba(45,49,66,0.12)" stroke-width="1"/>
+<text x="339.0" y="56" fill="#4f5d75" font-size="8" font-weight="500" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start" letter-spacing="0.14em">SEP</text>
+<line x1="505" y1="60" x2="505" y2="466" stroke="rgba(45,49,66,0.12)" stroke-width="1"/>
+<text x="509.0" y="56" fill="#4f5d75" font-size="8" font-weight="500" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start" letter-spacing="0.14em">OCT</text>
+<line x1="681" y1="60" x2="681" y2="466" stroke="rgba(45,49,66,0.12)" stroke-width="1"/>
+<text x="684.6666666666667" y="56" fill="#4f5d75" font-size="8" font-weight="500" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start" letter-spacing="0.14em">NOV</text>
+<line x1="851" y1="60" x2="851" y2="466" stroke="rgba(45,49,66,0.12)" stroke-width="1"/>
+<text x="854.6666666666667" y="56" fill="#4f5d75" font-size="8" font-weight="500" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start" letter-spacing="0.14em">DIC</text>
+<text x="269.8333333333333" y="72" fill="#7a8399" font-size="8" font-weight="400" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">1</text>
+<text x="309.5" y="72" fill="#7a8399" font-size="8" font-weight="400" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">2</text>
+<text x="349.1666666666667" y="72" fill="#7a8399" font-size="8" font-weight="400" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">3</text>
+<text x="388.8333333333333" y="72" fill="#7a8399" font-size="8" font-weight="400" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">4</text>
+<text x="428.5" y="72" fill="#7a8399" font-size="8" font-weight="400" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">5</text>
+<text x="468.1666666666667" y="72" fill="#7a8399" font-size="8" font-weight="400" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">6</text>
+<text x="507.8333333333333" y="72" fill="#7a8399" font-size="8" font-weight="400" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">7</text>
+<text x="547.5000000000001" y="72" fill="#7a8399" font-size="8" font-weight="400" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">8</text>
+<text x="587.1666666666667" y="72" fill="#7a8399" font-size="8" font-weight="400" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">9</text>
+<text x="626.8333333333334" y="72" fill="#7a8399" font-size="8" font-weight="400" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">10</text>
+<text x="666.5000000000001" y="72" fill="#7a8399" font-size="8" font-weight="400" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">11</text>
+<text x="706.1666666666667" y="72" fill="#7a8399" font-size="8" font-weight="400" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">12</text>
+<text x="745.8333333333334" y="72" fill="#7a8399" font-size="8" font-weight="400" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">13</text>
+<text x="785.5000000000001" y="72" fill="#7a8399" font-size="8" font-weight="400" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">14</text>
+<text x="825.1666666666667" y="72" fill="#7a8399" font-size="8" font-weight="400" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">15</text>
+<text x="864.8333333333334" y="72" fill="#7a8399" font-size="8" font-weight="400" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">16</text>
+<text x="904.5000000000001" y="72" fill="#7a8399" font-size="8" font-weight="400" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">17</text>
+<line x1="250" y1="78" x2="930" y2="78" stroke="#bfc0c0" stroke-width="1"/>
+<text x="24" y="102" fill="#2d3142" font-size="11" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="start">Fase 0 · Análisis y planificación</text>
+<text x="24" y="115" fill="#7a8399" font-size="9" font-weight="400" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start">levantamiento, alcance, requisitos</text>
+<rect x="250" y="92" width="198" height="24" rx="4" fill="rgba(79,93,117,0.28)" stroke="#4f5d75" stroke-width="1"/>
+<text x="24" y="142" fill="#2d3142" font-size="11" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="start">Documentos, backlog y motor congelado</text>
+<text x="24" y="155" fill="#7a8399" font-size="9" font-weight="400" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start">commits 02/09 → 09/09</text>
+<rect x="341" y="132" width="45" height="24" rx="4" fill="rgba(79,93,117,0.28)" stroke="#4f5d75" stroke-width="1"/>
+<text x="24" y="196" fill="#2d3142" font-size="11" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="start">Sprint 1 · Ciclo de datos</text>
+<text x="24" y="209" fill="#7a8399" font-size="9" font-weight="400" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start">ejercicio prescrito + registro de sesión</text>
+<rect x="448" y="186" width="79" height="24" rx="4" fill="rgba(79,93,117,0.06)" stroke="#4f5d75" stroke-width="1" stroke-dasharray="5,3"/>
+<text x="24" y="236" fill="#2d3142" font-size="11" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="start">Sprint 2 · Cápsulas de entrenamiento</text>
+<text x="24" y="249" fill="#7a8399" font-size="9" font-weight="400" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start">composición, asignación, biblioteca</text>
+<rect x="528" y="226" width="79" height="24" rx="4" fill="rgba(79,93,117,0.06)" stroke="#4f5d75" stroke-width="1" stroke-dasharray="5,3"/>
+<text x="24" y="276" fill="#2d3142" font-size="11" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="start">Sprint 3 · Ejecución autoguiada</text>
+<text x="24" y="289" fill="#7a8399" font-size="9" font-weight="400" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start">acceso y pantalla de la persona mayor</text>
+<rect x="607" y="266" width="79" height="24" rx="4" fill="rgba(79,93,117,0.06)" stroke="#4f5d75" stroke-width="1" stroke-dasharray="5,3"/>
+<text x="24" y="316" fill="#2d3142" font-size="11" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="start">Sprint 4 · Acompañamiento y seguridad</text>
+<text x="24" y="329" fill="#7a8399" font-size="9" font-weight="400" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start">voz, corrección, refuerzo, cuentas</text>
+<rect x="686" y="306" width="79" height="24" rx="4" fill="rgba(79,93,117,0.06)" stroke="#4f5d75" stroke-width="1" stroke-dasharray="5,3"/>
+<text x="24" y="356" fill="#2d3142" font-size="11" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="start">Sprint 5 · Seguimiento clínico</text>
+<text x="24" y="369" fill="#7a8399" font-size="9" font-weight="400" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start">evolución, plan de mejora, canal cifrado</text>
+<rect x="766" y="346" width="79" height="24" rx="4" fill="rgba(79,93,117,0.06)" stroke="#4f5d75" stroke-width="1" stroke-dasharray="5,3"/>
+<text x="24" y="396" fill="#2d3142" font-size="11" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="start">Sprint 6 · Validación y cierre</text>
+<text x="24" y="409" fill="#7a8399" font-size="9" font-weight="400" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start">pruebas, manual, entrega final</text>
+<rect x="845" y="386" width="85" height="24" rx="4" fill="rgba(79,93,117,0.06)" stroke="#4f5d75" stroke-width="1" stroke-dasharray="5,3"/>
+<text x="24" y="436" fill="#2d3142" font-size="11" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="start">Validación con el cliente</text>
+<text x="24" y="449" fill="#7a8399" font-size="9" font-weight="400" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start">pruebas y carta de aprobación</text>
+<rect x="805" y="426" width="45" height="24" rx="4" fill="rgba(235,108,54,0.08)" stroke="#eb6c36" stroke-width="1.4" stroke-dasharray="5,3"/>
+<text x="24" y="484" fill="#2d3142" font-size="11" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="start">Hitos del ramo</text>
+<text x="24" y="497" fill="#7a8399" font-size="9" font-weight="400" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start">clave al pie del gráfico</text>
+<text x="250" y="518" fill="#7a8399" font-size="9" font-weight="400" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start">A1-A3 avances 1 a 3 · P pruebas y presentación · C carta del cliente · IF informe final · F feria</text>
+<polygon points="542,479 549,486 542,493 535,486" fill="#2d3142"/>
+<text x="541.8333333333334" y="506" fill="#4f5d75" font-size="8" font-weight="500" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">A1</text>
+<polygon points="610,479 617,486 610,493 603,486" fill="#2d3142"/>
+<text x="609.8333333333334" y="506" fill="#4f5d75" font-size="8" font-weight="500" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">A2</text>
+<polygon points="729,479 736,486 729,493 722,486" fill="#2d3142"/>
+<text x="728.8333333333334" y="506" fill="#4f5d75" font-size="8" font-weight="500" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">A3</text>
+<polygon points="808,479 815,486 808,493 801,486" fill="#2d3142"/>
+<text x="808.1666666666667" y="506" fill="#4f5d75" font-size="8" font-weight="500" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">P</text>
+<polygon points="848,479 855,486 848,493 841,486" fill="#2d3142"/>
+<text x="847.8333333333334" y="506" fill="#4f5d75" font-size="8" font-weight="500" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">C</text>
+<polygon points="888,479 895,486 888,493 881,486" fill="#2d3142"/>
+<text x="887.5000000000001" y="506" fill="#4f5d75" font-size="8" font-weight="500" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">IF</text>
+<polygon points="927,479 934,486 927,493 920,486" fill="#2d3142"/>
+<text x="927.1666666666667" y="506" fill="#4f5d75" font-size="8" font-weight="500" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">F</text>
+<line x1="502" y1="82" x2="502" y2="472" stroke="#eb6c36" stroke-width="1.2" stroke-dasharray="4,3"/>
+<rect x="476" y="472" width="52" height="14" rx="2" fill="#f5f5f5"/><text x="502.1666666666667" y="483" fill="#eb6c36" font-size="8" font-weight="500" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">HOY 30/09</text><line x1="40" y1="552" x2="920" y2="552" stroke="rgba(45,49,66,0.12)" stroke-width="1"/><rect x="40" y="562" width="16" height="10" rx="2" fill="#ffffff" stroke="#2d3142" stroke-width="1"/><text x="62" y="570" fill="#4f5d75" font-size="9" font-weight="400" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start">Realizado</text><rect x="133.5" y="562" width="16" height="10" rx="2" fill="rgba(45,49,66,0.03)" stroke="#4f5d75" stroke-width="1" stroke-dasharray="4,3"/><text x="155.5" y="570" fill="#4f5d75" font-size="9" font-weight="400" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start">Planificado (aún no ejecutado)</text><rect x="342.5" y="562" width="16" height="10" rx="2" fill="rgba(235,108,54,0.08)" stroke="#eb6c36" stroke-width="1"/><text x="364.5" y="570" fill="#4f5d75" font-size="9" font-weight="400" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start">Validación con el cliente</text><line x1="524.0" y1="567" x2="544.0" y2="567" stroke="#eb6c36" stroke-width="1.2"/><text x="550.0" y="570" fill="#4f5d75" font-size="9" font-weight="400" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start">Hoy</text>
+      </svg>
+    </div>
+  </div>
+</body>
+</html>

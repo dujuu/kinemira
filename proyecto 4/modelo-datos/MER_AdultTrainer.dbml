@@ -1,0 +1,244 @@
+// MER Adult-Trainer - Proyecto 4 ICCI / Universidad de Tarapaca
+// Pegar en https://dbdiagram.io (gratis) o abrir con la extension DBML de VS Code.
+Project adult_trainer {
+  database_type: "PostgreSQL"
+  Note: 'Modelo objetivo de Adult-Trainer: capsulas de entrenamiento, ejecucion autoguiada, registro de sesiones y plan de mejora.'
+}
+
+Table Usuarios {
+  id bigserial [pk, not null]
+  username varchar(60) [not null, note: 'unico']
+  password_hash varchar(255) [not null, note: 'RFN-1: nunca texto plano']
+  rol varchar(20) [not null, note: 'Administrador|Kinesiologo|PersonaMayor']
+  nombre_completo varchar(120) [not null]
+  email varchar(120) [null]
+  mfa_habilitado boolean [not null, note: 'RFN-2: solo rol clinico']
+  mfa_secret varchar(64) [null]
+  activo boolean [not null, note: 'RF-13: baja logica']
+  fecha_creacion timestamptz [not null]
+  Note: 'Cuentas del sistema (RF-1, RF-13, RFN-1, RFN-2)'
+}
+
+Table Bitacora {
+  id bigserial [pk, not null]
+  fk_id_usuario bigint [null]
+  fecha_hora timestamptz [not null]
+  accion varchar(30) [not null]
+  entidad varchar(40) [not null]
+  id_entidad bigint [null]
+  detalle text [null]
+  Note: 'Trazabilidad de cambios (RFN-7)'
+}
+
+Table Reportes {
+  id bigserial [pk, not null]
+  fk_id_paciente bigint [not null]
+  fk_id_usuario_genera bigint [not null]
+  fecha_generacion timestamptz [not null]
+  rango_desde date [not null]
+  rango_hasta date [not null]
+  formato varchar(10) [not null, note: 'PDF|CSV']
+  ruta_archivo text [null]
+  Note: 'Exportacion de progreso (RF-12)'
+}
+
+Table Pacientes {
+  id_paciente bigserial [pk, not null]
+  fk_id_kinesiologo bigint [not null, note: 'kinesiologo tratante']
+  fk_id_usuario bigint [null, note: 'RF-18: cuenta de la persona mayor']
+  nombre_completo varchar(120) [not null]
+  rut varchar(12) [null]
+  fecha_nacimiento date [null]
+  genero varchar(20) [null]
+  peso numeric(5,2) [null]
+  estatura numeric(3,2) [null]
+  telefono_contacto varchar(20) [null]
+  fecha_registro timestamptz [not null]
+  Note: 'Ficha clinica (RF-2)'
+}
+
+Table PacienteLimitacion {
+  fk_id_paciente bigint [pk, not null]
+  fk_id_limitacion bigint [pk, not null]
+  observacion text [null]
+  fecha_registro date [not null]
+  Note: 'N:M paciente-limitacion (RF-3)'
+}
+
+Table Limitaciones {
+  id bigserial [pk, not null]
+  nombre varchar(80) [not null, note: 'unico']
+  descripcion text [null]
+  activo boolean [not null]
+  Note: 'Catalogo ampliable (RF-3)'
+}
+
+Table EjercicioLimitacion {
+  fk_id_ejercicio bigint [pk, not null]
+  fk_id_limitacion bigint [pk, not null]
+  apto boolean [not null, note: 'false = advertir al prescribir']
+  motivo text [null]
+  Note: 'Aptitud ejercicio/limitacion (RF-14)'
+}
+
+Table Ejercicios {
+  id bigserial [pk, not null]
+  fk_id_usuario bigint [null, note: 'quien lo dio de alta']
+  nombre varchar(120) [not null]
+  categoria varchar(20) [not null, note: 'movilidad|fortalecimiento|equilibrio|flexibilidad']
+  tipo varchar(40) [null]
+  dificultad varchar(20) [null]
+  equipamiento varchar(60) [null]
+  grupo_muscular varchar(60) [null]
+  descripcion text [null]
+  link_video text [null]
+  clave_motor_vision varchar(40) [null, note: 'RF-6: enlaza con el motor CV']
+  activo boolean [not null]
+  Note: 'Biblioteca categorizada (RF-4)'
+}
+
+Table Rutinas {
+  id bigserial [pk, not null]
+  fk_id_paciente bigint [not null]
+  titulo varchar(120) [not null]
+  objetivo text [null]
+  duracion varchar(40) [null]
+  notas text [null]
+  Note: 'Rutina del paciente (RF-5)'
+}
+
+Table RutinaEjercicio {
+  id bigserial [pk, not null]
+  fk_id_rutina bigint [not null]
+  fk_id_ejercicio bigint [not null]
+  orden integer [not null]
+  series integer [null]
+  repeticiones integer [null]
+  Note: 'Cierra la brecha: rutinas vacias (RF-5)'
+}
+
+Table Capsulas {
+  id bigserial [pk, not null]
+  fk_id_kinesiologo bigint [not null]
+  nombre varchar(120) [not null]
+  objetivo text [null]
+  descripcion text [null]
+  es_plantilla boolean [not null, note: 'RF-17: reutilizable']
+  fecha_creacion timestamptz [not null]
+  activo boolean [not null]
+  Note: 'Cabecera de la capsula (RF-16)'
+}
+
+Table CapsulaEjercicio {
+  id bigserial [pk, not null]
+  fk_id_capsula bigint [not null]
+  fk_id_ejercicio bigint [not null]
+  orden integer [not null]
+  series integer [not null]
+  repeticiones_objetivo integer [not null]
+  descanso_segundos integer [not null]
+  Note: 'Secuencia ordenada (RF-16)'
+}
+
+Table AsignacionesCapsula {
+  id bigserial [pk, not null]
+  fk_id_capsula bigint [not null]
+  fk_id_paciente bigint [not null]
+  fk_id_kinesiologo bigint [not null]
+  fecha_inicio date [not null]
+  fecha_termino date [null]
+  frecuencia_semanal integer [not null]
+  estado varchar(20) [not null, note: 'vigente|finalizada|suspendida']
+  notas text [null]
+  Note: 'Capsula vigente del paciente (RF-17, RF-18)'
+}
+
+Table Observaciones {
+  id bigserial [pk, not null]
+  fk_id_paciente bigint [not null]
+  fk_id_kinesiologo bigint [not null]
+  fk_id_asignacion bigint [null]
+  fecha timestamptz [not null]
+  tipo varchar(20) [not null, note: 'observacion|ajuste_plan']
+  texto text [not null]
+  Note: 'Plan de mejora (RF-22)'
+}
+
+Table Sesiones {
+  id bigserial [pk, not null]
+  fk_id_paciente bigint [not null]
+  fk_id_asignacion bigint [null]
+  fk_id_rutina bigint [null]
+  modo varchar(15) [not null, note: 'supervisado|autoguiado']
+  fecha_hora_inicio timestamptz [not null]
+  fecha_hora_fin timestamptz [null]
+  estado varchar(20) [not null, note: 'completada|interrumpida']
+  objetivo text [null]
+  evaluacion text [null]
+  comentarios text [null]
+  Note: 'Sesion ejecutada (RF-10, RF-19)'
+}
+
+Table Registros {
+  id bigserial [pk, not null]
+  fk_id_sesion bigint [not null]
+  fk_id_ejercicio bigint [not null]
+  fk_id_capsula_ejercicio bigint [null]
+  serie integer [not null]
+  repeticiones_objetivo integer [null]
+  repeticiones_realizadas integer [not null]
+  repeticiones_validas integer [null]
+  angulo_min numeric(5,2) [null]
+  angulo_max numeric(5,2) [null]
+  rango_movimiento numeric(5,2) [null]
+  velocidad_media numeric(6,3) [null]
+  asimetria numeric(5,2) [null, note: 'izq/der']
+  calidad_promedio numeric(5,2) [null]
+  duracion numeric(7,2) [null]
+  esfuerzo_percibido integer [null]
+  comentarios text [null]
+  Note: 'Metricas por serie (RF-7, RF-10)'
+}
+
+Table Retroalimentaciones {
+  id bigserial [pk, not null]
+  fk_id_registro bigint [not null]
+  tipo varchar(15) [not null, note: 'correccion|refuerzo']
+  codigo_evento varchar(40) [not null, note: 'clave emitida por el motor CV']
+  mensaje text [not null, note: 'RF-21: lenguaje corriente']
+  nro_repeticion integer [null]
+  instante timestamptz [not null]
+  canal varchar(10) [not null, note: 'visual|voz|ambos']
+  Note: 'Correccion y refuerzo (RF-8, RF-20, RF-21)'
+}
+
+// ---- Relaciones ----
+Ref: Bitacora.fk_id_usuario > Usuarios.id
+Ref: Reportes.fk_id_paciente > Pacientes.id_paciente
+Ref: Reportes.fk_id_usuario_genera > Usuarios.id
+Ref: Pacientes.fk_id_kinesiologo > Usuarios.id
+Ref: Pacientes.fk_id_usuario > Usuarios.id
+Ref: PacienteLimitacion.fk_id_paciente > Pacientes.id_paciente
+Ref: PacienteLimitacion.fk_id_limitacion > Limitaciones.id
+Ref: EjercicioLimitacion.fk_id_ejercicio > Ejercicios.id
+Ref: EjercicioLimitacion.fk_id_limitacion > Limitaciones.id
+Ref: Ejercicios.fk_id_usuario > Usuarios.id
+Ref: Rutinas.fk_id_paciente > Pacientes.id_paciente
+Ref: RutinaEjercicio.fk_id_rutina > Rutinas.id
+Ref: RutinaEjercicio.fk_id_ejercicio > Ejercicios.id
+Ref: Capsulas.fk_id_kinesiologo > Usuarios.id
+Ref: CapsulaEjercicio.fk_id_capsula > Capsulas.id
+Ref: CapsulaEjercicio.fk_id_ejercicio > Ejercicios.id
+Ref: AsignacionesCapsula.fk_id_capsula > Capsulas.id
+Ref: AsignacionesCapsula.fk_id_paciente > Pacientes.id_paciente
+Ref: AsignacionesCapsula.fk_id_kinesiologo > Usuarios.id
+Ref: Observaciones.fk_id_paciente > Pacientes.id_paciente
+Ref: Observaciones.fk_id_kinesiologo > Usuarios.id
+Ref: Observaciones.fk_id_asignacion > AsignacionesCapsula.id
+Ref: Sesiones.fk_id_paciente > Pacientes.id_paciente
+Ref: Sesiones.fk_id_asignacion > AsignacionesCapsula.id
+Ref: Sesiones.fk_id_rutina > Rutinas.id
+Ref: Registros.fk_id_sesion > Sesiones.id
+Ref: Registros.fk_id_ejercicio > Ejercicios.id
+Ref: Registros.fk_id_capsula_ejercicio > CapsulaEjercicio.id
+Ref: Retroalimentaciones.fk_id_registro > Registros.id

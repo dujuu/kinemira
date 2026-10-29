@@ -1,0 +1,56 @@
+{
+ "alternativas": {
+  "SEC-01a": 7,
+  "SEC-01b": 3,
+  "SEC-03": 3,
+  "SEC-04": 5,
+  "SEC-05": 3,
+  "SEC-06": 3,
+  "SEC-07": 3,
+  "SEC-08": 7,
+  "SEC-09": 4,
+  "SEC-10": 3,
+  "SEC-11": 3,
+  "SEC-12": 4,
+  "SEC-13": 5
+ },
+ "total_alternativas": 53,
+ "vinculos": {
+  "vinculos": 32,
+  "mensajes": 157,
+  "solo_alt": 0
+ },
+ "rutas_citadas": 20,
+ "rutas_faltantes": [],
+ "esquema": {
+  "tablas": 16,
+  "columnas": 157,
+  "fks": 34,
+  "restricciones": 21,
+  "indices": 23,
+  "funciones": [
+   "auditoria_solo_agregar",
+   "kinemira.capsula_asignada_a_mi",
+   "kinemira.claim",
+   "kinemira.es_admin",
+   "kinemira.es_capsula_propia",
+   "kinemira.es_kinesiologo",
+   "kinemira.paciente_id",
+   "kinemira.puede_gestionar_paciente",
+   "kinemira.puede_gestionar_rutina",
+   "kinemira.puede_ver_paciente",
+   "kinemira.rol",
+   "kinemira.usuario_id",
+   "public.ajustar_plan",
+   "public.definir_incompatibilidades",
+   "public.duplicar_capsula",
+   "public.f_unaccent",
+   "public.guardar_capsula",
+   "public.ultima_actividad_de"
+  ],
+  "disparadores": 5,
+  "politicas": 30
+ },
+ "mensajes_total": 157,
+ "secuencias": 13
+}

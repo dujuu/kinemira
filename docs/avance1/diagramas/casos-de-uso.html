@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Casos de uso de Adult-Trainer</title>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root { --color-paper:#f5f5f5; --color-ink:#2d3142; --color-muted:#4f5d75; --color-accent:#eb6c36;
+      --font-sans:'Geist',system-ui,sans-serif; --font-serif:'Instrument Serif',serif; --font-mono:'Geist Mono',ui-monospace,monospace; }
+    body { font-family:var(--font-sans); background:var(--color-paper); color:var(--color-ink); min-height:100vh; display:flex; align-items:center; justify-content:center; padding:3rem 2rem; }
+    .frame { max-width:1200px; width:100%; }
+    .diagram-container { width:100%; overflow-x:auto; }
+    .eyebrow { font-family:var(--font-mono); font-size:.66rem; font-weight:500; letter-spacing:.18em; text-transform:uppercase; color:var(--color-muted); margin-bottom:.5rem; }
+    h1 { font-family:var(--font-serif); font-size:clamp(1.5rem,2.4vw + .75rem,2rem); font-weight:400; letter-spacing:-.02em; line-height:1.15; margin-bottom:1.5rem; }
+    svg { width:100%; min-width:960px; display:block; }
+    @media print { .diagram-container { overflow-x:visible; } svg { min-width:0; } }
+  </style>
+</head>
+<body>
+  <div class="frame">
+    <p class="eyebrow">Modelo de casos de uso · Adult-Trainer</p>
+    <h1>Casos de uso de Adult-Trainer</h1>
+    <div class="diagram-container">
+      <svg viewBox="0 0 960 700" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="casos-de-uso-title casos-de-uso-desc">
+        <title id="casos-de-uso-title">Casos de uso de Adult-Trainer</title>
+        <desc id="casos-de-uso-desc">Trece casos de uso del sistema con sus tres actores, relaciones include y extend, distinguiendo los ya existentes de los planificados.</desc>
+        <defs>
+          <marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#4f5d75"/></marker>
+          <marker id="arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#eb6c36"/></marker>
+          <marker id="arrow-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#2e5aa8"/></marker>
+          <marker id="arrow-open" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polyline points="0 0, 8 3, 0 6" fill="none" stroke="#4f5d75" stroke-width="1.2"/></marker>
+        </defs>
+        <rect width="100%" height="100%" fill="#f5f5f5"/>
+<text x="30" y="28" fill="#7a8399" font-size="8" font-weight="500" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start" letter-spacing="0.14em">MODELO DE CASOS DE USO · NOTACIÓN UML SOBRE EL TIPO ARCHITECTURE</text>
+<rect x="200" y="50" width="600" height="570" rx="8" fill="rgba(45,49,66,0.02)" stroke="rgba(45,49,66,0.20)" stroke-width="1" stroke-dasharray="4,4"/><rect x="210" y="44" width="134" height="12" rx="2" fill="#f5f5f5"/><text x="218" y="53" fill="#7a8399" font-size="8" font-weight="500" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start" letter-spacing="0.14em">SISTEMA ADULT-TRAINER</text>
+<line x1="104" y1="330" x2="176" y2="330" stroke="#4f5d75" stroke-width="1.2"/>
+<line x1="176" y1="180" x2="176" y2="480" stroke="#4f5d75" stroke-width="1.2"/>
+<line x1="176" y1="180" x2="220" y2="180" stroke="#4f5d75" stroke-width="1.2"/>
+<line x1="176" y1="240" x2="220" y2="240" stroke="#4f5d75" stroke-width="1.2"/>
+<line x1="176" y1="300" x2="220" y2="300" stroke="#4f5d75" stroke-width="1.2"/>
+<line x1="176" y1="360" x2="220" y2="360" stroke="#4f5d75" stroke-width="1.2"/>
+<line x1="176" y1="420" x2="220" y2="420" stroke="#4f5d75" stroke-width="1.2"/>
+<line x1="176" y1="480" x2="220" y2="480" stroke="#4f5d75" stroke-width="1.2"/>
+<line x1="104" y1="570" x2="220" y2="570" stroke="#4f5d75" stroke-width="1.2"/>
+<line x1="876" y1="210" x2="815" y2="210" stroke="#4f5d75" stroke-width="1.2"/>
+<line x1="815" y1="180" x2="815" y2="240" stroke="#4f5d75" stroke-width="1.2"/>
+<line x1="815" y1="180" x2="800" y2="180" stroke="#4f5d75" stroke-width="1.2"/>
+<line x1="815" y1="240" x2="800" y2="240" stroke="#4f5d75" stroke-width="1.2"/>
+<line x1="590" y1="90" x2="540" y2="90" stroke="#4f5d75" stroke-width="1.2" stroke-dasharray="4,3" marker-end="url(#arrow-open)"/>
+<text x="565" y="80" fill="#4f5d75" font-size="8" font-weight="500" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">«extend»</text>
+<line x1="580" y1="360" x2="440" y2="360" stroke="#4f5d75" stroke-width="1.2" stroke-dasharray="4,3" marker-end="url(#arrow-open)"/>
+<text x="510" y="352" fill="#4f5d75" font-size="8" font-weight="500" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">«extend»</text>
+<line x1="330" y1="547" x2="330" y2="503" stroke="#4f5d75" stroke-width="1.2" stroke-dasharray="4,3" marker-end="url(#arrow-open)"/>
+<text x="338" y="528" fill="#4f5d75" font-size="8" font-weight="500" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start">«include»</text>
+<line x1="440" y1="480" x2="580" y2="480" stroke="#4f5d75" stroke-width="1.2" stroke-dasharray="4,3" marker-end="url(#arrow-open)"/>
+<text x="510" y="472" fill="#4f5d75" font-size="8" font-weight="500" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">«include»</text>
+<path d="M440,570 H690 V503" fill="none" stroke="#4f5d75" stroke-width="1.2" stroke-dasharray="4,3" marker-end="url(#arrow-open)"/>
+<text x="560" y="562" fill="#4f5d75" font-size="8" font-weight="500" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">«include»</text>
+<circle cx="90" cy="306" r="8" fill="#f5f5f5" stroke="#2d3142" stroke-width="1.4"/><path d="M90,314 V340 M76,322 H104 M90,340 L78,360 M90,340 L102,360" fill="none" stroke="#2d3142" stroke-width="1.4"/><text x="90" y="378" fill="#2d3142" font-size="11" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Kinesiólogo</text>
+<circle cx="90" cy="546" r="8" fill="#f5f5f5" stroke="#2d3142" stroke-width="1.4"/><path d="M90,554 V580 M76,562 H104 M90,580 L78,600 M90,580 L102,600" fill="none" stroke="#2d3142" stroke-width="1.4"/><text x="90" y="618" fill="#2d3142" font-size="11" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Persona mayor</text>
+<circle cx="890" cy="186" r="8" fill="#f5f5f5" stroke="#2d3142" stroke-width="1.4"/><path d="M890,194 V220 M876,202 H904 M890,220 L878,240 M890,220 L902,240" fill="none" stroke="#2d3142" stroke-width="1.4"/><text x="890" y="258" fill="#2d3142" font-size="11" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Administrador</text>
+<ellipse cx="430" cy="90" rx="100.0" ry="23" fill="#f5f5f5"/><ellipse cx="430" cy="90" rx="100.0" ry="23" fill="#ffffff" stroke="#2d3142" stroke-width="1"/><text x="430" y="86" fill="#7a8399" font-size="8" font-weight="500" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.12em">CU-01 · todos los actores</text><text x="430" y="102" fill="#2d3142" font-size="11" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Autenticarse</text>
+<ellipse cx="690" cy="90" rx="110.0" ry="23" fill="#f5f5f5"/><ellipse cx="690" cy="90" rx="110.0" ry="23" fill="#ffffff" stroke="#4f5d75" stroke-width="1" stroke-dasharray="5,3"/><text x="690" y="86" fill="#7a8399" font-size="8" font-weight="500" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.12em">CU-02</text><text x="690" y="102" fill="#2d3142" font-size="11" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Verificar segundo factor</text>
+<ellipse cx="330" cy="180" rx="110.0" ry="23" fill="#f5f5f5"/><ellipse cx="330" cy="180" rx="110.0" ry="23" fill="#ffffff" stroke="#2d3142" stroke-width="1"/><text x="330" y="176" fill="#7a8399" font-size="8" font-weight="500" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.12em">CU-03</text><text x="330" y="192" fill="#2d3142" font-size="11" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Gestionar pacientes</text>
+<ellipse cx="330" cy="240" rx="110.0" ry="23" fill="#f5f5f5"/><ellipse cx="330" cy="240" rx="110.0" ry="23" fill="#ffffff" stroke="#4f5d75" stroke-width="1" stroke-dasharray="5,3"/><text x="330" y="236" fill="#7a8399" font-size="8" font-weight="500" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.12em">CU-05</text><text x="330" y="252" fill="#2d3142" font-size="11" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Componer cápsula</text>
+<ellipse cx="330" cy="300" rx="110.0" ry="23" fill="#f5f5f5"/><ellipse cx="330" cy="300" rx="110.0" ry="23" fill="#ffffff" stroke="#4f5d75" stroke-width="1" stroke-dasharray="5,3"/><text x="330" y="296" fill="#7a8399" font-size="8" font-weight="500" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.12em">CU-06</text><text x="330" y="312" fill="#2d3142" font-size="11" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Asignar cápsula a paciente</text>
+<ellipse cx="330" cy="360" rx="110.0" ry="23" fill="#f5f5f5"/><ellipse cx="330" cy="360" rx="110.0" ry="23" fill="#ffffff" stroke="#4f5d75" stroke-width="1" stroke-dasharray="5,3"/><text x="330" y="356" fill="#7a8399" font-size="8" font-weight="500" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.12em">CU-10</text><text x="330" y="372" fill="#2d3142" font-size="11" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Consultar evolución</text>
+<ellipse cx="330" cy="420" rx="110.0" ry="23" fill="#f5f5f5"/><ellipse cx="330" cy="420" rx="110.0" ry="23" fill="#ffffff" stroke="#4f5d75" stroke-width="1" stroke-dasharray="5,3"/><text x="330" y="416" fill="#7a8399" font-size="8" font-weight="500" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.12em">CU-12</text><text x="330" y="432" fill="#2d3142" font-size="11" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Registrar observaciones y plan</text>
+<ellipse cx="330" cy="480" rx="110.0" ry="23" fill="#f5f5f5"/><ellipse cx="330" cy="480" rx="110.0" ry="23" fill="#ffffff" stroke="#2d3142" stroke-width="1"/><text x="330" y="476" fill="#7a8399" font-size="8" font-weight="500" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.12em">CU-08</text><text x="330" y="492" fill="#2d3142" font-size="11" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Evaluar ejercicio por cámara</text>
+<ellipse cx="330" cy="570" rx="110.0" ry="23" fill="#f5f5f5"/><ellipse cx="330" cy="570" rx="110.0" ry="23" fill="rgba(235,108,54,0.08)" stroke="#eb6c36" stroke-width="1.4" stroke-dasharray="5,3"/><text x="330" y="566" fill="#7a8399" font-size="8" font-weight="500" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.12em">CU-07</text><text x="330" y="582" fill="#2d3142" font-size="11" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Ejecutar cápsula autoguiada</text>
+<ellipse cx="690" cy="180" rx="110.0" ry="23" fill="#f5f5f5"/><ellipse cx="690" cy="180" rx="110.0" ry="23" fill="#ffffff" stroke="#2d3142" stroke-width="1"/><text x="690" y="176" fill="#7a8399" font-size="8" font-weight="500" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.12em">CU-04</text><text x="690" y="192" fill="#2d3142" font-size="11" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Gestionar ejercicios</text>
+<ellipse cx="690" cy="240" rx="110.0" ry="23" fill="#f5f5f5"/><ellipse cx="690" cy="240" rx="110.0" ry="23" fill="#ffffff" stroke="#4f5d75" stroke-width="1" stroke-dasharray="5,3"/><text x="690" y="236" fill="#7a8399" font-size="8" font-weight="500" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.12em">CU-13</text><text x="690" y="252" fill="#2d3142" font-size="11" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Gestionar cuentas</text>
+<ellipse cx="690" cy="360" rx="110.0" ry="23" fill="#f5f5f5"/><ellipse cx="690" cy="360" rx="110.0" ry="23" fill="#ffffff" stroke="#4f5d75" stroke-width="1" stroke-dasharray="5,3"/><text x="690" y="356" fill="#7a8399" font-size="8" font-weight="500" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.12em">CU-11</text><text x="690" y="372" fill="#2d3142" font-size="11" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Exportar reporte de progreso</text>
+<ellipse cx="690" cy="480" rx="110.0" ry="23" fill="#f5f5f5"/><ellipse cx="690" cy="480" rx="110.0" ry="23" fill="#ffffff" stroke="#4f5d75" stroke-width="1" stroke-dasharray="5,3"/><text x="690" y="476" fill="#7a8399" font-size="8" font-weight="500" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.12em">CU-09</text><text x="690" y="492" fill="#2d3142" font-size="11" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Registrar sesión</text><line x1="40" y1="652" x2="920" y2="652" stroke="rgba(45,49,66,0.12)" stroke-width="1"/><rect x="40" y="662" width="16" height="10" rx="2" fill="#ffffff" stroke="#2d3142" stroke-width="1"/><text x="62" y="670" fill="#4f5d75" font-size="9" font-weight="400" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start">Existe en el sistema actual</text><rect x="232.5" y="662" width="16" height="10" rx="2" fill="rgba(45,49,66,0.03)" stroke="#4f5d75" stroke-width="1" stroke-dasharray="4,3"/><text x="254.5" y="670" fill="#4f5d75" font-size="9" font-weight="400" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start">Planificado</text><rect x="337.0" y="662" width="16" height="10" rx="2" fill="rgba(235,108,54,0.08)" stroke="#eb6c36" stroke-width="1"/><text x="359.0" y="670" fill="#4f5d75" font-size="9" font-weight="400" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start">Caso de uso central</text><line x1="485.5" y1="667" x2="505.5" y2="667" stroke="#4f5d75" stroke-width="1.2" stroke-dasharray="4,3"/><text x="511.5" y="670" fill="#4f5d75" font-size="9" font-weight="400" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start">include / extend</text>
+      </svg>
+    </div>
+  </div>
+</body>
+</html>

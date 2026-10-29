@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kinemira · Informe de Avance 1</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Familjen+Grotesk:wght@400;500;600&family=Martian+Mono:wght@300;400&display=swap" rel="stylesheet">
+<style>
+/* ===========================================
+   THEME — cambia aquí colores y tipografías
+   =========================================== */
+:root {
+  --stage-bg: #050f10;
+  --slide-bg: #0C2324;
+  --ink: #EFE9DA;          /* texto principal */
+  --ink-soft: #C9D6CF;     /* texto secundario */
+  --ink-mute: #8FB0A8;     /* etiquetas */
+  --line: #2d5a58;         /* trazos finos */
+  --line-hi: #4f8580;
+  --accent: #FF6B3D;       /* el ángulo medido */
+  --paper: #EFE9DA;        /* fondo de figuras */
+  --font-display: 'Instrument Serif', serif;
+  --font-body: 'Familjen Grotesk', sans-serif;
+  --font-mono: 'Martian Mono', monospace;
+  --ease: cubic-bezier(0.16, 1, 0.3, 1);
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+/* ===========================================
+   FIXED 16:9 STAGE: MANDATORY BASE STYLES
+   =========================================== */
+html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background: var(--stage-bg, #000); }
+.deck-viewport { position: fixed; inset: 0; overflow: hidden; background: var(--stage-bg, #000); }
+.deck-stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; overflow: hidden; transform-origin: 0 0; background: var(--slide-bg, #fff); }
+.slide { position: absolute; inset: 0; width: 1920px; height: 1080px; overflow: hidden; display: block; visibility: hidden; opacity: 0; pointer-events: none; background: var(--slide-bg, #fff); }
+.slide.active, .slide.visible { visibility: visible; opacity: 1; pointer-events: auto; z-index: 1; }
+img, video, canvas, svg { max-width: 100%; max-height: 100%; }
+.deck-controls { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 1000; }
+@media print {
+  html, body { width: 1920px; height: auto; overflow: visible; background: #fff; }
+  .deck-viewport { position: static; overflow: visible; background: #fff; }
+  .deck-stage { position: static; width: auto; height: auto; transform: none !important; background: none; }
+  .slide { position: relative; display: block !important; visibility: visible !important; opacity: 1 !important; pointer-events: auto !important; width: 1920px; height: 1080px; break-after: page; page-break-after: always; }
+  .slide:last-child { break-after: auto; page-break-after: auto; }
+  .deck-controls, .progress, .edit-hotzone, .edit-toggle { display: none !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.2s !important; }
+}
+
+/* ===========================================
+   SLIDE FURNITURE — fondo, kicker, contador
+   =========================================== */
+.slide { color: var(--ink); font-family: var(--font-body); background: radial-gradient(1300px 950px at 85% 100%, #14393a 0%, var(--slide-bg) 58%, #081A1B 100%); }
+.arc-bg { position: absolute; right: -380px; bottom: -380px; width: 1000px; height: 1000px; opacity: .55; pointer-events: none; }
+.in { position: absolute; inset: 0; padding: 84px 120px 70px; }
+.kicker { font: 300 22px var(--font-mono); letter-spacing: 3px; text-transform: uppercase; color: var(--ink-mute); }
+.kicker b { color: var(--accent); font-weight: 400; margin-right: 14px; }
+.count { position: absolute; right: 120px; top: 84px; font: 300 22px var(--font-mono); letter-spacing: 3px; color: var(--ink-mute); }
+h2 { font: 400 100px/1.02 var(--font-display); letter-spacing: -2px; margin-top: 30px; max-width: 1500px; }
+h2 em { color: var(--accent); font-style: italic; }
+.lead { font-size: 46px; line-height: 1.35; color: var(--ink-soft); max-width: 1300px; }
+.mono { font: 300 24px var(--font-mono); letter-spacing: 2px; color: var(--ink-mute); text-transform: uppercase; }
+
+/* ===========================================
+   ANIMACIÓN DE ENTRADA (.reveal)
+   =========================================== */
+.reveal { opacity: 0; transform: translateY(34px); transition: opacity .8s var(--ease), transform .8s var(--ease); transition-delay: calc(var(--d, 0) * 0.09s); }
+.slide.visible .reveal { opacity: 1; transform: none; }
+
+/* ===========================================
+   COMPONENTES
+   =========================================== */
+.cols { display: grid; gap: 40px; }
+.c3 { grid-template-columns: repeat(3, 1fr); }
+.c2 { grid-template-columns: 1fr 1fr; }
+.card { border-top: 2px solid var(--line-hi); padding-top: 26px; }
+.card .t { font: 400 66px/1.05 var(--font-display); margin: 14px 0 16px; }
+.card p { font-size: 38px; line-height: 1.35; color: var(--ink-soft); }
+.card.hot { border-top-color: var(--accent); }
+.fig { background: var(--paper); border-radius: 10px; display: flex; align-items: center; justify-content: center; padding: 18px; overflow: hidden; }
+.fig img { max-width: 100%; max-height: 100%; object-fit: contain; display: block; }
+.shot { border-radius: 8px; overflow: hidden; border: 1px solid var(--line-hi); background: #000; }
+.shot img { display: block; width: 100%; height: auto; max-height: none; }
+.cap { font-size: 28px; color: var(--ink-soft); margin-top: 14px; line-height: 1.3; }
+.list { list-style: none; }
+.list li { font-size: 40px; line-height: 1.3; color: var(--ink-soft); padding: 15px 0; border-bottom: 1px solid var(--line); display: flex; gap: 22px; }
+.list li i { font: 300 24px var(--font-mono); color: var(--accent); font-style: normal; min-width: 44px; padding-top: 8px; }
+.pill { display: inline-block; font: 300 22px var(--font-mono); letter-spacing: 1px; text-transform: uppercase; padding: 6px 14px; border: 1px solid var(--line-hi); border-radius: 100px; color: var(--ink-soft); }
+.pill.ok { border-color: var(--accent); color: var(--accent); }
+.big { font: 400 190px/0.9 var(--font-display); color: var(--accent); }
+.rowline { display: grid; grid-template-columns: 170px 1fr auto; align-items: baseline; gap: 20px; padding: 14px 0; border-bottom: 1px solid var(--line); font-size: 34px; }
+.rowline span:first-child { font: 300 22px var(--font-mono); color: var(--ink-mute); }
+
+/* ===========================================
+   EDICIÓN EN LÍNEA (tecla E / esquina superior izquierda)
+   =========================================== */
+.edit-hotzone { position: fixed; top: 0; left: 0; width: 80px; height: 80px; z-index: 10000; }
+.edit-toggle { position: fixed; top: 14px; left: 14px; z-index: 10001; font: 400 14px var(--font-mono); padding: 8px 12px; border-radius: 6px; border: 1px solid var(--line-hi); background: #0C2324; color: var(--ink); opacity: 0; pointer-events: none; transition: opacity .3s; cursor: pointer; }
+.edit-toggle.show, .edit-toggle.active { opacity: 1; pointer-events: auto; }
+.editing [contenteditable="true"] { outline: 1px dashed var(--accent); outline-offset: 4px; }
+.progress { position: fixed; left: 0; bottom: 0; height: 3px; background: var(--accent); width: 0; transition: width .4s var(--ease); z-index: 900; }
+</style>
+</head>
+<body>
+<div class="deck-viewport">
+<main class="deck-stage" id="deckStage">
+
+<!-- ================= 01 · PORTADA ================= -->
+<section class="slide active" data-title="Portada">
+  <svg class="arc-bg" viewBox="0 0 1000 1000" fill="none" aria-hidden="true"></svg>
+  <svg viewBox="0 0 1920 1080" style="position:absolute;inset:0;max-width:none;max-height:none;width:1920px;height:1080px" fill="none" aria-hidden="true">
+    <g stroke="#2d5a58"><circle cx="1400" cy="640" r="200"/><circle cx="1400" cy="640" r="320"/><circle cx="1400" cy="640" r="440"/></g>
+    <g stroke="#4f8580" stroke-width="2" class="ticks" data-cx="1400" data-cy="640" data-r="440"></g>
+    <path d="M1400 640 L1400 200 M1400 640 L1810 480" stroke="#FF6B3D" stroke-width="3"/>
+    <path d="M1400 360 A280 280 0 0 1 1660 535" stroke="#FF6B3D" stroke-width="3"/>
+    <circle cx="1400" cy="200" r="12" fill="#EFE9DA"/><circle cx="1400" cy="640" r="16" fill="#FF6B3D"/><circle cx="1810" cy="480" r="12" fill="#EFE9DA"/>
+    <text x="1660" y="400" fill="#FF6B3D" font-family="Martian Mono" font-size="34">68°</text>
+  </svg>
+  <div class="in">
+    <div class="kicker reveal" style="--d:0">Proyecto IV · Informe de Avance 1</div>
+    <h1 class="reveal" style="--d:1;font:400 290px/1 var(--font-display);letter-spacing:-6px;position:absolute;left:112px;top:290px">Kinemira</h1>
+    <p class="reveal" style="--d:3;position:absolute;left:124px;top:640px;width:900px;font-size:50px;line-height:1.25;color:var(--ink-soft)">Evaluación automática del ejercicio terapéutico mediante visión computacional</p>
+    <div class="mono reveal" style="--d:5;position:absolute;left:124px;top:930px">Juan Meneses · Andrea Navia · Universidad de Tarapacá · Octubre 2026</div>
+  </div>
+</section>
+
+<!-- ================= 02 · CLIENTE ================= -->
+<section class="slide" data-title="Cliente">
+  <svg class="arc-bg" viewBox="0 0 1000 1000" fill="none"></svg>
+  <div class="in">
+    <div class="kicker reveal"><b>01</b>Contexto</div><div class="count"></div>
+    <h2 class="reveal" style="--d:1">Un cliente real y un kinesiólogo <em>como contraparte</em></h2>
+    <div class="cols c3" style="margin-top:130px">
+      <div class="card reveal" style="--d:3"><span class="mono">Cliente</span><div class="t">Hogar de Cristo</div><p>Contraparte: Rodrigo Romo, kinesiólogo. Firmó los requisitos.</p></div>
+      <div class="card reveal" style="--d:4"><span class="mono">Foco</span><div class="t">Prevenir la pérdida de funcionalidad</div><p>Caídas, dismovilidad, atrofia muscular y úlceras.</p></div>
+      <div class="card hot reveal" style="--d:5"><span class="mono">Encargo</span><div class="t">Del prototipo al ciclo clínico</div><p>Extender el sistema de 2023: cápsulas, voz, refuerzo y seguimiento.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 03 · PROBLEMA ================= -->
+<section class="slide" data-title="Problema">
+  <svg class="arc-bg" viewBox="0 0 1000 1000" fill="none"></svg>
+  <div class="in">
+    <div class="kicker reveal"><b>02</b>Problema</div><div class="count"></div>
+    <h2 class="reveal" style="--d:1;font-size:132px;margin-top:70px;max-width:1500px">La indicación clínica existe. <em>La supervisión no alcanza.</em></h2>
+    <p class="lead reveal" style="--d:3;margin-top:70px">Entre una sesión y la siguiente, nadie sabe si la persona ejercitó, cuánto, ni cómo.</p>
+    <div class="reveal" style="--d:5;margin-top:90px;display:flex;gap:22px;flex-wrap:wrap;font-size:26px">
+      <span class="pill">Resultados que no se guardan</span><span class="pill">Ejercicio que no viene de la rutina</span><span class="pill">Sin cápsulas</span><span class="pill">Persona mayor sin acceso</span>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 04 · ALTERNATIVAS ================= -->
+<section class="slide" data-title="Solución">
+  <svg class="arc-bg" viewBox="0 0 1000 1000" fill="none"></svg>
+  <div class="in">
+    <div class="kicker reveal"><b>03</b>Solución</div><div class="count"></div>
+    <h2 class="reveal" style="--d:1">Tres alternativas, <em>una elegida</em></h2>
+    <div class="cols c3" style="margin-top:130px">
+      <div class="card hot reveal" style="--d:3"><span class="pill ok">Elegida</span><div class="t">A · Extender el sistema</div><p>Reutiliza el motor verificado. Cabe en 17 semanas.</p></div>
+      <div class="card reveal" style="--d:4"><span class="mono">Descartada</span><div class="t">B · Reescribir desde cero</div><p>Repite trabajo ya verificado y no cabe con margen.</p></div>
+      <div class="card reveal" style="--d:5"><span class="mono">Descartada</span><div class="t">C · Seguimiento manual</div><p>No observa la ejecución: depende de la memoria del paciente.</p></div>
+    </div>
+    <p class="mono reveal" style="--d:6;position:absolute;left:120px;bottom:90px">Sensores y dispositivos vestibles: fuera, el cliente exige cámara web común</p>
+  </div>
+</section>
+
+<!-- ================= 05 · OBJETIVOS ================= -->
+<section class="slide" data-title="Objetivos">
+  <svg class="arc-bg" viewBox="0 0 1000 1000" fill="none"></svg>
+  <div class="in">
+    <div class="kicker reveal"><b>04</b>Objetivos</div><div class="count"></div>
+    <p class="reveal" style="--d:1;margin-top:34px;font:400 70px/1.15 var(--font-display);max-width:1650px">Entre el 17 de agosto y el 14 de diciembre de 2026, que personas mayores ejecuten <em style="color:var(--accent)">cápsulas autoguiadas</em> evaluadas por visión computacional, y que el kinesiólogo las prescriba y haga seguimiento.</p>
+    <div class="cols c2" style="margin-top:90px;gap:80px">
+      <ul class="list">
+        <li class="reveal" style="--d:3"><i>OE1</i>Cerrar el ciclo de datos y guardar cada sesión</li>
+        <li class="reveal" style="--d:4"><i>OE2</i>Cápsulas: componer, asignar y buscar</li>
+        <li class="reveal" style="--d:5"><i>OE3</i>Acceso y ejecución autoguiada</li>
+        <li class="reveal" style="--d:6"><i>OE4</i>Voz, corrección y refuerzo positivo</li>
+      </ul>
+      <ul class="list">
+        <li class="reveal" style="--d:4"><i>OE5</i>Datos protegidos: cifrado, segundo factor, roles</li>
+        <li class="reveal" style="--d:5"><i>OE6</i>Seguimiento clínico y reporte exportable</li>
+        <li class="reveal" style="--d:6"><i>OE7</i>Validar con el cliente y entregar</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 06 · ALCANCE ================= -->
+<section class="slide" data-title="Alcance">
+  <svg class="arc-bg" viewBox="0 0 1000 1000" fill="none"></svg>
+  <div class="in">
+    <div class="kicker reveal"><b>04</b>Alcance</div><div class="count"></div>
+    <h2 class="reveal" style="--d:1">Qué entra y <em>qué queda fuera</em></h2>
+    <div class="cols c2" style="margin-top:120px;gap:100px">
+      <div class="card hot reveal" style="--d:3"><span class="mono">Incluye</span>
+        <ul class="list" style="margin-top:10px"><li>Pacientes, biblioteca y cápsulas</li><li>Ejecución autoguiada por la persona mayor</li><li>Evaluación por cámara con voz y refuerzo</li><li>Registro, evolución y plan de mejora</li></ul></div>
+      <div class="card reveal" style="--d:4"><span class="mono">No incluye</span>
+        <ul class="list" style="margin-top:10px"><li>Modificar el motor de visión</li><li>Sensores o hardware adicional</li><li>Aplicación móvil nativa</li><li>Servidor de alojamiento remoto</li></ul></div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 07 · SCRUM ================= -->
+<section class="slide" data-title="Metodología">
+  <svg class="arc-bg" viewBox="0 0 1000 1000" fill="none"></svg>
+  <div class="in">
+    <div class="kicker reveal"><b>05</b>Metodología</div><div class="count"></div>
+    <h2 class="reveal" style="--d:1">Scrum, con <em>seis sprints</em></h2>
+    <div class="cols c3" style="margin-top:90px">
+      <div class="card reveal" style="--d:2"><span class="mono">Product Owner</span><div class="t">Andrea Navia</div><p>Voz del cliente y backlog en Jira.</p></div>
+      <div class="card reveal" style="--d:3"><span class="mono">Scrum Master</span><div class="t">Juan Meneses</div><p>Ceremonias y alineación con Redmine.</p></div>
+      <div class="card reveal" style="--d:4"><span class="mono">Desarrollo</span><div class="t">Andrea y Juan</div><p>44 historias, 174 puntos.</p></div>
+    </div>
+    <div class="reveal" style="--d:6;margin-top:120px;display:grid;grid-template-columns:repeat(6,1fr);gap:16px">
+      <div style="border-top:2px solid var(--accent);padding-top:12px"><div class="mono">S1 · 28 pts</div><div style="font-size:30px;margin-top:6px">Ciclo de datos</div></div>
+      <div style="border-top:2px solid var(--line-hi);padding-top:12px"><div class="mono">S2 · 31 pts</div><div style="font-size:30px;margin-top:6px">Cápsulas</div></div>
+      <div style="border-top:2px solid var(--line-hi);padding-top:12px"><div class="mono">S3 · 31 pts</div><div style="font-size:30px;margin-top:6px">Autoguiado</div></div>
+      <div style="border-top:2px solid var(--line-hi);padding-top:12px"><div class="mono">S4 · 31 pts</div><div style="font-size:30px;margin-top:6px">Voz y seguridad</div></div>
+      <div style="border-top:2px solid var(--line-hi);padding-top:12px"><div class="mono">S5 · 28 pts</div><div style="font-size:30px;margin-top:6px">Seguimiento</div></div>
+      <div style="border-top:2px solid var(--line-hi);padding-top:12px"><div class="mono">S6 · 25 pts</div><div style="font-size:30px;margin-top:6px">Validación</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 08 · GANTT ================= -->
+<section class="slide" data-title="Carta Gantt">
+  <svg class="arc-bg" viewBox="0 0 1000 1000" fill="none"></svg>
+  <div class="in">
+    <div class="kicker reveal"><b>05</b>Planificación</div><div class="count"></div>
+    <h2 class="reveal" style="--d:1;font-size:84px">Carta Gantt: 17 de agosto al 14 de diciembre</h2>
+    <div style="display:grid;grid-template-columns:860px 1fr;gap:80px;margin-top:30px">
+      <div class="fig reveal" style="--d:2;height:730px"><img src="assets/gantt.png" alt="Carta Gantt"></div>
+      <div class="reveal" style="--d:3;padding-top:20px">
+        <span class="mono">Hitos del ramo</span>
+        <div class="rowline"><span>19/10</span><span>Informe de Avance 2</span><span></span></div>
+        <div class="rowline"><span>09/11</span><span>Informe de Avance 3</span><span></span></div>
+        <div class="rowline"><span>23/11</span><span>Presentación y pruebas</span><span></span></div>
+        <div class="rowline"><span>30/11</span><span>Carta de aprobación</span><span></span></div>
+        <div class="rowline"><span>07/12</span><span>Informe final</span><span></span></div>
+        <div class="rowline"><span>14/12</span><span>Feria de proyecto</span><span></span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 09 · REQUISITOS ================= -->
+<section class="slide" data-title="Requisitos">
+  <svg class="arc-bg" viewBox="0 0 1000 1000" fill="none"></svg>
+  <div class="in">
+    <div class="kicker reveal"><b>06</b>Requisitos</div><div class="count"></div>
+    <h2 class="reveal" style="--d:1">Requisitos y <em>cinco subsistemas</em></h2>
+    <div style="display:grid;grid-template-columns:760px 1fr;gap:100px;margin-top:90px">
+      <div>
+        <div class="reveal" style="--d:2;display:flex;align-items:baseline;gap:26px"><span class="big" style="font-size:150px">10</span><span style="font-size:34px;color:var(--ink-soft)">requisitos de alto nivel</span></div>
+        <div class="reveal" style="--d:3;display:flex;align-items:baseline;gap:26px"><span class="big" style="font-size:150px;color:var(--ink)">22</span><span style="font-size:34px;color:var(--ink-soft)">requisitos funcionales</span></div>
+        <div class="reveal" style="--d:4;display:flex;align-items:baseline;gap:26px"><span class="big" style="font-size:150px;color:var(--ink)">10</span><span style="font-size:34px;color:var(--ink-soft)">requisitos no funcionales</span></div>
+      </div>
+      <div class="reveal" style="--d:3;padding-top:10px">
+        <div class="rowline"><span>SS-01</span><span>Cuentas y acceso</span><span class="pill">Parcial</span></div>
+        <div class="rowline"><span>SS-02</span><span>Gestión clínica</span><span class="pill">Parcial</span></div>
+        <div class="rowline"><span>SS-03</span><span>Evaluación por visión</span><span class="pill ok">Implementado</span></div>
+        <div class="rowline"><span>SS-04</span><span>Acompañamiento</span><span class="pill">Por construir</span></div>
+        <div class="rowline"><span>SS-05</span><span>Seguimiento y reportes</span><span class="pill">Planificado</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 10 · CONTEXTO + SUBSISTEMAS ================= -->
+<section class="slide" data-title="Modelo de contexto">
+  <svg class="arc-bg" viewBox="0 0 1000 1000" fill="none"></svg>
+  <div class="in">
+    <div class="kicker reveal"><b>07</b>Modelo de contexto</div><div class="count"></div>
+    <h2 class="reveal" style="--d:1;font-size:84px">El sistema, su entorno y sus subsistemas</h2>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:40px;margin-top:40px">
+      <div class="reveal" style="--d:2"><div class="fig" style="height:640px"><img src="assets/contexto.png" alt="Contexto nivel 0"></div><p class="cap">Nivel 0: tres actores y la cámara como entorno.</p></div>
+      <div class="reveal" style="--d:3"><div class="fig" style="height:640px"><img src="assets/subsistemas.png" alt="Subsistemas nivel 1"></div><p class="cap">Nivel 1: cinco subsistemas sobre una base de datos común.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 11 · CASOS DE USO ================= -->
+<section class="slide" data-title="Casos de uso">
+  <svg class="arc-bg" viewBox="0 0 1000 1000" fill="none"></svg>
+  <div class="in">
+    <div class="kicker reveal"><b>08</b>Casos de uso</div><div class="count"></div>
+    <h2 class="reveal" style="--d:1;font-size:84px">13 casos de uso, <em>tres actores</em></h2>
+    <div style="display:grid;grid-template-columns:900px 1fr;gap:80px;margin-top:20px">
+      <div class="fig reveal" style="--d:2;height:760px"><img src="assets/casos.png" alt="Diagrama de casos de uso"></div>
+      <div class="reveal" style="--d:3;padding-top:30px">
+        <div class="card hot"><span class="mono">El caso central</span><div class="t">CU-07 Ejecutar cápsula autoguiada</div><p>Incluye evaluar por cámara y registrar la sesión.</p></div>
+        <div class="card" style="margin-top:44px"><span class="mono">Kinesiólogo y administrador</span><p style="margin-top:12px">Prescribir, hacer seguimiento y gestionar cuentas.</p></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 12 · SECUENCIAS ================= -->
+<section class="slide" data-title="Secuencias">
+  <svg class="arc-bg" viewBox="0 0 1000 1000" fill="none"></svg>
+  <div class="in">
+    <div class="kicker reveal"><b>09</b>Diagramas</div><div class="count"></div>
+    <h2 class="reveal" style="--d:1;font-size:84px">Secuencia: del cuadro de video al registro</h2>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:40px;margin-top:30px">
+      <div class="reveal" style="--d:2"><div class="fig" style="height:640px"><img src="assets/sec1.png" alt="Secuencia evaluación"></div><p class="cap">Evaluación por cámara: ya implementada.</p></div>
+      <div class="reveal" style="--d:3"><div class="fig" style="height:640px"><img src="assets/sec2.png" alt="Secuencia autoguiada"></div><p class="cap">Ejecución autoguiada: planificada.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 13 · ESTADOS ================= -->
+<section class="slide" data-title="Estados">
+  <svg class="arc-bg" viewBox="0 0 1000 1000" fill="none"></svg>
+  <div class="in">
+    <div class="kicker reveal"><b>09</b>Diagramas</div><div class="count"></div>
+    <h2 class="reveal" style="--d:1;font-size:84px">Estados de la sesión y de la cápsula</h2>
+    <div style="display:grid;grid-template-columns:1050px 1fr;gap:50px;margin-top:40px">
+      <div class="reveal" style="--d:2"><div class="fig" style="height:620px"><img src="assets/est1.png" alt="Estados de la sesión"></div><p class="cap">Solo cuenta en «contando»; perder a la persona conserva el contador.</p></div>
+      <div class="reveal" style="--d:3"><div class="fig" style="height:300px"><img src="assets/est2.png" alt="Estados de la cápsula"></div><p class="cap">Cápsula: creada, asignada, vigente, vencida. Propuesta por validar con el cliente.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 14 · DESPLIEGUE ================= -->
+<section class="slide" data-title="Despliegue">
+  <svg class="arc-bg" viewBox="0 0 1000 1000" fill="none"></svg>
+  <div class="in">
+    <div class="kicker reveal"><b>09</b>Despliegue</div><div class="count"></div>
+    <h2 class="reveal" style="--d:1;font-size:84px">Hoy todo corre en el <em>computador del cliente</em></h2>
+    <div style="display:grid;grid-template-columns:1000px 1fr;gap:70px;margin-top:30px">
+      <div class="fig reveal" style="--d:2;height:700px"><img src="assets/despliegue.png" alt="Diagrama de despliegue"></div>
+      <div class="reveal" style="--d:3;padding-top:20px">
+        <div class="card"><span class="mono">Local</span><p style="margin-top:10px">Navegador, contenedor Docker y Supabase.</p></div>
+        <div class="card hot" style="margin-top:44px"><span class="mono">Pendiente</span><p style="margin-top:10px">Uso en el domicilio exige HTTPS y definir el alojamiento.</p></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 15 · AS-IS ================= -->
+<section class="slide" data-title="Proceso actual">
+  <svg class="arc-bg" viewBox="0 0 1000 1000" fill="none"></svg>
+  <div class="in">
+    <div class="kicker reveal"><b>10</b>Proceso AS-IS</div><div class="count"></div>
+    <h2 class="reveal" style="--d:1">Hoy el seguimiento <em>depende de la memoria</em></h2>
+    <div class="fig reveal" style="--d:2;height:640px;margin-top:60px"><img src="assets/asis.png" alt="Proceso AS-IS"></div>
+    <p class="cap reveal" style="--d:3">Reconstruido desde la carta del cliente; falta validarlo con el kinesiólogo.</p>
+  </div>
+</section>
+
+<!-- ================= 16 · TO-BE ================= -->
+<section class="slide" data-title="Proceso propuesto">
+  <svg class="arc-bg" viewBox="0 0 1000 1000" fill="none"></svg>
+  <div class="in">
+    <div class="kicker reveal"><b>10</b>Proceso TO-BE</div><div class="count"></div>
+    <h2 class="reveal" style="--d:1">Cada sesión queda registrada, <em>el plan se ajusta</em></h2>
+    <div class="fig reveal" style="--d:2;height:640px;margin-top:60px"><img src="assets/tobe.png" alt="Proceso TO-BE"></div>
+    <p class="cap reveal" style="--d:3">Cuatro carriles: administrador, kinesiólogo, sistema y persona mayor.</p>
+  </div>
+</section>
+
+<!-- ================= 17 · INTERFACES ACTUALES ================= -->
+<section class="slide" data-title="Interfaces actuales">
+  <svg class="arc-bg" viewBox="0 0 1000 1000" fill="none"></svg>
+  <div class="in">
+    <div class="kicker reveal"><b>11</b>Interfaces</div><div class="count"></div>
+    <h2 class="reveal" style="--d:1">Lo que <em>ya existe</em></h2>
+    <div class="cols c3" style="margin-top:150px;gap:36px">
+      <div class="reveal" style="--d:2"><div class="shot"><img src="assets/real1.jpg" alt="Menú del kinesiólogo"></div><p class="cap">Menú del kinesiólogo</p></div>
+      <div class="reveal" style="--d:3"><div class="shot"><img src="assets/real3.jpg" alt="Evaluación por cámara"></div><p class="cap">Evaluación por cámara con voz</p></div>
+      <div class="reveal" style="--d:4"><div class="shot"><img src="assets/real4.jpg" alt="Ejercicios"></div><p class="cap">Biblioteca de ejercicios</p></div>
+    </div>
+    <p class="mono reveal" style="--d:5;position:absolute;left:120px;bottom:80px">Aún con la marca SENAMA: se retirará</p>
+  </div>
+</section>
+
+<!-- ================= 18 · MOCKUPS ================= -->
+<section class="slide" data-title="Mockups">
+  <svg class="arc-bg" viewBox="0 0 1000 1000" fill="none"></svg>
+  <div class="in">
+    <div class="kicker reveal"><b>11</b>Interfaces</div><div class="count"></div>
+    <h2 class="reveal" style="--d:1;font-size:84px">Lo que <em>viene</em>: la persona mayor al centro</h2>
+    <div style="display:grid;grid-template-columns:1fr 480px;gap:60px;margin-top:40px">
+      <div style="display:grid;grid-template-columns:540px 540px;gap:24px 36px">
+        <div class="reveal" style="--d:2"><div class="shot"><img src="assets/mock1.jpg" alt="Acceso"></div><p class="cap" style="font-size:24px;margin-top:8px">1 · Acceso con una acción</p></div>
+        <div class="reveal" style="--d:3"><div class="shot"><img src="assets/mock2.jpg" alt="Ejecución"></div><p class="cap" style="font-size:24px;margin-top:8px">2 · Ejecución autoguiada</p></div>
+        <div class="reveal" style="--d:4"><div class="shot"><img src="assets/mock3.jpg" alt="Cápsula"></div><p class="cap" style="font-size:24px;margin-top:8px">3 · Composición de cápsula</p></div>
+        <div class="reveal" style="--d:5"><div class="shot"><img src="assets/mock4.jpg" alt="Evolución"></div><p class="cap" style="font-size:24px;margin-top:8px">4 · Evolución del paciente</p></div>
+      </div>
+      <div class="reveal" style="--d:4;padding-top:10px">
+        <div class="card hot"><span class="mono">Principio</span><p style="margin-top:12px">Una acción por pantalla y una corrección a la vez.</p></div>
+      </div>
+    </div>
+    <p class="mono reveal" style="--d:6;position:absolute;left:120px;bottom:36px;font-size:20px">Mockups: aún sin validar con el cliente ni con una persona mayor</p>
+  </div>
+</section>
+
+<!-- ================= 19 · VALIDACIÓN ================= -->
+<section class="slide" data-title="Validación y próximos pasos">
+  <svg class="arc-bg" viewBox="0 0 1000 1000" fill="none"></svg>
+  <div class="in">
+    <div class="kicker reveal"><b>12</b>Validación</div><div class="count"></div>
+    <h2 class="reveal" style="--d:1">Qué está validado y <em>qué falta</em></h2>
+    <div class="cols c2" style="margin-top:120px;gap:100px">
+      <div class="card hot reveal" style="--d:3"><span class="mono">Validado y planificado</span>
+        <ul class="list" style="margin-top:10px"><li>El cliente firmó los requisitos</li><li>Presentación y pruebas: 23/11</li><li>Carta de aprobación: 30/11</li></ul></div>
+      <div class="card reveal" style="--d:4"><span class="mono">Pendiente</span>
+        <ul class="list" style="margin-top:10px"><li>Adjuntar el Acta firmada</li><li>Validar mockups con una persona mayor</li><li>Decidir alojamiento y HTTPS</li></ul></div>
+    </div>
+  </div>
+</section>
+
+</main>
+</div>
+
+<div class="progress" id="progress"></div>
+<div class="edit-hotzone"></div>
+<button class="edit-toggle" id="editToggle" title="Modo edición (E)">Editar texto</button>
+
+<script>
+/* ===========================================
+   TICKS DEL GONIÓMETRO (decoración generada)
+   =========================================== */
+(function () {
+  function ticks(g, cx, cy, R, from, to, step) {
+    var s = '';
+    for (var a = from; a <= to; a += step) {
+      var r = a * Math.PI / 180, l = (a % 30 === 0) ? 44 : 22;
+      s += '<line x1="' + (cx + R * Math.sin(r)) + '" y1="' + (cy - R * Math.cos(r)) + '" x2="' + (cx + (R - l) * Math.sin(r)) + '" y2="' + (cy - (R - l) * Math.cos(r)) + '"/>';
+    }
+    g.innerHTML = s;
+  }
+  document.querySelectorAll('.ticks').forEach(function (g) { ticks(g, +g.dataset.cx, +g.dataset.cy, +g.dataset.r, -90, 90, 5); });
+  /* Arco decorativo de las demás diapositivas */
+  document.querySelectorAll('.arc-bg').forEach(function (svg) {
+    svg.innerHTML = '<g stroke="#2d5a58"><circle cx="500" cy="500" r="200"/><circle cx="500" cy="500" r="320"/><circle cx="500" cy="500" r="440"/></g><g stroke="#4f8580" stroke-width="2" id="t' + Math.random().toString(36).slice(2) + '"></g>';
+    ticks(svg.lastChild, 500, 500, 440, -180, 180, 5);
+  });
+})();
+
+/* ===========================================
+   CONTROLADOR DE LA PRESENTACIÓN
+   =========================================== */
+class SlidePresentation {
+  constructor() {
+    this.slides = Array.from(document.querySelectorAll('.slide'));
+    this.stage = document.getElementById('deckStage');
+    this.bar = document.getElementById('progress');
+    this.i = 0;
+    this.slides.forEach((s, n) => { var c = s.querySelector('.count'); if (c) c.textContent = String(n + 1).padStart(2, '0') + ' / ' + String(this.slides.length).padStart(2, '0'); });
+    this.scale(); addEventListener('resize', () => this.scale());
+    addEventListener('keydown', e => this.key(e));
+    addEventListener('wheel', e => { if (this.lock) return; this.lock = true; setTimeout(() => this.lock = false, 600); this.go(this.i + (e.deltaY > 0 ? 1 : -1)); }, { passive: true });
+    var x0 = null;
+    addEventListener('touchstart', e => { x0 = e.touches[0].clientX; }, { passive: true });
+    addEventListener('touchend', e => { if (x0 === null) return; var dx = e.changedTouches[0].clientX - x0; if (Math.abs(dx) > 50) this.go(this.i + (dx < 0 ? 1 : -1)); x0 = null; });
+    var h = parseInt(location.hash.slice(1), 10); this.go(isNaN(h) ? 0 : h - 1);
+  }
+  scale() {
+    var f = Math.min(innerWidth / 1920, innerHeight / 1080);
+    this.stage.style.transform = 'translate(' + (innerWidth - 1920 * f) / 2 + 'px,' + (innerHeight - 1080 * f) / 2 + 'px) scale(' + f + ')';
+  }
+  key(e) {
+    if (document.body.classList.contains('editing')) return;
+    if (['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'Enter'].includes(e.key)) { e.preventDefault(); this.go(this.i + 1); }
+    else if (['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace'].includes(e.key)) { e.preventDefault(); this.go(this.i - 1); }
+    else if (e.key === 'Home') this.go(0);
+    else if (e.key === 'End') this.go(this.slides.length - 1);
+  }
+  go(n) {
+    this.i = Math.max(0, Math.min(n, this.slides.length - 1));
+    this.slides.forEach((s, k) => { s.classList.toggle('active', k === this.i); s.classList.toggle('visible', k === this.i); });
+    this.bar.style.width = ((this.i + 1) / this.slides.length * 100) + '%';
+    history.replaceState(null, '', '#' + (this.i + 1));
+  }
+}
+var deck = new SlidePresentation();
+
+/* ===========================================
+   EDICIÓN EN LÍNEA — tecla E o esquina superior izquierda
+   Autoguardado en localStorage; Ctrl+S descarga el HTML
+   =========================================== */
+(function () {
+  var KEY = 'kinemira-avance1-v1';
+  var els = Array.from(document.querySelectorAll('.slide h1, .slide h2, .slide p, .slide li, .slide .t, .slide .mono'));
+  try { var saved = JSON.parse(localStorage.getItem(KEY) || 'null'); if (saved && saved.length === els.length) els.forEach((e, i) => { e.innerHTML = saved[i]; }); } catch (e) {}
+  var toggle = document.getElementById('editToggle'), zone = document.querySelector('.edit-hotzone'), t = null, on = false;
+  function set(v) {
+    on = v; document.body.classList.toggle('editing', on); toggle.classList.toggle('active', on);
+    toggle.textContent = on ? 'Listo (E)' : 'Editar texto';
+    els.forEach(e => e.contentEditable = on ? 'true' : 'false');
+    if (!on) { try { localStorage.setItem(KEY, JSON.stringify(els.map(e => e.innerHTML))); } catch (x) {} }
+  }
+  function show() { clearTimeout(t); toggle.classList.add('show'); }
+  function hide() { t = setTimeout(() => { if (!on) toggle.classList.remove('show'); }, 400); }
+  zone.addEventListener('mouseenter', show); zone.addEventListener('mouseleave', hide);
+  toggle.addEventListener('mouseenter', show); toggle.addEventListener('mouseleave', hide);
+  toggle.addEventListener('click', () => set(!on)); zone.addEventListener('click', () => set(!on));
+  addEventListener('keydown', e => {
+    if ((e.key === 'e' || e.key === 'E') && !(e.target && e.target.isContentEditable)) set(!on);
+    if ((e.ctrlKey || e.metaKey) && e.key === 's' && on) {
+      e.preventDefault(); set(false);
+      var a = document.createElement('a'); a.download = 'kinemira-avance1.html';
+      a.href = URL.createObjectURL(new Blob(['<!DOCTYPE html>' + document.documentElement.outerHTML], { type: 'text/html' })); a.click();
+    }
+  });
+  els.forEach(e => e.addEventListener('input', () => { try { localStorage.setItem(KEY, JSON.stringify(els.map(x => x.innerHTML))); } catch (x) {} }));
+})();
+</script>
+</body>
+</html>

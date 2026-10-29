@@ -1,0 +1,1180 @@
+{
+ "SS-01": {
+  "nombre": "Cuentas y acceso",
+  "slug": "colab-ss-01",
+  "secuencias": [
+   "SEC-01a",
+   "SEC-01b",
+   "SEC-13"
+  ],
+  "vinculos": [
+   {
+    "de": "K",
+    "a": "NAV",
+    "alt_solo": false,
+    "por_cu": {
+     "SEC-01a": [
+      {
+       "n": 1,
+       "alt": false,
+       "texto": "Escribe usuario y contraseña"
+      }
+     ]
+    }
+   },
+   {
+    "de": "NAV",
+    "a": "WEB",
+    "alt_solo": false,
+    "por_cu": {
+     "SEC-01a": [
+      {
+       "n": 2,
+       "alt": false,
+       "texto": "POST /login"
+      }
+     ],
+     "SEC-01b": [
+      {
+       "n": 2,
+       "alt": false,
+       "texto": "GET /ingreso/‹código›"
+      },
+      {
+       "n": 9,
+       "alt": false,
+       "texto": "POST /ingreso/‹código›"
+      }
+     ],
+     "SEC-13": [
+      {
+       "n": 2,
+       "alt": false,
+       "texto": "POST /usuarios/nuevo"
+      },
+      {
+       "n": 9,
+       "alt": true,
+       "texto": "POST /usuarios/‹id›/desactivar"
+      }
+     ]
+    }
+   },
+   {
+    "de": "WEB",
+    "a": "NAV",
+    "alt_solo": false,
+    "por_cu": {
+     "SEC-01a": [
+      {
+       "n": 3,
+       "alt": true,
+       "texto": "429 · demasiados intentos"
+      },
+      {
+       "n": 4,
+       "alt": true,
+       "texto": "formulario con el error"
+      },
+      {
+       "n": 6,
+       "alt": true,
+       "texto": "mensaje genérico de credenciales"
+      },
+      {
+       "n": 7,
+       "alt": true,
+       "texto": "aviso de cuenta desactivada"
+      },
+      {
+       "n": 8,
+       "alt": true,
+       "texto": "el mismo mensaje genérico"
+      },
+      {
+       "n": 11,
+       "alt": false,
+       "texto": "302 al menú de su rol"
+      },
+      {
+       "n": 12,
+       "alt": true,
+       "texto": "302 a /perfil"
+      }
+     ],
+     "SEC-01b": [
+      {
+       "n": 3,
+       "alt": true,
+       "texto": "429 · demasiados intentos"
+      },
+      {
+       "n": 5,
+       "alt": true,
+       "texto": "401 · «No reconocemos ese código»"
+      },
+      {
+       "n": 6,
+       "alt": true,
+       "texto": "500 · «Intenta de nuevo en un rato»"
+      },
+      {
+       "n": 7,
+       "alt": false,
+       "texto": "saludo con un solo botón"
+      },
+      {
+       "n": 11,
+       "alt": false,
+       "texto": "302 a /mi (sesión permanente)"
+      }
+     ],
+     "SEC-13": [
+      {
+       "n": 3,
+       "alt": true,
+       "texto": "400 · formulario con errores"
+      },
+      {
+       "n": 5,
+       "alt": true,
+       "texto": "400 · «Ese usuario ya existe»"
+      },
+      {
+       "n": 7,
+       "alt": true,
+       "texto": "500 · aviso y conserva lo escrito"
+      },
+      {
+       "n": 8,
+       "alt": false,
+       "texto": "listado con la clave temporal, una vez"
+      },
+      {
+       "n": 10,
+       "alt": true,
+       "texto": "aviso: no se puede desactivar"
+      },
+      {
+       "n": 12,
+       "alt": true,
+       "texto": "302 al listado"
+      }
+     ]
+    }
+   },
+   {
+    "de": "WEB",
+    "a": "REPO",
+    "alt_solo": false,
+    "por_cu": {
+     "SEC-01a": [
+      {
+       "n": 5,
+       "alt": false,
+       "texto": "buscar usuario por nombre"
+      },
+      {
+       "n": 9,
+       "alt": true,
+       "texto": "re-derivar y guardar la clave"
+      },
+      {
+       "n": 10,
+       "alt": false,
+       "texto": "registrar el último acceso"
+      }
+     ],
+     "SEC-01b": [
+      {
+       "n": 4,
+       "alt": false,
+       "texto": "buscar el acceso por su huella"
+      },
+      {
+       "n": 10,
+       "alt": false,
+       "texto": "validar de nuevo y registrar el uso"
+      }
+     ],
+     "SEC-13": [
+      {
+       "n": 4,
+       "alt": false,
+       "texto": "consultar si el usuario ya existe"
+      },
+      {
+       "n": 6,
+       "alt": false,
+       "texto": "crear_usuario (clave temporal derivada)"
+      },
+      {
+       "n": 11,
+       "alt": true,
+       "texto": "desactivar (activo = falso)"
+      }
+     ]
+    }
+   },
+   {
+    "de": "P",
+    "a": "NAV",
+    "alt_solo": false,
+    "por_cu": {
+     "SEC-01b": [
+      {
+       "n": 1,
+       "alt": false,
+       "texto": "Abre su enlace o escribe el código"
+      },
+      {
+       "n": 8,
+       "alt": false,
+       "texto": "Pulsa «Entrar»"
+      }
+     ]
+    }
+   },
+   {
+    "de": "A",
+    "a": "NAV",
+    "alt_solo": false,
+    "por_cu": {
+     "SEC-13": [
+      {
+       "n": 1,
+       "alt": false,
+       "texto": "Completa nombre, usuario y rol"
+      }
+     ]
+    }
+   }
+  ]
+ },
+ "SS-02": {
+  "nombre": "Gestión clínica",
+  "slug": "colab-ss-02",
+  "secuencias": [
+   "SEC-03",
+   "SEC-04",
+   "SEC-05",
+   "SEC-06"
+  ],
+  "vinculos": [
+   {
+    "de": "K",
+    "a": "NAV",
+    "alt_solo": false,
+    "por_cu": {
+     "SEC-03": [
+      {
+       "n": 1,
+       "alt": false,
+       "texto": "Abre «Nuevo paciente»"
+      },
+      {
+       "n": 5,
+       "alt": false,
+       "texto": "Completa la ficha y elige la limitación"
+      },
+      {
+       "n": 11,
+       "alt": true,
+       "texto": "Pulsa «Eliminar» y confirma"
+      }
+     ],
+     "SEC-05": [
+      {
+       "n": 3,
+       "alt": false,
+       "texto": "Busca ejercicios, los agrega y los ordena"
+      },
+      {
+       "n": 7,
+       "alt": false,
+       "texto": "Define series, repeticiones y descanso"
+      }
+     ],
+     "SEC-06": [
+      {
+       "n": 1,
+       "alt": false,
+       "texto": "Elige cápsula, fechas y frecuencia"
+      }
+     ]
+    }
+   },
+   {
+    "de": "NAV",
+    "a": "WEB",
+    "alt_solo": false,
+    "por_cu": {
+     "SEC-03": [
+      {
+       "n": 2,
+       "alt": false,
+       "texto": "GET /pacientes/nuevo"
+      },
+      {
+       "n": 6,
+       "alt": false,
+       "texto": "POST /pacientes/nuevo"
+      },
+      {
+       "n": 12,
+       "alt": true,
+       "texto": "POST /paciente/‹id›/eliminar"
+      }
+     ],
+     "SEC-04": [
+      {
+       "n": 2,
+       "alt": true,
+       "texto": "GET /listar_ejercicios?q=&tipo="
+      },
+      {
+       "n": 5,
+       "alt": false,
+       "texto": "POST /listar_ejercicios"
+      },
+      {
+       "n": 10,
+       "alt": true,
+       "texto": "POST /eliminar_ejercicio/‹id›"
+      }
+     ],
+     "SEC-05": [
+      {
+       "n": 1,
+       "alt": true,
+       "texto": "POST /capsulas/‹id›/duplicar"
+      },
+      {
+       "n": 4,
+       "alt": false,
+       "texto": "POST /capsulas/nueva (agregar, subir, bajar)"
+      },
+      {
+       "n": 8,
+       "alt": false,
+       "texto": "POST /capsulas/nueva (guardar)"
+      }
+     ],
+     "SEC-06": [
+      {
+       "n": 2,
+       "alt": false,
+       "texto": "POST /paciente/‹id›/programa"
+      }
+     ]
+    }
+   },
+   {
+    "de": "WEB",
+    "a": "REPO",
+    "alt_solo": false,
+    "por_cu": {
+     "SEC-03": [
+      {
+       "n": 3,
+       "alt": false,
+       "texto": "catálogo de limitaciones activas"
+      },
+      {
+       "n": 8,
+       "alt": false,
+       "texto": "crear_paciente (dueño = quien tiene la sesión)"
+      },
+      {
+       "n": 13,
+       "alt": true,
+       "texto": "inactivar_paciente (baja lógica)"
+      }
+     ],
+     "SEC-04": [
+      {
+       "n": 3,
+       "alt": true,
+       "texto": "listar_ejercicios (búsqueda sin tildes)"
+      },
+      {
+       "n": 7,
+       "alt": false,
+       "texto": "crear_ejercicio (autor = sesión)"
+      },
+      {
+       "n": 11,
+       "alt": true,
+       "texto": "contar rutinas y registros que lo usan"
+      },
+      {
+       "n": 13,
+       "alt": true,
+       "texto": "eliminar_ejercicio"
+      }
+     ],
+     "SEC-05": [
+      {
+       "n": 2,
+       "alt": true,
+       "texto": "duplicar_capsula (función SQL)"
+      },
+      {
+       "n": 5,
+       "alt": false,
+       "texto": "catálogo de ejercicios y niveles"
+      },
+      {
+       "n": 10,
+       "alt": false,
+       "texto": "guardar_capsula (función SQL, una transacción)"
+      }
+     ],
+     "SEC-06": [
+      {
+       "n": 3,
+       "alt": false,
+       "texto": "cápsula y asignaciones del paciente"
+      },
+      {
+       "n": 6,
+       "alt": false,
+       "texto": "crear_asignacion"
+      },
+      {
+       "n": 8,
+       "alt": false,
+       "texto": "incompatibilidades de su limitación"
+      }
+     ]
+    }
+   },
+   {
+    "de": "WEB",
+    "a": "NAV",
+    "alt_solo": false,
+    "por_cu": {
+     "SEC-03": [
+      {
+       "n": 4,
+       "alt": false,
+       "texto": "formulario de la ficha"
+      },
+      {
+       "n": 7,
+       "alt": true,
+       "texto": "400 · formulario con errores"
+      },
+      {
+       "n": 9,
+       "alt": true,
+       "texto": "500 · aviso y conserva lo escrito"
+      },
+      {
+       "n": 10,
+       "alt": false,
+       "texto": "302 a la ficha del paciente"
+      },
+      {
+       "n": 14,
+       "alt": true,
+       "texto": "302 al listado; el historial se conserva"
+      }
+     ],
+     "SEC-04": [
+      {
+       "n": 6,
+       "alt": true,
+       "texto": "formulario con errores"
+      },
+      {
+       "n": 8,
+       "alt": true,
+       "texto": "500 · aviso y conserva lo escrito"
+      },
+      {
+       "n": 9,
+       "alt": false,
+       "texto": "302 al listado"
+      },
+      {
+       "n": 12,
+       "alt": true,
+       "texto": "aviso: no se puede eliminar"
+      },
+      {
+       "n": 14,
+       "alt": true,
+       "texto": "302 al listado"
+      }
+     ],
+     "SEC-05": [
+      {
+       "n": 6,
+       "alt": false,
+       "texto": "secuencia actualizada, sin guardar"
+      },
+      {
+       "n": 9,
+       "alt": true,
+       "texto": "400 · errores por ejercicio"
+      },
+      {
+       "n": 11,
+       "alt": true,
+       "texto": "500 · aviso y conserva lo escrito"
+      },
+      {
+       "n": 12,
+       "alt": false,
+       "texto": "302 a «Mis cápsulas»"
+      }
+     ],
+     "SEC-06": [
+      {
+       "n": 5,
+       "alt": true,
+       "texto": "400 · errores en el formulario"
+      },
+      {
+       "n": 7,
+       "alt": true,
+       "texto": "aviso y vuelve al formulario"
+      },
+      {
+       "n": 9,
+       "alt": false,
+       "texto": "302 a la ficha, pestaña Programa"
+      },
+      {
+       "n": 10,
+       "alt": true,
+       "texto": "302 con aviso, ya guardado"
+      }
+     ]
+    }
+   },
+   {
+    "de": "A",
+    "a": "NAV",
+    "alt_solo": false,
+    "por_cu": {
+     "SEC-04": [
+      {
+       "n": 1,
+       "alt": true,
+       "texto": "Escribe el texto o elige la categoría"
+      },
+      {
+       "n": 4,
+       "alt": false,
+       "texto": "Completa los datos del ejercicio"
+      }
+     ]
+    }
+   },
+   {
+    "de": "WEB",
+    "a": "SVC",
+    "alt_solo": false,
+    "por_cu": {
+     "SEC-06": [
+      {
+       "n": 4,
+       "alt": false,
+       "texto": "error_de_fechas · solapada_con"
+      }
+     ]
+    }
+   }
+  ]
+ },
+ "SS-03": {
+  "nombre": "Evaluación por visión",
+  "slug": "colab-ss-03",
+  "secuencias": [
+   "SEC-08"
+  ],
+  "vinculos": [
+   {
+    "de": "P",
+    "a": "NAV",
+    "alt_solo": false,
+    "por_cu": {
+     "SEC-08": [
+      {
+       "n": 1,
+       "alt": false,
+       "texto": "Permite el uso de la cámara"
+      }
+     ]
+    }
+   },
+   {
+    "de": "NAV",
+    "a": "P",
+    "alt_solo": false,
+    "por_cu": {
+     "SEC-08": [
+      {
+       "n": 2,
+       "alt": true,
+       "texto": "aviso y permite elegir otra cámara"
+      },
+      {
+       "n": 16,
+       "alt": false,
+       "texto": "voz, corrección y felicitación"
+      }
+     ]
+    }
+   },
+   {
+    "de": "NAV",
+    "a": "WS",
+    "alt_solo": false,
+    "por_cu": {
+     "SEC-08": [
+      {
+       "n": 3,
+       "alt": false,
+       "texto": "iniciar_sesion {token}"
+      },
+      {
+       "n": 7,
+       "alt": false,
+       "texto": "frame (JPEG binario)"
+      },
+      {
+       "n": 17,
+       "alt": false,
+       "texto": "finalizar_sesion"
+      }
+     ]
+    }
+   },
+   {
+    "de": "WS",
+    "a": "NAV",
+    "alt_solo": false,
+    "por_cu": {
+     "SEC-08": [
+      {
+       "n": 4,
+       "alt": true,
+       "texto": "conexión rechazada o error_sesion"
+      },
+      {
+       "n": 6,
+       "alt": false,
+       "texto": "sesion_lista"
+      },
+      {
+       "n": 8,
+       "alt": true,
+       "texto": "error_frame: se descarta"
+      },
+      {
+       "n": 10,
+       "alt": true,
+       "texto": "error_frame: la sesión sigue"
+      },
+      {
+       "n": 15,
+       "alt": false,
+       "texto": "frame_procesado {conteo, esqueleto}"
+      }
+     ]
+    }
+   },
+   {
+    "de": "WS",
+    "a": "MOT",
+    "alt_solo": false,
+    "por_cu": {
+     "SEC-08": [
+      {
+       "n": 5,
+       "alt": false,
+       "texto": "crear la sesión (ejercicio del token)"
+      },
+      {
+       "n": 9,
+       "alt": false,
+       "texto": "procesar(cuadro)"
+      }
+     ]
+    }
+   },
+   {
+    "de": "MOT",
+    "a": "WS",
+    "alt_solo": false,
+    "por_cu": {
+     "SEC-08": [
+      {
+       "n": 11,
+       "alt": false,
+       "texto": "conteo, ángulos y alertas"
+      },
+      {
+       "n": 12,
+       "alt": true,
+       "texto": "pausa con gracia de 15 cuadros"
+      },
+      {
+       "n": 13,
+       "alt": true,
+       "texto": "elige a la más cercana"
+      },
+      {
+       "n": 14,
+       "alt": true,
+       "texto": "no cuenta las repeticiones"
+      }
+     ]
+    }
+   }
+  ]
+ },
+ "SS-04": {
+  "nombre": "Acompañamiento en sesión",
+  "slug": "colab-ss-04",
+  "secuencias": [
+   "SEC-07"
+  ],
+  "vinculos": [
+   {
+    "de": "P",
+    "a": "NAV",
+    "alt_solo": false,
+    "por_cu": {
+     "SEC-07": [
+      {
+       "n": 1,
+       "alt": false,
+       "texto": "Abre «Mi cápsula»"
+      },
+      {
+       "n": 7,
+       "alt": false,
+       "texto": "Pulsa «Comenzar»"
+      },
+      {
+       "n": 15,
+       "alt": true,
+       "texto": "Pulsa «Salir»; lo hecho queda guardado"
+      }
+     ]
+    }
+   },
+   {
+    "de": "NAV",
+    "a": "WEB",
+    "alt_solo": false,
+    "por_cu": {
+     "SEC-07": [
+      {
+       "n": 2,
+       "alt": false,
+       "texto": "GET /mi"
+      },
+      {
+       "n": 8,
+       "alt": false,
+       "texto": "GET /mi/sesion"
+      },
+      {
+       "n": 10,
+       "alt": false,
+       "texto": "POST /mi/sesion/token"
+      },
+      {
+       "n": 13,
+       "alt": true,
+       "texto": "POST /mi/sesion/paso"
+      },
+      {
+       "n": 16,
+       "alt": false,
+       "texto": "GET /mi/resumen"
+      }
+     ]
+    }
+   },
+   {
+    "de": "WEB",
+    "a": "REPO",
+    "alt_solo": false,
+    "por_cu": {
+     "SEC-07": [
+      {
+       "n": 3,
+       "alt": false,
+       "texto": "asignación vigente y series de hoy"
+      },
+      {
+       "n": 14,
+       "alt": true,
+       "texto": "registrar la serie sin cámara"
+      },
+      {
+       "n": 17,
+       "alt": false,
+       "texto": "series de hoy y de la vez anterior"
+      }
+     ]
+    }
+   },
+   {
+    "de": "WEB",
+    "a": "SVC",
+    "alt_solo": false,
+    "por_cu": {
+     "SEC-07": [
+      {
+       "n": 4,
+       "alt": false,
+       "texto": "armar el recorrido: qué sigue"
+      },
+      {
+       "n": 11,
+       "alt": false,
+       "texto": "emitir_token (el servidor elige el paso)"
+      }
+     ]
+    }
+   },
+   {
+    "de": "WEB",
+    "a": "NAV",
+    "alt_solo": false,
+    "por_cu": {
+     "SEC-07": [
+      {
+       "n": 5,
+       "alt": true,
+       "texto": "aviso: hoy no tienes ejercicios"
+      },
+      {
+       "n": 6,
+       "alt": false,
+       "texto": "su cápsula y el ejercicio en curso"
+      },
+      {
+       "n": 9,
+       "alt": false,
+       "texto": "pantalla del recorrido, frases y voz"
+      },
+      {
+       "n": 12,
+       "alt": false,
+       "texto": "token firmado"
+      },
+      {
+       "n": 18,
+       "alt": false,
+       "texto": "resumen del día"
+      }
+     ]
+    }
+   }
+  ]
+ },
+ "SS-05": {
+  "nombre": "Seguimiento y reportes",
+  "slug": "colab-ss-05",
+  "secuencias": [
+   "SEC-09",
+   "SEC-10",
+   "SEC-11",
+   "SEC-12"
+  ],
+  "vinculos": [
+   {
+    "de": "NAV",
+    "a": "WS",
+    "alt_solo": false,
+    "por_cu": {
+     "SEC-09": [
+      {
+       "n": 1,
+       "alt": false,
+       "texto": "finalizar_sesion"
+      },
+      {
+       "n": 2,
+       "alt": true,
+       "texto": "disconnect (se guarda como «desconexión»)"
+      }
+     ]
+    }
+   },
+   {
+    "de": "WS",
+    "a": "SVC",
+    "alt_solo": false,
+    "por_cu": {
+     "SEC-09": [
+      {
+       "n": 3,
+       "alt": false,
+       "texto": "construir_registro (token + resumen)"
+      },
+      {
+       "n": 9,
+       "alt": false,
+       "texto": "logro_de: compara con la vez anterior"
+      }
+     ]
+    }
+   },
+   {
+    "de": "WS",
+    "a": "NAV",
+    "alt_solo": false,
+    "por_cu": {
+     "SEC-09": [
+      {
+       "n": 4,
+       "alt": true,
+       "texto": "acuse: no se guardó nada"
+      },
+      {
+       "n": 6,
+       "alt": true,
+       "texto": "acuse: ya guardado, sin duplicar"
+      },
+      {
+       "n": 7,
+       "alt": true,
+       "texto": "acuse: no se pudo guardar"
+      },
+      {
+       "n": 10,
+       "alt": false,
+       "texto": "acuse {guardado, repeticiones, logro}"
+      }
+     ]
+    }
+   },
+   {
+    "de": "WS",
+    "a": "REPO",
+    "alt_solo": false,
+    "por_cu": {
+     "SEC-09": [
+      {
+       "n": 5,
+       "alt": false,
+       "texto": "guardar_registro_de_camara"
+      },
+      {
+       "n": 8,
+       "alt": false,
+       "texto": "registrar auditoría «evaluacion.guardada»"
+      }
+     ]
+    }
+   },
+   {
+    "de": "K",
+    "a": "NAV",
+    "alt_solo": false,
+    "por_cu": {
+     "SEC-10": [
+      {
+       "n": 1,
+       "alt": false,
+       "texto": "Abre la ficha, pestaña «Evolución»"
+      }
+     ],
+     "SEC-11": [
+      {
+       "n": 1,
+       "alt": false,
+       "texto": "Pulsa «Reporte en PDF»"
+      }
+     ],
+     "SEC-12": [
+      {
+       "n": 1,
+       "alt": false,
+       "texto": "Escribe la observación"
+      }
+     ]
+    }
+   },
+   {
+    "de": "NAV",
+    "a": "WEB",
+    "alt_solo": false,
+    "por_cu": {
+     "SEC-10": [
+      {
+       "n": 2,
+       "alt": false,
+       "texto": "GET /paciente/‹id›?pestana=evolucion"
+      }
+     ],
+     "SEC-11": [
+      {
+       "n": 2,
+       "alt": false,
+       "texto": "GET /paciente/‹id›/reporte.pdf"
+      }
+     ],
+     "SEC-12": [
+      {
+       "n": 2,
+       "alt": false,
+       "texto": "POST /paciente/‹id›/observaciones"
+      },
+      {
+       "n": 7,
+       "alt": true,
+       "texto": "POST /paciente/‹id›/programa/ajustar"
+      }
+     ]
+    }
+   },
+   {
+    "de": "WEB",
+    "a": "NAV",
+    "alt_solo": false,
+    "por_cu": {
+     "SEC-10": [
+      {
+       "n": 3,
+       "alt": true,
+       "texto": "403 o 404"
+      },
+      {
+       "n": 6,
+       "alt": false,
+       "texto": "historial y evolución: mejora o deterioro"
+      },
+      {
+       "n": 7,
+       "alt": true,
+       "texto": "aviso: aún no hay sesiones"
+      }
+     ],
+     "SEC-11": [
+      {
+       "n": 3,
+       "alt": true,
+       "texto": "403 o 404"
+      },
+      {
+       "n": 4,
+       "alt": true,
+       "texto": "429 · demasiadas descargas"
+      },
+      {
+       "n": 7,
+       "alt": true,
+       "texto": "aviso y vuelve a Evolución"
+      },
+      {
+       "n": 9,
+       "alt": false,
+       "texto": "PDF adjunto, sin caché"
+      }
+     ],
+     "SEC-12": [
+      {
+       "n": 3,
+       "alt": true,
+       "texto": "400 · formulario con errores"
+      },
+      {
+       "n": 5,
+       "alt": true,
+       "texto": "500 · aviso y conserva el texto"
+      },
+      {
+       "n": 6,
+       "alt": false,
+       "texto": "302 a la pestaña Evolución"
+      },
+      {
+       "n": 9,
+       "alt": true,
+       "texto": "aviso: no hay nada que ajustar"
+      },
+      {
+       "n": 11,
+       "alt": true,
+       "texto": "302 al compositor de la copia"
+      }
+     ]
+    }
+   },
+   {
+    "de": "WEB",
+    "a": "REPO",
+    "alt_solo": false,
+    "por_cu": {
+     "SEC-10": [
+      {
+       "n": 4,
+       "alt": false,
+       "texto": "registros, observaciones y asignación vigente"
+      }
+     ],
+     "SEC-11": [
+      {
+       "n": 5,
+       "alt": false,
+       "texto": "paciente, adherencia, registros y notas"
+      },
+      {
+       "n": 8,
+       "alt": false,
+       "texto": "registrar la descarga en la auditoría"
+      }
+     ],
+     "SEC-12": [
+      {
+       "n": 4,
+       "alt": false,
+       "texto": "crear_observacion (fecha de hoy)"
+      },
+      {
+       "n": 8,
+       "alt": true,
+       "texto": "asignación vigente de hoy"
+      },
+      {
+       "n": 10,
+       "alt": true,
+       "texto": "ajustar_plan (copia y cierra hoy)"
+      }
+     ]
+    }
+   },
+   {
+    "de": "WEB",
+    "a": "SVC",
+    "alt_solo": false,
+    "por_cu": {
+     "SEC-10": [
+      {
+       "n": 5,
+       "alt": false,
+       "texto": "evolución por ejercicio y adherencia"
+      }
+     ],
+     "SEC-11": [
+      {
+       "n": 6,
+       "alt": false,
+       "texto": "armar los datos y generar el PDF"
+      }
+     ]
+    }
+   }
+  ]
+ }
+}

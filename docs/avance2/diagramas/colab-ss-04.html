@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Colaboración del subsistema SS-04: Acompañamiento en sesión</title>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root { --color-paper:#f5f5f5; --color-ink:#2d3142; --color-muted:#4f5d75; --color-accent:#eb6c36;
+      --font-sans:'Geist',system-ui,sans-serif; --font-serif:'Instrument Serif',serif; --font-mono:'Geist Mono',ui-monospace,monospace; }
+    body { font-family:var(--font-sans); background:var(--color-paper); color:var(--color-ink); min-height:100vh; display:flex; align-items:center; justify-content:center; padding:3rem 2rem; }
+    .frame { max-width:1200px; width:100%; }
+    .diagram-container { width:100%; overflow-x:auto; }
+    .eyebrow { font-family:var(--font-mono); font-size:.66rem; font-weight:500; letter-spacing:.18em; text-transform:uppercase; color:var(--color-muted); margin-bottom:.5rem; }
+    h1 { font-family:var(--font-serif); font-size:clamp(1.5rem,2.4vw + .75rem,2rem); font-weight:400; letter-spacing:-.02em; line-height:1.15; margin-bottom:1.5rem; }
+    svg { width:100%; min-width:925px; display:block; }
+    @media print { .diagram-container { overflow-x:visible; } svg { min-width:0; } }
+  </style>
+</head>
+<body>
+  <div class="frame">
+    <p class="eyebrow">Diagrama de comunicación · SS-04</p>
+    <h1>Colaboración del subsistema SS-04: Acompañamiento en sesión</h1>
+    <div class="diagram-container">
+      <svg viewBox="0 0 925 342" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="colab-ss-04-title colab-ss-04-desc">
+        <title id="colab-ss-04-title">Colaboración del subsistema SS-04: Acompañamiento en sesión</title>
+        <desc id="colab-ss-04-desc">Componentes que colaboran en los casos de uso de Acompañamiento en sesión y los casos de uso que recorren cada vínculo.</desc>
+        <defs>
+          <marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#4f5d75"/></marker>
+          <marker id="arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#eb6c36"/></marker>
+          <marker id="arrow-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#2e5aa8"/></marker>
+          <marker id="arrow-open" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polyline points="0 0, 8 3, 0 6" fill="none" stroke="#4f5d75" stroke-width="1.2"/></marker>
+        </defs>
+        <rect width="100%" height="100%" fill="#f5f5f5"/>
+<text x="30" y="28" fill="#7a8399" font-size="8" font-weight="500" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start" letter-spacing="0.14em">DIAGRAMA DE COMUNICACIÓN · SS-04 · ACOMPAÑAMIENTO EN SESIÓN</text>
+<g transform="translate(0,0)">
+<path d="M130.0,220 L285.0,220" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+<path d="M415.0,220 L505.0,220" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)" marker-start="url(#arrow)"/>
+<path d="M635.0,220 L725.0,220" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+<path d="M570,194.0 L570,116.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+<rect x="191" y="199" width="34" height="17" fill="#f5f5f5"/>
+<text x="194.7" y="210.0" fill="#4f5d75" font-size="10.5" font-weight="500" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start">&gt; 07</text>
+<rect x="443" y="186" width="34" height="30" fill="#f5f5f5"/>
+<text x="447.2" y="197.0" fill="#4f5d75" font-size="10.5" font-weight="500" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start">&gt; 07</text>
+<text x="447.2" y="210.0" fill="#4f5d75" font-size="10.5" font-weight="500" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start">&lt; 07</text>
+<rect x="663" y="199" width="34" height="17" fill="#f5f5f5"/>
+<text x="667.2" y="210.0" fill="#4f5d75" font-size="10.5" font-weight="500" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start">&gt; 07</text>
+<rect x="578" y="146" width="34" height="17" fill="#f5f5f5"/>
+<text x="582.0" y="157.5" fill="#4f5d75" font-size="10.5" font-weight="500" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start">&gt; 07</text>
+<rect x="285.0" y="194.0" width="130" height="52" rx="6" fill="#f5f5f5"/><rect x="285.0" y="194.0" width="130" height="52" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/><text x="350.0" y="218.0" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Navegador</text><text x="350.0" y="232.0" fill="#7a8399" font-size="9" font-weight="400" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">HTML · htmx · JS</text>
+<rect x="505.0" y="194.0" width="130" height="52" rx="6" fill="#f5f5f5"/><rect x="505.0" y="194.0" width="130" height="52" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/><text x="570.0" y="218.0" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Rutas Flask</text><text x="570.0" y="232.0" fill="#7a8399" font-size="9" font-weight="400" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">blueprint</text>
+<rect x="505.0" y="64.0" width="130" height="52" rx="6" fill="#f5f5f5"/><rect x="505.0" y="64.0" width="130" height="52" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/><text x="570.0" y="88.0" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Servicios</text><text x="570.0" y="102.0" fill="#7a8399" font-size="9" font-weight="400" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">reglas puras</text>
+<rect x="725.0" y="194.0" width="130" height="52" rx="6" fill="#f5f5f5"/><rect x="725.0" y="194.0" width="130" height="52" rx="6" fill="rgba(45,49,66,0.12)" stroke="#4f5d75" stroke-width="1"/><text x="790.0" y="218.0" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Repositorio + BD</text><text x="790.0" y="232.0" fill="#7a8399" font-size="9" font-weight="400" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">PostgREST · RLS</text>
+<rect x="10.0" y="194.0" width="120" height="52" rx="6" fill="#f5f5f5"/><rect x="10.0" y="194.0" width="120" height="52" rx="6" fill="#ffffff" stroke="#4f5d75" stroke-width="1"/><text x="70.0" y="224.0" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Persona mayor</text>
+</g><line x1="40" y1="294" x2="885" y2="294" stroke="rgba(45,49,66,0.12)" stroke-width="1"/><rect x="40" y="304" width="16" height="10" rx="2" fill="#ffffff" stroke="#2d3142" stroke-width="1"/><text x="62" y="312" fill="#4f5d75" font-size="9" font-weight="400" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start">Componente</text><rect x="139.0" y="304" width="16" height="10" rx="2" fill="rgba(45,49,66,0.12)" stroke="#4f5d75" stroke-width="1"/><text x="161.0" y="312" fill="#4f5d75" font-size="9" font-weight="400" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start">Almacén</text><rect x="221.5" y="304" width="16" height="10" rx="2" fill="#ffffff" stroke="#4f5d75" stroke-width="1"/><text x="243.5" y="312" fill="#4f5d75" font-size="9" font-weight="400" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start">Actor</text><line x1="293.0" y1="309" x2="313.0" y2="309" stroke="#4f5d75" stroke-width="1.2"/><text x="319.0" y="312" fill="#4f5d75" font-size="9" font-weight="400" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start">Ruta principal</text><line x1="418.0" y1="309" x2="438.0" y2="309" stroke="#4f5d75" stroke-width="1.2" stroke-dasharray="4,3"/><text x="444.0" y="312" fill="#4f5d75" font-size="9" font-weight="400" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start">Solo ruta alternativa</text><line x1="581.5" y1="309" x2="601.5" y2="309" stroke="#2e5aa8" stroke-width="1.2"/><text x="607.5" y="312" fill="#4f5d75" font-size="9" font-weight="400" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start">Canal en tiempo real</text>
+      </svg>
+    </div>
+  </div>
+</body>
+</html>

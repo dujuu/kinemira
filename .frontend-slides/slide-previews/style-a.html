@@ -1,0 +1,17 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Kinemira</title>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@800;900&family=Nunito:wght@400;600&display=swap" rel="stylesheet">
+<style>html,body{margin:0;height:100%;background:#111;overflow:hidden}
+#st{position:absolute;left:50%;top:50%;width:1920px;height:1080px;margin:-540px 0 0 -960px;transform-origin:center;background:#fff;color:#000;overflow:hidden;font-family:Nunito}
+.grid{position:absolute;inset:0;background-image:linear-gradient(#0000001a 1px,transparent 1px),linear-gradient(90deg,#0000001a 1px,transparent 1px);background-size:120px 120px}
+.red{position:absolute;right:0;top:0;width:480px;height:1080px;background:#ff3300}
+.c{position:absolute;right:480px;top:600px;width:240px;height:240px;border-radius:50%;background:#000}
+.sq{position:absolute;right:120px;top:120px;width:240px;height:240px;background:#fff}
+h1{position:absolute;left:120px;top:300px;margin:0;font:900 260px/0.9 Archivo;letter-spacing:-8px;animation:u .9s cubic-bezier(.2,.8,.2,1) both}
+p{position:absolute;left:126px;margin:0;font-size:44px;font-weight:600}
+.s{top:600px;width:900px;line-height:1.25;animation:u .9s .2s both}.m{top:930px;font-size:26px;letter-spacing:3px;text-transform:uppercase;animation:u .9s .4s both}
+.bar{position:absolute;left:120px;top:240px;width:240px;height:18px;background:#ff3300;animation:w .8s both}
+@keyframes u{from{opacity:0;transform:translateY(40px)}}@keyframes w{from{width:0}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}</style></head><body>
+<div id="st"><div class="grid"></div><div class="red"></div><div class="sq"></div><div class="c"></div><div class="bar"></div>
+<h1>Kinemira</h1><p class="s">Evaluación automática del ejercicio terapéutico mediante visión computacional</p>
+<p class="m">Juan Meneses · Andrea Navia — Proyecto IV · UTA · Octubre 2026</p></div><script>function f(){var s=document.getElementById("st");var k=Math.min(innerWidth/1920,innerHeight/1080);s.style.transform="scale("+k+")";}f();addEventListener("resize",f);</script></body></html>

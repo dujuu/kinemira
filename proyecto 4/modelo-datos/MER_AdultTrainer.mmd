@@ -1,0 +1,203 @@
+erDiagram
+    Usuarios {
+        bigserial id PK
+        varchar_60 username "unico"
+        varchar_255 password_hash "RFN-1: nunca texto plano"
+        varchar_20 rol "Administrador|Kinesiologo|PersonaMayor"
+        varchar_120 nombre_completo
+        varchar_120 email
+        boolean mfa_habilitado "RFN-2: solo rol clinico"
+        varchar_64 mfa_secret
+        boolean activo "RF-13: baja logica"
+        timestamptz fecha_creacion
+    }
+    Bitacora {
+        bigserial id PK
+        bigint fk_id_usuario FK
+        timestamptz fecha_hora
+        varchar_30 accion
+        varchar_40 entidad
+        bigint id_entidad
+        text detalle
+    }
+    Reportes {
+        bigserial id PK
+        bigint fk_id_paciente FK
+        bigint fk_id_usuario_genera FK
+        timestamptz fecha_generacion
+        date rango_desde
+        date rango_hasta
+        varchar_10 formato "PDF|CSV"
+        text ruta_archivo
+    }
+    Pacientes {
+        bigserial id_paciente PK
+        bigint fk_id_kinesiologo FK "kinesiologo tratante"
+        bigint fk_id_usuario FK "RF-18: cuenta de la persona mayor"
+        varchar_120 nombre_completo
+        varchar_12 rut
+        date fecha_nacimiento
+        varchar_20 genero
+        numeric_5_2 peso
+        numeric_3_2 estatura
+        varchar_20 telefono_contacto
+        timestamptz fecha_registro
+    }
+    PacienteLimitacion {
+        bigint fk_id_paciente PK,FK
+        bigint fk_id_limitacion PK,FK
+        text observacion
+        date fecha_registro
+    }
+    Limitaciones {
+        bigserial id PK
+        varchar_80 nombre "unico"
+        text descripcion
+        boolean activo
+    }
+    EjercicioLimitacion {
+        bigint fk_id_ejercicio PK,FK
+        bigint fk_id_limitacion PK,FK
+        boolean apto "false = advertir al prescribir"
+        text motivo
+    }
+    Ejercicios {
+        bigserial id PK
+        bigint fk_id_usuario FK "quien lo dio de alta"
+        varchar_120 nombre
+        varchar_20 categoria "movilidad|fortalecimiento|equilibrio|flexibilidad"
+        varchar_40 tipo
+        varchar_20 dificultad
+        varchar_60 equipamiento
+        varchar_60 grupo_muscular
+        text descripcion
+        text link_video
+        varchar_40 clave_motor_vision "RF-6: enlaza con el motor CV"
+        boolean activo
+    }
+    Rutinas {
+        bigserial id PK
+        bigint fk_id_paciente FK
+        varchar_120 titulo
+        text objetivo
+        varchar_40 duracion
+        text notas
+    }
+    RutinaEjercicio {
+        bigserial id PK
+        bigint fk_id_rutina FK
+        bigint fk_id_ejercicio FK
+        integer orden
+        integer series
+        integer repeticiones
+    }
+    Capsulas {
+        bigserial id PK
+        bigint fk_id_kinesiologo FK
+        varchar_120 nombre
+        text objetivo
+        text descripcion
+        boolean es_plantilla "RF-17: reutilizable"
+        timestamptz fecha_creacion
+        boolean activo
+    }
+    CapsulaEjercicio {
+        bigserial id PK
+        bigint fk_id_capsula FK
+        bigint fk_id_ejercicio FK
+        integer orden
+        integer series
+        integer repeticiones_objetivo
+        integer descanso_segundos
+    }
+    AsignacionesCapsula {
+        bigserial id PK
+        bigint fk_id_capsula FK
+        bigint fk_id_paciente FK
+        bigint fk_id_kinesiologo FK
+        date fecha_inicio
+        date fecha_termino
+        integer frecuencia_semanal
+        varchar_20 estado "vigente|finalizada|suspendida"
+        text notas
+    }
+    Observaciones {
+        bigserial id PK
+        bigint fk_id_paciente FK
+        bigint fk_id_kinesiologo FK
+        bigint fk_id_asignacion FK
+        timestamptz fecha
+        varchar_20 tipo "observacion|ajuste_plan"
+        text texto
+    }
+    Sesiones {
+        bigserial id PK
+        bigint fk_id_paciente FK
+        bigint fk_id_asignacion FK
+        bigint fk_id_rutina FK
+        varchar_15 modo "supervisado|autoguiado"
+        timestamptz fecha_hora_inicio
+        timestamptz fecha_hora_fin
+        varchar_20 estado "completada|interrumpida"
+        text objetivo
+        text evaluacion
+        text comentarios
+    }
+    Registros {
+        bigserial id PK
+        bigint fk_id_sesion FK
+        bigint fk_id_ejercicio FK
+        bigint fk_id_capsula_ejercicio FK
+        integer serie
+        integer repeticiones_objetivo
+        integer repeticiones_realizadas
+        integer repeticiones_validas
+        numeric_5_2 angulo_min
+        numeric_5_2 angulo_max
+        numeric_5_2 rango_movimiento
+        numeric_6_3 velocidad_media
+        numeric_5_2 asimetria "izq/der"
+        numeric_5_2 calidad_promedio
+        numeric_7_2 duracion
+        integer esfuerzo_percibido
+        text comentarios
+    }
+    Retroalimentaciones {
+        bigserial id PK
+        bigint fk_id_registro FK
+        varchar_15 tipo "correccion|refuerzo"
+        varchar_40 codigo_evento "clave emitida por el motor CV"
+        text mensaje "RF-21: lenguaje corriente"
+        integer nro_repeticion
+        timestamptz instante
+        varchar_10 canal "visual|voz|ambos"
+    }
+    Usuarios |o--o{ Bitacora : "fk_id_usuario"
+    Pacientes ||--o{ Reportes : "fk_id_paciente"
+    Usuarios ||--o{ Reportes : "fk_id_usuario_genera"
+    Usuarios ||--o{ Pacientes : "fk_id_kinesiologo"
+    Usuarios |o--o{ Pacientes : "fk_id_usuario"
+    Pacientes ||--o{ PacienteLimitacion : "fk_id_paciente"
+    Limitaciones ||--o{ PacienteLimitacion : "fk_id_limitacion"
+    Ejercicios ||--o{ EjercicioLimitacion : "fk_id_ejercicio"
+    Limitaciones ||--o{ EjercicioLimitacion : "fk_id_limitacion"
+    Usuarios |o--o{ Ejercicios : "fk_id_usuario"
+    Pacientes ||--o{ Rutinas : "fk_id_paciente"
+    Rutinas ||--o{ RutinaEjercicio : "fk_id_rutina"
+    Ejercicios ||--o{ RutinaEjercicio : "fk_id_ejercicio"
+    Usuarios ||--o{ Capsulas : "fk_id_kinesiologo"
+    Capsulas ||--o{ CapsulaEjercicio : "fk_id_capsula"
+    Ejercicios ||--o{ CapsulaEjercicio : "fk_id_ejercicio"
+    Capsulas ||--o{ AsignacionesCapsula : "fk_id_capsula"
+    Pacientes ||--o{ AsignacionesCapsula : "fk_id_paciente"
+    Usuarios ||--o{ AsignacionesCapsula : "fk_id_kinesiologo"
+    Pacientes ||--o{ Observaciones : "fk_id_paciente"
+    Usuarios ||--o{ Observaciones : "fk_id_kinesiologo"
+    AsignacionesCapsula |o--o{ Observaciones : "fk_id_asignacion"
+    Pacientes ||--o{ Sesiones : "fk_id_paciente"
+    AsignacionesCapsula |o--o{ Sesiones : "fk_id_asignacion"
+    Rutinas |o--o{ Sesiones : "fk_id_rutina"
+    Sesiones ||--o{ Registros : "fk_id_sesion"
+    Ejercicios ||--o{ Registros : "fk_id_ejercicio"
+    CapsulaEjercicio |o--o{ Registros : "fk_id_capsula_ejercicio"
+    Registros ||--o{ Retroalimentaciones : "fk_id_registro"

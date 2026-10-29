@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1640" height="960" viewBox="0 0 1640 960" font-family="DejaVu Sans, Arial, sans-serif">
+<defs><marker id="p" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#333333"/></marker></defs>
+<rect width="1640" height="960" fill="#ffffff"/>
+<text x="40" y="44" font-size="22" font-weight="bold" fill="#222">Diagrama de contexto — Adult-Trainer</text>
+<text x="40" y="68" font-size="13" fill="#555">Diagrama de flujo de datos, nivel 0</text>
+<circle cx="820" cy="480" r="140" fill="#fdf1e3" stroke="#b7651b" stroke-width="2.5"/>
+<text x="820" y="458" font-size="15" text-anchor="middle" fill="#7a4210">0</text>
+<text x="820" y="486" font-size="20" font-weight="bold" text-anchor="middle" fill="#222">Sistema</text>
+<text x="820" y="512" font-size="20" font-weight="bold" text-anchor="middle" fill="#222">Adult-Trainer</text>
+<rect x="40" y="420" width="250" height="120" fill="#e8f0fb" stroke="#2f5d9a" stroke-width="2"/>
+<text x="165.0" y="475.0" font-size="17" font-weight="bold" text-anchor="middle" fill="#1d3557">Persona mayor</text>
+<text x="165.0" y="497.0" font-size="14" font-weight="normal" text-anchor="middle" fill="#1d3557">(paciente)</text>
+<rect x="1350" y="420" width="250" height="120" fill="#e8f0fb" stroke="#2f5d9a" stroke-width="2"/>
+<text x="1475.0" y="486.0" font-size="17" font-weight="bold" text-anchor="middle" fill="#1d3557">Kinesiólogo</text>
+<rect x="700" y="60" width="240" height="80" fill="#e8f0fb" stroke="#2f5d9a" stroke-width="2"/>
+<text x="820.0" y="106.0" font-size="17" font-weight="bold" text-anchor="middle" fill="#1d3557">Administrador</text>
+<rect x="700" y="830" width="240" height="80" fill="#e8f0fb" stroke="#2f5d9a" stroke-width="2"/>
+<text x="820.0" y="865.0" font-size="17" font-weight="bold" text-anchor="middle" fill="#1d3557">Cámara web</text>
+<text x="820.0" y="887.0" font-size="14" font-weight="normal" text-anchor="middle" fill="#1d3557">del equipo</text>
+<line x1="290.0" y1="450.0" x2="683.3" y2="450.0" stroke="#333333" stroke-width="1.6" marker-end="url(#p)"/>
+<text x="310.0" y="421.0" font-size="13" text-anchor="start" fill="#222">Acceso simple a su cuenta (RF18)</text>
+<text x="310.0" y="438.0" font-size="13" text-anchor="start" fill="#222">Inicio o detención de la sesión (RF19)</text>
+<line x1="683.3" y1="510.0" x2="290.0" y2="510.0" stroke="#333333" stroke-width="1.6" marker-end="url(#p)"/>
+<text x="310.0" y="535.0" font-size="13" text-anchor="start" fill="#222">Cápsula vigente y ejercicio en curso (RF18, RF19)</text>
+<text x="310.0" y="552.0" font-size="13" text-anchor="start" fill="#222">Conteo de repeticiones y cuenta regresiva</text>
+<text x="310.0" y="569.0" font-size="13" text-anchor="start" fill="#222">Correcciones visuales y por voz (RF08, RF09, RF21)</text>
+<text x="310.0" y="586.0" font-size="13" text-anchor="start" fill="#222">Refuerzo positivo y logros (RF20)</text>
+<line x1="1350.0" y1="450.0" x2="956.7" y2="450.0" stroke="#333333" stroke-width="1.6" marker-end="url(#p)"/>
+<text x="976.7" y="336.0" font-size="13" text-anchor="start" fill="#222">Credenciales + segundo factor (RF01, RNF02)</text>
+<text x="976.7" y="353.0" font-size="13" text-anchor="start" fill="#222">Fichas de paciente y limitación física (RF02, RF03)</text>
+<text x="976.7" y="370.0" font-size="13" text-anchor="start" fill="#222">Ejercicios de la biblioteca (RF04)</text>
+<text x="976.7" y="387.0" font-size="13" text-anchor="start" fill="#222">Rutinas y cápsulas: series, reps, descansos (RF05, RF16)</text>
+<text x="976.7" y="404.0" font-size="13" text-anchor="start" fill="#222">Asignación: vigencia y frecuencia (RF17)</text>
+<text x="976.7" y="421.0" font-size="13" text-anchor="start" fill="#222">Observaciones y ajustes del plan (RF22)</text>
+<text x="976.7" y="438.0" font-size="13" text-anchor="start" fill="#222">Inicio de evaluación supervisada (RF06)</text>
+<line x1="956.7" y1="510.0" x2="1350.0" y2="510.0" stroke="#333333" stroke-width="1.6" marker-end="url(#p)"/>
+<text x="976.7" y="535.0" font-size="13" text-anchor="start" fill="#222">Pacientes, rutinas y cápsulas registradas</text>
+<text x="976.7" y="552.0" font-size="13" text-anchor="start" fill="#222">Métricas y alertas en vivo (RF07, RF08)</text>
+<text x="976.7" y="569.0" font-size="13" text-anchor="start" fill="#222">Historial y evolución del paciente (RF10, RF11)</text>
+<text x="976.7" y="586.0" font-size="13" text-anchor="start" fill="#222">Aviso de ejercicio no apto (RF14)</text>
+<text x="976.7" y="603.0" font-size="13" text-anchor="start" fill="#222">Reporte de progreso exportable (RF12)</text>
+<line x1="790.0" y1="140.0" x2="790.0" y2="343.3" stroke="#333333" stroke-width="1.6" marker-end="url(#p)"/>
+<text x="778.0" y="237.6" font-size="13" text-anchor="end" fill="#222">Credenciales + segundo factor (RF01, RNF02)</text>
+<text x="778.0" y="254.6" font-size="13" text-anchor="end" fill="#222">Alta y baja de cuentas con rol (RF13)</text>
+<line x1="850.0" y1="343.3" x2="850.0" y2="140.0" stroke="#333333" stroke-width="1.6" marker-end="url(#p)"/>
+<text x="862.0" y="246.1" font-size="13" text-anchor="start" fill="#222">Listado y estado de cuentas (RF13)</text>
+<line x1="790.0" y1="830.0" x2="790.0" y2="616.7" stroke="#333333" stroke-width="1.6" marker-end="url(#p)"/>
+<text x="778.0" y="727.9" font-size="13" text-anchor="end" fill="#222">Cuadros de video en tiempo real (RAN05, RNF03)</text>
+<line x1="850.0" y1="616.7" x2="850.0" y2="830.0" stroke="#333333" stroke-width="1.6" marker-end="url(#p)"/>
+<text x="862.0" y="727.9" font-size="13" text-anchor="start" fill="#222">Selección de dispositivo (RF15)</text>
+<text x="40" y="850" font-size="13" font-weight="bold" fill="#333">Notación (Yourdon/DeMarco)</text>
+<rect x="40" y="862" width="34" height="20" fill="#e8f0fb" stroke="#2f5d9a" stroke-width="1.5"/>
+<text x="84" y="877" font-size="12" fill="#333">Entidad externa</text>
+<circle cx="57" cy="902" r="11" fill="#fdf1e3" stroke="#b7651b" stroke-width="1.5"/>
+<text x="84" y="906" font-size="12" fill="#333">Sistema (proceso 0)</text>
+<line x1="40" y1="930" x2="74" y2="930" stroke="#333333" stroke-width="1.6" marker-end="url(#p)"/>
+<text x="84" y="934" font-size="12" fill="#333">Flujo de datos (requisito que lo origina)</text>
+</svg>

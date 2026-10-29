@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Estados de una cápsula de entrenamiento</title>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root { --color-paper:#f5f5f5; --color-ink:#2d3142; --color-muted:#4f5d75; --color-accent:#eb6c36;
+      --font-sans:'Geist',system-ui,sans-serif; --font-serif:'Instrument Serif',serif; --font-mono:'Geist Mono',ui-monospace,monospace; }
+    body { font-family:var(--font-sans); background:var(--color-paper); color:var(--color-ink); min-height:100vh; display:flex; align-items:center; justify-content:center; padding:3rem 2rem; }
+    .frame { max-width:1200px; width:100%; }
+    .diagram-container { width:100%; overflow-x:auto; }
+    .eyebrow { font-family:var(--font-mono); font-size:.66rem; font-weight:500; letter-spacing:.18em; text-transform:uppercase; color:var(--color-muted); margin-bottom:.5rem; }
+    h1 { font-family:var(--font-serif); font-size:clamp(1.5rem,2.4vw + .75rem,2rem); font-weight:400; letter-spacing:-.02em; line-height:1.15; margin-bottom:1.5rem; }
+    svg { width:100%; min-width:960px; display:block; }
+    @media print { .diagram-container { overflow-x:visible; } svg { min-width:0; } }
+  </style>
+</head>
+<body>
+  <div class="frame">
+    <p class="eyebrow">Diagrama de estados · cápsula de entrenamiento</p>
+    <h1>Estados de una cápsula de entrenamiento</h1>
+    <div class="diagram-container">
+      <svg viewBox="0 0 960 350" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="estados-capsula-title estados-capsula-desc">
+        <title id="estados-capsula-title">Estados de una cápsula de entrenamiento</title>
+        <desc id="estados-capsula-desc">Ciclo de vida propuesto de una cápsula: compuesta, asignada, vigente y vencida, con el ajuste del plan y la reutilización como plantilla.</desc>
+        <defs>
+          <marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#4f5d75"/></marker>
+          <marker id="arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#eb6c36"/></marker>
+          <marker id="arrow-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#2e5aa8"/></marker>
+          <marker id="arrow-open" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polyline points="0 0, 8 3, 0 6" fill="none" stroke="#4f5d75" stroke-width="1.2"/></marker>
+        </defs>
+        <rect width="100%" height="100%" fill="#f5f5f5"/>
+<text x="30" y="28" fill="#7a8399" font-size="8" font-weight="500" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start" letter-spacing="0.14em">DIAGRAMA DE ESTADOS · CÁPSULA DE ENTRENAMIENTO · PROPUESTA, PLANIFICADO SPRINT 2</text>
+<circle cx="70" cy="80" r="6" fill="#2d3142"/>
+<line x1="70" y1="86" x2="70" y2="130" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+<rect x="40" y="130" width="150" height="56" rx="6" fill="#f5f5f5"/><rect x="40" y="130" width="150" height="56" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/><text x="115.0" y="156.0" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">COMPUESTA</text><text x="115.0" y="170.0" fill="#7a8399" font-size="9" font-weight="400" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">sin paciente</text>
+<rect x="280" y="130" width="150" height="56" rx="6" fill="#f5f5f5"/><rect x="280" y="130" width="150" height="56" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/><text x="355.0" y="156.0" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">ASIGNADA</text><text x="355.0" y="170.0" fill="#7a8399" font-size="9" font-weight="400" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">con vigencia futura</text>
+<rect x="520" y="130" width="150" height="56" rx="6" fill="#f5f5f5"/><rect x="520" y="130" width="150" height="56" rx="6" fill="rgba(235,108,54,0.08)" stroke="#eb6c36" stroke-width="1.4"/><text x="595.0" y="156.0" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">VIGENTE</text><text x="595.0" y="170.0" fill="#7a8399" font-size="9" font-weight="400" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">la persona la ejecuta</text>
+<rect x="760" y="130" width="150" height="56" rx="6" fill="#f5f5f5"/><rect x="760" y="130" width="150" height="56" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/><text x="835.0" y="156.0" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">VENCIDA</text><text x="835.0" y="170.0" fill="#7a8399" font-size="9" font-weight="400" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">fuera de vigencia</text>
+<line x1="190" y1="158" x2="280" y2="158" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+<text x="235.0" y="136" fill="#4f5d75" font-size="8.5" font-weight="400" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">asignar</text>
+<text x="235.0" y="148" fill="#4f5d75" font-size="8.5" font-weight="400" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">RF-17</text>
+<line x1="430" y1="158" x2="520" y2="158" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+<text x="475.0" y="136" fill="#4f5d75" font-size="8.5" font-weight="400" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">inicio de</text>
+<text x="475.0" y="148" fill="#4f5d75" font-size="8.5" font-weight="400" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">vigencia</text>
+<line x1="670" y1="158" x2="760" y2="158" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+<text x="715.0" y="136" fill="#4f5d75" font-size="8.5" font-weight="400" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">término de</text>
+<text x="715.0" y="148" fill="#4f5d75" font-size="8.5" font-weight="400" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">vigencia</text>
+<path d="M580,130 C580,92 610,92 610,130" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+<text x="595" y="84" fill="#4f5d75" font-size="8.5" font-weight="400" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">ajuste del plan · RF-22</text>
+<path d="M835,186 V250 H115 V194" fill="none" stroke="#4f5d75" stroke-width="1.2" stroke-dasharray="4,3" marker-end="url(#arrow)"/>
+<text x="475" y="242" fill="#4f5d75" font-size="8.5" font-weight="400" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">duplicar como plantilla · HU-10 crea una copia</text><line x1="40" y1="302" x2="920" y2="302" stroke="rgba(45,49,66,0.12)" stroke-width="1"/><rect x="40" y="312" width="16" height="10" rx="2" fill="rgba(235,108,54,0.08)" stroke="#eb6c36" stroke-width="1"/><text x="62" y="320" fill="#4f5d75" font-size="9" font-weight="400" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start">Estado en que se ejecuta</text><rect x="216.0" y="312" width="16" height="10" rx="2" fill="#ffffff" stroke="#2d3142" stroke-width="1"/><text x="238.0" y="320" fill="#4f5d75" font-size="9" font-weight="400" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start">Otros estados</text><line x1="331.5" y1="317" x2="351.5" y2="317" stroke="#4f5d75" stroke-width="1.2"/><text x="357.5" y="320" fill="#4f5d75" font-size="9" font-weight="400" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start">Transición</text><line x1="434.5" y1="317" x2="454.5" y2="317" stroke="#4f5d75" stroke-width="1.2" stroke-dasharray="4,3"/><text x="460.5" y="320" fill="#4f5d75" font-size="9" font-weight="400" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start">Copia</text>
+      </svg>
+    </div>
+  </div>
+</body>
+</html>
