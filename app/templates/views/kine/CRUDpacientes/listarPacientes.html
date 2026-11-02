@@ -3,11 +3,17 @@
 {% from "components/avatar.html" import avatar %}
 {% from "components/form_field.html" import form_field %}
 {% from "components/data_table.html" import data_table with context %}
+{% from "components/chip.html" import chip %}
 
 {% macro celda(fila, col) -%}
   {%- if col.clave == 'nombre' -%}
     <a class="gt-person-link" href="{{ url_for('pacientes.ficha', id_paciente=fila.id) }}">{{ avatar(fila.nombre, 36) }}<span>{{ fila.nombre }}</span></a>
   {%- elif col.clave == 'edad' -%}{{ fila.edad }}
+  {%- elif col.clave == 'adherencia' -%}
+    {%- if fila.adherencia -%}
+      {%- set a = fila.adherencia -%}
+      {{ chip('adherencia', a.estado, texto=('Sin actividad hace ' ~ a.dias_sin_actividad ~ ' días') if a.estado == 'abandono' else None) }}
+    {%- else -%}<span class="gt-text-muted">—</span>{%- endif -%}
   {%- endif -%}
 {%- endmacro %}
 
@@ -53,7 +59,7 @@
   {% endif %}
 
   {% call(fila) data_table(
-       columnas=[{'clave': 'nombre', 'etiqueta': 'Nombre'}, {'clave': 'edad', 'etiqueta': 'Edad'}],
+       columnas=[{'clave': 'nombre', 'etiqueta': 'Nombre'}, {'clave': 'edad', 'etiqueta': 'Edad'}, {'clave': 'adherencia', 'etiqueta': 'Adherencia'}],
        filas=filas, caption='Lista de pacientes', vacio=vacio, celda=celda) %}
     <div class="gt-actions-row gt-actions-row--end">
       <a class="btn btn-outline-secondary" href="{{ url_for('pacientes.ficha', id_paciente=fila.id) }}" aria-label="Abrir ficha de {{ fila.nombre }}">Abrir ficha</a>

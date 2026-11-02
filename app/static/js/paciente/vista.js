@@ -37,6 +37,9 @@
       const p = vm.paso;
       const lugar = p ? `Ejercicio ${vm.numero} de ${vm.total}` : "";
       this._texto("[data-campo=encabezado]", vm.fase === "terminada" || vm.fase === "detenida" ? "" : lugar);
+      this._puntos(vm);
+      // Al terminar o detener, los avisos de la guia ya no aplican: el resumen cuenta lo que importa.
+      if (vm.fase === "terminada" || vm.fase === "detenida") this._ocultarAvisosDeGuia();
 
       if (p) {
         this._q('[data-pantalla="presentando"]') && this._rellenarPresentacion(vm, p);
@@ -52,6 +55,19 @@
         this._texto("[data-campo=hechos]", `Hiciste ${vm.ejerciciosCompletos} ${vm.ejerciciosCompletos === 1 ? "ejercicio" : "ejercicios"}.`);
       }
       this._enfocar(pantalla);
+    }
+
+    // Un punto por ejercicio: los hechos en verde, el de ahora en azul. Apoyo visual; el numero va escrito en el encabezado.
+    _puntos(vm) {
+      const caja = this._q("[data-campo=puntos]");
+      if (!caja) return;
+      const hay = Boolean(vm.total) && vm.fase !== "terminada" && vm.fase !== "detenida";
+      caja.hidden = !hay;
+      if (!hay) return;
+      if (caja.children.length !== vm.total) caja.replaceChildren(...Array.from({ length: vm.total }, () => document.createElement("span")));
+      [...caja.children].forEach((el, i) => {
+        el.className = "px-punto" + (i + 1 < vm.numero ? " px-punto--hecho" : (i + 1 === vm.numero ? " px-punto--actual" : ""));
+      });
     }
 
     _pantallaDe(vm) {
@@ -81,6 +97,8 @@
       this._mostrar(this._q("[data-bloque=tiempo]"), tipo === "tiempo");
       this._mostrar(this._q("[data-bloque=declarado]"), tipo === "declarado");
       this._mostrar(this._q("[data-accion=termine]"), tipo === "declarado");
+      this._tipoMedido = tipo === "camara" ? p.tipo_evaluacion : null;
+      if (tipo !== "camara" && this.esqueleto) this.esqueleto.limpiar();
       if (tipo === "camara") this._texto("[data-campo=conteo]", `${vm.conteo} de ${vm.objetivo}`);
       if (tipo === "tiempo") this._texto("[data-campo=segundos-tiempo]", String(vm.segundosTiempo ?? 0));
       if (tipo === "declarado") {
@@ -93,6 +111,15 @@
     alCuadro(datos) {
       const frase = ESTADO_CAMARA[datos.estado_sesion] || (datos.detectado === false ? ESTADO_CAMARA.sin_persona : "");
       this._texto("[data-campo=estado-camara]", frase);
+      this._marcarEstado(datos);
+      if (this.esqueleto) this.esqueleto.dibujar(datos, this._tipoMedido);
+    }
+
+    // El borde de la imagen cambia de color con el estado, igual que el trazo: verde = bien, ambar = ajustar, azul = esperando.
+    _marcarEstado(datos) {
+      const escenario = this._q("[data-campo=escenario]");
+      if (!escenario) return;
+      escenario.dataset.estado = datos.alerta_forma ? "ajustar" : (datos.estado_sesion === "contando" ? "bien" : "espera");
     }
 
     // Guia (HU-19, HU-20): una sola correccion a la vez y un refuerzo que se borra solo. Todo lo que se dice queda escrito.
@@ -101,6 +128,12 @@
       if (!el) return;
       el.textContent = texto || "";
       el.hidden = !texto;
+    }
+
+    _ocultarAvisosDeGuia() {
+      this.mostrarCorreccion("");
+      clearTimeout(this._tRefuerzo);
+      this._mostrar(this._q("[data-campo=refuerzo]"), false);
     }
 
     mostrarRefuerzo(texto) {

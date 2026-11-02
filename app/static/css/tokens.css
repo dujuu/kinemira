@@ -220,11 +220,14 @@
  *   texto/blanco 17,5 · texto suave/blanco 10,3 · blanco/azul 11,6 · blanco/rojo 9,1 · aviso 15,8 · éxito 9,2 · error 9,2
  * ---------------------------------------------------------------------- */
 :root {
-  --px-fondo: #ffffff;
-  --px-fondo-suave: #f4f6fd;
+  --px-fondo: #f7f3ec;           /* papel cálido: descansa la vista y no encandila como el blanco puro */
+  --px-fondo-suave: #e8ecfa;     /* realces suaves (el ejercicio de turno, el icono grande) */
+  --px-superficie: #ffffff;      /* tarjetas y botones secundarios: lo que se toca o se lee, sobre el papel */
+  --px-sombra: #d3d9ee;          /* sombra sólida bajo las tarjetas (sin difuminar) */
   --px-texto: #14182f;
   --px-texto-suave: #3a3f5c;
   --px-primario: #1f2f85;
+  --px-primario-sombra: #0f1850; /* borde inferior del botón principal: se ve «de relieve» */
   --px-sobre-primario: #ffffff;
   --px-peligro: #8c1d18;
   --px-sobre-peligro: #ffffff;
