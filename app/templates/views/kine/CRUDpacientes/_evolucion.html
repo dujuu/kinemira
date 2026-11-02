@@ -7,6 +7,10 @@
 <section aria-labelledby="titulo-pestana">
   <div class="gt-section-head">
     <h2 class="gt-section-head__title" id="titulo-pestana">Evolución de {{ nombre }}</h2>
+    {% if seguimiento is not none %}
+    <a class="btn btn-outline-secondary" href="{{ url_for('seguimiento.reporte_pdf', id_paciente=id_p) }}" download>
+      <i class="fa-solid fa-file-pdf" aria-hidden="true"></i> Descargar reporte (PDF)</a>
+    {% endif %}
   </div>
 
   {% if seguimiento is none %}
@@ -30,6 +34,40 @@
     <a class="btn btn-outline-secondary" href="{{ url_for('pacientes.ficha', id_paciente=id_p, pestana='programa') }}">Asignar una cápsula</a>
     {% endif %}
   </div>
+
+  {# ---- adherencia: sesiones esperadas contra hechas (HU-24) #}
+  {% set ad = seguimiento.adherencia %}
+  {% if ad %}
+  <div class="gt-card mb-4" aria-labelledby="titulo-adherencia" id="adherencia">
+    <h3 class="h5" id="titulo-adherencia">Adherencia al plan</h3>
+    {% if ad.alerta %}
+    <div class="alert gt-alert gt-alert--danger mb-3" role="status">
+      <i class="fa-solid fa-triangle-exclamation gt-alert__icon" aria-hidden="true"></i>
+      <div class="gt-alert__body"><strong class="gt-alert__title">Sin actividad reciente</strong>
+        {{ nombre }} lleva {{ ad.dias_sin_actividad }} días sin hacer ejercicios{% if ad.ultima_actividad %} (la última vez fue el {{ ad.ultima_actividad|fecha_dia(true) }}){% endif %}. Se avisa desde los {{ ad.umbral }} días.</div>
+    </div>
+    {% elif ad.ultima_actividad %}
+    <p class="mb-2">Última actividad: <strong>{{ ad.ultima_actividad|fecha_dia(true) }}</strong>.</p>
+    {% else %}
+    <p class="mb-2">{{ nombre }} aún no ha hecho ejercicios con este plan.</p>
+    {% endif %}
+    <p class="mb-2">
+      {% if ad.porcentaje is none %}Todavía no hay una semana completa para comparar.
+      {% else %}Ha hecho <strong>{{ ad.hechas }} de {{ ad.esperadas }}</strong> sesiones esperadas en las semanas cerradas (<strong>{{ ad.porcentaje }} %</strong>).{% endif %}
+      El plan pide {{ ad.frecuencia }} {{ 'vez' if ad.frecuencia == 1 else 'veces' }} por semana.</p>
+    <table class="table table-sm">
+      <caption class="visually-hidden">Sesiones esperadas y hechas por semana</caption>
+      <thead><tr><th scope="col">Semana</th><th scope="col">Esperadas</th><th scope="col">Hechas</th><th scope="col">Estado</th></tr></thead>
+      <tbody>
+        {% for s in ad.semanas|reverse %}
+        <tr><td>{{ s.desde|fecha_dia }} al {{ s.hasta|fecha_dia }}</td><td>{{ s.esperadas }}</td><td>{{ s.hechas }}</td>
+            <td>{{ 'Semana en curso' if s.estado == 'en_curso' else ('Cumplida' if s.hechas >= s.esperadas else 'Incompleta') }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    <p class="gt-text-muted mb-0">Una sesión es un día en que {{ nombre }} guardó al menos un ejercicio. La semana en curso no cuenta en el porcentaje. Los días sin actividad desde los que se avisa los define el cliente; hoy son {{ ad.umbral }}.</p>
+  </div>
+  {% endif %}
 
   {# ---- series por ejercicio (HU-23) #}
   {% if seguimiento.series %}

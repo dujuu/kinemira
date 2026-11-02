@@ -7,8 +7,9 @@
     {{ chip('estado', usuario.activo) }}          (True/False o 'activo'/'inactivo')
     {{ chip('estado', 'propio') }}                (chip "Tú")
     {{ chip('evaluacion', sesion.evaluacion) }}
+    {{ chip('adherencia', 'abandono') }}           (al_dia | abandono | aun_sin_actividad | aun_no_empieza | sin_plan)
     {{ chip('etiqueta', None, texto='Nuevo', icono='fa-solid fa-star') }}
-  Parámetros: tipo ('rol'|'estado'|'evaluacion'|'etiqueta'), valor,
+  Parámetros: tipo ('rol'|'estado'|'evaluacion'|'adherencia'|'etiqueta'), valor,
   texto (sobrescribe el texto del mapa), icono (clases FA completas).
   Valores desconocidos se muestran como chip neutro con el valor como texto.
 #}
@@ -26,6 +27,13 @@
     'no logrado': {'texto': 'No logrado', 'icono': 'fa-solid fa-circle-xmark', 'clase': 'gt-chip--danger'},
     'medianamente logrado': {'texto': 'Medianamente logrado', 'icono': 'fa-solid fa-circle-half-stroke', 'clase': 'gt-chip--warning'},
     'cumple las expectativas': {'texto': 'Cumple las expectativas', 'icono': 'fa-solid fa-circle-check', 'clase': 'gt-chip--success'}
+  },
+  'adherencia': {
+    'al_dia': {'texto': 'Al día', 'icono': 'fa-solid fa-circle-check', 'clase': 'gt-chip--success'},
+    'abandono': {'texto': 'Sin actividad reciente', 'icono': 'fa-solid fa-triangle-exclamation', 'clase': 'gt-chip--danger'},
+    'aun_sin_actividad': {'texto': 'Aún no ha entrenado', 'icono': 'fa-solid fa-hourglass-half', 'clase': 'gt-chip--neutral'},
+    'aun_no_empieza': {'texto': 'El plan aún no empieza', 'icono': 'fa-regular fa-calendar', 'clase': 'gt-chip--neutral'},
+    'sin_plan': {'texto': 'Sin cápsula vigente', 'icono': 'fa-solid fa-minus', 'clase': 'gt-chip--neutral'}
   }
 } %}
 

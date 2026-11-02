@@ -3,29 +3,42 @@
 {% block title %}Inicio{% endblock %}
 
 {% block body %}
-<p class="px-texto px-suave">Hola, {{ nombre }}</p>
-
 {% if plan is none %}
 {# Sin capsula vigente: lo dice claro y no deja ninguna accion que no lleve a ninguna parte. #}
-<h1 class="px-titulo">Hoy no tienes ejercicios</h1>
-<p class="px-grande">Todavía no tienes una cápsula de ejercicios. Pídele una a tu kinesiólogo.</p>
+<section class="px-bienvenida">
+  <span class="px-insignia px-insignia--aviso" aria-hidden="true"><i class="fa-solid fa-mug-hot"></i></span>
+  <p class="px-sobretitulo">Hola, {{ nombre }}</p>
+  <h1 class="px-titulo">Hoy no tienes ejercicios</h1>
+  <p class="px-grande">Todavía no tienes una cápsula de ejercicios. Pídele una a tu kinesiólogo.</p>
+</section>
 {% elif not plan.pasos %}
-<h1 class="px-titulo">Hoy no tienes ejercicios</h1>
-<p class="px-grande">Tu cápsula todavía no tiene ejercicios. Avísale a tu kinesiólogo.</p>
+<section class="px-bienvenida">
+  <span class="px-insignia px-insignia--aviso" aria-hidden="true"><i class="fa-solid fa-mug-hot"></i></span>
+  <p class="px-sobretitulo">Hola, {{ nombre }}</p>
+  <h1 class="px-titulo">Hoy no tienes ejercicios</h1>
+  <p class="px-grande">Tu cápsula todavía no tiene ejercicios. Avísale a tu kinesiólogo.</p>
+</section>
 {% elif plan.resumen.terminada %}
-<h1 class="px-titulo">¡Muy bien, terminaste por hoy!</h1>
-<p class="px-grande">Hiciste los {{ plan.resumen.total }} {{ 'ejercicio' if plan.resumen.total == 1 else 'ejercicios' }} de tu cápsula.</p>
-<p class="px-grande"><a href="{{ url_for('mi.resumen') }}">Ver cómo me fue</a></p>
+<section class="px-bienvenida">
+  <span class="px-insignia px-insignia--exito" aria-hidden="true"><i class="fa-solid fa-circle-check"></i></span>
+  <p class="px-sobretitulo">Hola, {{ nombre }}</p>
+  <h1 class="px-titulo">¡Muy bien, terminaste por hoy!</h1>
+  <p class="px-grande">Hiciste los {{ plan.resumen.total }} {{ 'ejercicio' if plan.resumen.total == 1 else 'ejercicios' }} de tu cápsula.</p>
+  <p class="px-grande"><a href="{{ url_for('mi.resumen') }}">Ver cómo me fue</a></p>
+</section>
 {% else %}
-{# El dato importante, en el tamano mayor: cuanto falta, como «ejercicio N de M» (sin barras finas ni porcentajes). #}
-<h1 class="px-titulo">Ejercicio {{ plan.resumen.actual_numero }} de {{ plan.resumen.total }}</h1>
-<p class="px-grande">Tu cápsula: {{ plan.capsula.nombre }}</p>
+<div>
+  <p class="px-sobretitulo">Hola, {{ nombre }}</p>
+  {# El dato importante, en el tamano mayor: cuanto falta, como «ejercicio N de M» (sin barras finas ni porcentajes). #}
+  <h1 class="px-titulo">Ejercicio {{ plan.resumen.actual_numero }} de {{ plan.resumen.total }}</h1>
+  <p class="px-grande px-suave">Tu cápsula: {{ plan.capsula.nombre }}</p>
+</div>
 <ol class="px-lista" aria-label="Tus ejercicios de hoy">
   {% for p in plan.pasos %}
   <li class="px-paso{% if p.estado == 'actual' %} px-paso--actual{% elif p.estado == 'hecho' %} px-paso--hecho{% endif %}"{% if p.estado == 'actual' %} aria-current="step"{% endif %}>
-    <span class="px-paso__numero">{{ loop.index }}.</span>
-    <span>{{ p.nombre }}<span class="px-visualmente-oculto">{% if p.estado == 'hecho' %}, ya lo hiciste{% elif p.estado == 'actual' %}, te toca ahora{% endif %}</span>
-      <span class="px-suave"> · {{ p.dosis_texto }}</span></span>
+    <span class="px-paso__marca" aria-hidden="true">{% if p.estado == 'hecho' %}<i class="fa-solid fa-check"></i>{% else %}{{ loop.index }}{% endif %}</span>
+    <span class="px-paso__texto">{{ p.nombre }}<span class="px-visualmente-oculto">{% if p.estado == 'hecho' %}, ya lo hiciste{% elif p.estado == 'actual' %}, te toca ahora{% endif %}</span>
+      <span class="px-paso__dosis">{{ p.dosis_texto }}</span></span>
   </li>
   {% endfor %}
 </ol>
@@ -33,7 +46,7 @@
 
 <div class="px-acciones">
   {% if plan and plan.pasos and not plan.resumen.terminada %}
-  <a class="px-boton" href="{{ url_for('mi.sesion') }}">{{ 'Seguir' if plan.resumen.completados else 'Empezar' }}</a>
+  <a class="px-boton" href="{{ url_for('mi.sesion') }}"><i class="fa-solid fa-play" aria-hidden="true"></i>{{ 'Seguir' if plan.resumen.completados else 'Empezar' }}</a>
   {% endif %}
   <form method="post" action="{{ url_for('mi.salir') }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

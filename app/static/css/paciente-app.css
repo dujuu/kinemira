@@ -6,7 +6,20 @@
  *  - todo lo que se toca mide al menos 72 px de alto;
  *  - como máximo dos acciones visibles por pantalla;
  *  - sin vocabulario técnico.
+ *
+ * Lenguaje visual: papel cálido de fondo, una tarjeta blanca por idea, un único color de acción (azul de la marca) y un
+ * icono grande por pantalla. Los botones y las tarjetas «tienen relieve» con una sombra sólida (sin difuminar) para que se
+ * entienda qué se puede tocar. Tipografía Atkinson Hyperlegible (Braille Institute, OFL), diseñada para baja visión.
  */
+@font-face {
+  font-family: "Atkinson Hyperlegible"; font-style: normal; font-weight: 400; font-display: swap;
+  src: url("../fonts/atkinson/atkinson-hyperlegible-latin-400-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Atkinson Hyperlegible"; font-style: normal; font-weight: 700; font-display: swap;
+  src: url("../fonts/atkinson/atkinson-hyperlegible-latin-700-normal.woff2") format("woff2");
+}
+
 *, *::before, *::after { box-sizing: border-box; }
 
 html { font-size: 16px; -webkit-text-size-adjust: 100%; }
@@ -15,32 +28,45 @@ body.px {
   margin: 0;
   background: var(--px-fondo);
   color: var(--px-texto);
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-family: "Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   font-size: var(--px-texto-base);
   line-height: 1.5;
 }
 
 .px-main {
-  max-width: 62rem;
+  max-width: 42rem;
   margin: 0 auto;
-  padding: 2rem 1.5rem 3rem;
+  padding: 1.25rem 1.25rem 3rem;
   min-height: 100vh;
   display: flex;
   flex-direction: column;
-  gap: 1.75rem;
+  gap: 1.5rem;
 }
 .px-main:focus { outline: none; }
 
-.px-titulo { font-size: var(--px-titulo); line-height: 1.15; margin: 0; font-weight: 700; }
-.px-grande { font-size: var(--px-texto-grande); line-height: 1.3; margin: 0; }
+.px-titulo { font-size: var(--px-titulo); line-height: 1.1; margin: 0; font-weight: 700; }
+.px-grande { font-size: var(--px-texto-grande); line-height: 1.25; margin: 0; }
 .px-texto { margin: 0; }
 .px-suave { color: var(--px-texto-suave); }
-.px-numero { font-size: var(--px-numero); line-height: 1; font-weight: 700; margin: 0; font-variant-numeric: tabular-nums; }
+.px-numero { font-size: var(--px-numero); line-height: 1; font-weight: 700; margin: 0; font-variant-numeric: tabular-nums; color: var(--px-primario); }
 .px-centro { text-align: center; }
 .px-visualmente-oculto {
   position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden;
   clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
 }
+.px-sobretitulo { margin: 0; font-size: var(--px-texto-base); font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--px-primario); }
+
+/* ---- cabecera: la marca, discreta ---- */
+.px-cabecera { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; padding-top: 0.25rem; }
+.px-marca { display: inline-flex; align-items: center; gap: 0.75rem; font-size: 1.75rem; font-weight: 700; color: var(--px-primario); }
+.px-marca__sello { width: 2.25rem; height: 2.25rem; border-radius: 50%; background: var(--px-primario); box-shadow: inset 0 0 0 0.5rem var(--px-fondo), inset 0 0 0 1.125rem var(--px-primario); }
+.px-etiqueta-paso { margin: 0; padding: 0.25rem 1.25rem; border-radius: 999px; font-size: var(--px-texto-base); font-weight: 700; color: var(--px-sobre-primario); background: var(--px-primario); }
+.px-etiqueta-paso:empty { display: none; }
+/* Puntos de avance: uno por ejercicio. Es un apoyo visual; el número va escrito en la etiqueta. */
+.px-puntos { display: flex; gap: 0.5rem; width: 100%; }
+.px-punto { flex: 1; height: 0.75rem; border-radius: 999px; background: var(--px-sombra); }
+.px-punto--hecho { background: var(--px-exito-texto); }
+.px-punto--actual { background: var(--px-primario); }
 
 /* ---- botones: la única forma de actuar ---- */
 .px-boton {
@@ -48,55 +74,129 @@ body.px {
   width: 100%; min-height: var(--px-objetivo); padding: 0.75rem 1.5rem;
   font: inherit; font-size: 1.75rem; font-weight: 700; line-height: 1.2; text-decoration: none; text-align: center;
   color: var(--px-sobre-primario); background: var(--px-primario);
-  border: 4px solid var(--px-primario); border-radius: 1rem; cursor: pointer;
+  border: 3px solid var(--px-primario); border-radius: 1.25rem; cursor: pointer;
+  box-shadow: 0 0.35rem 0 var(--px-primario-sombra); transition: transform 80ms ease-out, box-shadow 80ms ease-out;
 }
-.px-boton--secundario { color: var(--px-primario); background: var(--px-fondo); }
-.px-boton--peligro { color: var(--px-sobre-peligro); background: var(--px-peligro); border-color: var(--px-peligro); }
-.px-boton[disabled] { cursor: not-allowed; opacity: 1; background: var(--px-fondo-suave); color: var(--px-texto-suave); border-color: var(--px-texto-suave); }
-.px-boton:active { transform: translateY(2px); }
+.px-boton:active { transform: translateY(0.35rem); box-shadow: 0 0 0 var(--px-primario-sombra); }
+.px-boton--secundario { color: var(--px-primario); background: var(--px-superficie); box-shadow: 0 0.35rem 0 var(--px-sombra); }
+.px-boton--peligro { color: var(--px-peligro); background: var(--px-superficie); border-color: var(--px-peligro); box-shadow: 0 0.35rem 0 var(--px-sombra); }
+.px-boton[disabled] { cursor: not-allowed; opacity: 1; background: var(--px-fondo-suave); color: var(--px-texto-suave); border-color: var(--px-texto-suave); box-shadow: none; }
 
 /* El foco es siempre visible (2.4.7) y grueso: quien navega con teclado o con ayuda técnica lo necesita. */
 .px a:focus-visible, .px button:focus-visible, .px input:focus-visible, .px select:focus-visible, .px summary:focus-visible {
   outline: 6px solid var(--px-texto); outline-offset: 4px;
 }
 
-.px-acciones { display: flex; flex-direction: column; gap: 1rem; margin-top: auto; }
+/* El titulo recibe el foco por programa al cambiar de pantalla (para el lector de pantalla): no necesita recuadro. */
+.px [tabindex="-1"]:focus { outline: none; }
+
+.px-acciones { display: flex; flex-direction: column; gap: 1.25rem; margin-top: auto; width: 100%; }
 @media (min-width: 40rem) { .px-acciones--fila { flex-direction: row; } .px-acciones--fila > * { flex: 1; } }
+
+/* ---- icono grande: una imagen por pantalla que dice «de qué se trata» ---- */
+.px-insignia {
+  display: grid; place-items: center; flex: none; width: 7rem; height: 7rem; border-radius: 50%; font-size: 3.25rem;
+  color: var(--px-primario); background: var(--px-fondo-suave);
+}
+.px-insignia--exito { color: var(--px-exito-texto); background: var(--px-exito-fondo); }
+.px-insignia--aviso { color: var(--px-texto); background: var(--px-aviso-fondo); }
+
+/* ---- bienvenida e ingreso: centrado, sin adornos ---- */
+.px-bienvenida { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 1.25rem; margin-block: auto; }
+.px-bienvenida .px-titulo { color: var(--px-primario); }
+.px-bienvenida .px-acciones { margin-top: 1rem; }
+.px-bienvenida .px-campo { width: 100%; text-align: left; }
 
 /* ---- formulario ---- */
 .px-campo { display: flex; flex-direction: column; gap: 0.75rem; }
 .px-etiqueta { font-size: var(--px-texto-grande); font-weight: 700; }
 .px-entrada {
-  width: 100%; min-height: var(--px-objetivo); padding: 0.75rem 1rem;
+  width: 100%; min-height: var(--px-objetivo); padding: 0.75rem 1rem; text-align: center;
   font: inherit; font-size: 2.25rem; letter-spacing: 0.2em; text-transform: uppercase;
-  color: var(--px-texto); background: var(--px-fondo); border: 4px solid var(--px-borde); border-radius: 1rem;
+  color: var(--px-texto); background: var(--px-superficie); border: 3px solid var(--px-borde); border-radius: 1.25rem;
 }
 
 /* ---- mensajes ---- */
-.px-mensaje { padding: 1.25rem 1.5rem; border-radius: 1rem; border: 4px solid var(--px-texto); margin: 0; font-size: var(--px-texto-grande); }
+.px-mensaje { padding: 1.25rem 1.5rem; border-radius: 1.25rem; border: 3px solid var(--px-texto); margin: 0; font-size: var(--px-texto-grande); }
 .px-mensaje--exito { background: var(--px-exito-fondo); color: var(--px-exito-texto); border-color: var(--px-exito-texto); }
 .px-mensaje--error { background: var(--px-error-fondo); color: var(--px-error-texto); border-color: var(--px-error-texto); }
 .px-mensaje--aviso { background: var(--px-aviso-fondo); color: var(--px-texto); }
 
 /* ---- tarjeta y lista de ejercicios (HU-13): el número sobre el total, sin barras finas ni porcentajes ---- */
-.px-tarjeta { background: var(--px-fondo-suave); border: 4px solid var(--px-borde); border-radius: 1.25rem; padding: 1.5rem; }
-.px-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.75rem; }
+.px-tarjeta { background: var(--px-superficie); border-radius: 1.75rem; padding: 1.5rem; box-shadow: 0 0.4rem 0 var(--px-sombra); }
+.px-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 1rem; }
 .px-paso {
-  display: flex; align-items: center; gap: 1rem; padding: 1rem 1.25rem; min-height: 4.5rem;
-  border: 4px solid var(--px-texto-suave); border-radius: 1rem; font-size: var(--px-texto-grande); background: var(--px-fondo);
+  display: flex; align-items: center; gap: 1.25rem; padding: 1.1rem 1.25rem; min-height: 5.5rem;
+  border-radius: 1.5rem; font-size: var(--px-texto-grande); line-height: 1.2; background: var(--px-superficie); box-shadow: 0 0.4rem 0 var(--px-sombra);
 }
-.px-paso--actual { background: var(--px-primario); color: var(--px-sobre-primario); border-color: var(--px-primario); font-weight: 700; }
-.px-paso--hecho { color: var(--px-texto-suave); }
-.px-paso__numero { min-width: 3rem; font-weight: 700; }
+.px-paso__texto { display: flex; flex-direction: column; gap: 0.25rem; min-width: 0; font-weight: 700; }
+.px-paso__dosis { font-size: var(--px-texto-base); font-weight: 400; color: var(--px-texto-suave); }
+.px-paso__marca {
+  display: grid; place-items: center; flex: none; width: 3.5rem; height: 3.5rem; border-radius: 50%;
+  font-size: 1.75rem; font-weight: 700; color: var(--px-primario); background: var(--px-fondo-suave);
+}
+.px-paso--actual { background: var(--px-primario); color: var(--px-sobre-primario); box-shadow: 0 0.4rem 0 var(--px-primario-sombra); }
+.px-paso--actual .px-paso__marca { color: var(--px-primario); background: var(--px-superficie); }
+.px-paso--actual .px-paso__dosis { color: inherit; }
+.px-paso--hecho .px-paso__marca { color: var(--px-exito-texto); background: var(--px-exito-fondo); }
+.px-paso--hecho { box-shadow: none; }
+.px-paso--hecho .px-paso__texto { font-weight: 400; color: var(--px-texto-suave); }
+.px-paso--actual .px-suave { color: inherit; }   /* sobre el fondo azul el texto atenuado dejaba de cumplir el contraste (lo encontró axe) */
+
+/* ---- dosis y datos cortos: una «pastilla» con su icono ---- */
+.px-chip {
+  display: inline-flex; align-items: center; gap: 0.75rem; align-self: flex-start; margin: 0; padding: 0.5rem 1.25rem;
+  border-radius: 999px; font-size: var(--px-texto-base); font-weight: 700; color: var(--px-primario); background: var(--px-fondo-suave);
+}
+.px-centro .px-chip, .px-chip--centro { align-self: center; }
+.px-chip:empty { display: none; }
+
+/* ---- instrucciones: pasos numerados, uno por tarjeta ---- */
+.px-instrucciones { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.75rem; counter-reset: instruccion; }
+.px-instrucciones li { display: flex; align-items: flex-start; gap: 1rem; padding: 1rem 1.25rem; border-radius: 1.25rem; background: var(--px-superficie); font-size: var(--px-texto-base); counter-increment: instruccion; }
+.px-instrucciones li::before {
+  content: counter(instruccion); display: grid; place-items: center; flex: none; width: 2.5rem; height: 2.5rem; border-radius: 50%;
+  font-weight: 700; color: var(--px-sobre-primario); background: var(--px-primario);
+}
 
 /* ---- video de demostración y cámara ---- */
-.px-video { width: 100%; max-height: 60vh; background: var(--px-texto); border-radius: 1rem; }
-.px-escenario { position: relative; width: 100%; background: var(--px-texto); border-radius: 1rem; overflow: hidden; }
+.px-video { width: 100%; max-height: 60vh; background: var(--px-texto); border-radius: 1.75rem; box-shadow: 0 0.4rem 0 var(--px-sombra); }
+.px-escenario { position: relative; width: 100%; background: var(--px-texto); border-radius: 1.75rem; overflow: hidden; box-shadow: 0 0.4rem 0 var(--px-sombra); }
 .px-escenario video { display: block; width: 100%; height: auto; transform: scaleX(-1); }   /* espejo: así se ve la persona */
+.px-escenario__capa { position: absolute; inset: 0; width: 100%; height: 100%; transform: scaleX(-1); pointer-events: none; }   /* el trazo, espejado igual que el video */
 
-@media (prefers-reduced-motion: reduce) { .px-boton:active { transform: none; } }
+/* ---- pantalla del ejercicio (solo dentro de .px-sesion) ---- */
+.px-sesion { display: flex; flex-direction: column; gap: 1.5rem; flex: 1; }
+.px-sesion section[data-pantalla] { display: flex; flex-direction: column; gap: 1.5rem; flex: 1; animation: px-entra 240ms ease-out; }
+@keyframes px-entra { from { transform: translateY(0.75rem); } to { transform: none; } }   /* sin opacidad: a medio camino el texto seguiría cumpliendo el contraste */
+.px-sesion .px-escenario { border: 0.5rem solid var(--px-primario); }
+.px-sesion .px-escenario[data-estado="bien"] { border-color: var(--px-exito-texto); }
+.px-sesion .px-escenario[data-estado="ajustar"] { border-color: var(--px-error-texto); }
+.px-sesion .px-titulo { color: var(--px-primario); }
+.px-marcador { display: flex; flex-direction: column; gap: 0.5rem; padding: 1.25rem 1.5rem; border-radius: 1.75rem; background: var(--px-superficie); box-shadow: 0 0.4rem 0 var(--px-sombra); }
+.px-marcador .px-numero { font-size: 5.5rem; white-space: nowrap; }
+.px-marcador .px-grande { font-size: var(--px-texto-base); color: var(--px-texto-suave); }
+
+/* La guía (corrección y refuerzo) aparece arriba, flotando: así la imagen no salta cuando el aviso entra o sale. */
+.px-sesion [data-campo="correccion"], .px-sesion [data-campo="refuerzo"] {
+  position: fixed; top: 0.75rem; left: 0.75rem; right: 0.75rem; max-width: 40rem; margin-inline: auto; z-index: 10;
+  font-size: var(--px-texto-base); font-weight: 700; box-shadow: 0 0.35rem 0 var(--px-sombra);
+}
+
+/* ---- cuenta regresiva: un círculo grande con el número ---- */
+.px-anillo {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.25rem;
+  width: min(18rem, 100%); aspect-ratio: 1; margin-inline: auto; border-radius: 50%;
+  background: var(--px-superficie); border: 1rem solid var(--px-primario); box-shadow: 0 0.4rem 0 var(--px-sombra);
+}
+.px-anillo .px-grande { font-size: var(--px-texto-base); color: var(--px-texto-suave); }
+
+@media (prefers-reduced-motion: reduce) {
+  a.px-boton, button.px-boton { transition: none; }
+  .px-boton:active { transform: none; }
+  .px-sesion section[data-pantalla] { animation: none; }
+}
 
 /* Los elementos con el atributo hidden no ocupan lugar aunque la clase les ponga display. */
 [hidden] { display: none !important; }
 .px-boton[hidden] { display: none !important; }
-.px-paso--actual .px-suave { color: inherit; }   /* sobre el fondo azul el texto atenuado dejaba de cumplir el contraste (lo encontró axe) */

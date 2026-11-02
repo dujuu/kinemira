@@ -3,10 +3,14 @@
 {% block title %}Entrar{% endblock %}
 
 {% block body %}
-<h1 class="px-titulo">Hola, {{ nombre }}</h1>
-<p class="px-grande">Toca el botón para empezar.</p>
-<form method="post" action="{{ url_for('ingreso.enlace', codigo=codigo) }}" class="px-acciones">
-  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-  <button type="submit" class="px-boton">Entrar</button>
-</form>
+<section class="px-bienvenida" aria-labelledby="saludo">
+  <span class="px-insignia" aria-hidden="true"><i class="fa-solid fa-hand"></i></span>
+  <p class="px-sobretitulo">Te damos la bienvenida</p>
+  <h1 class="px-titulo" id="saludo">Hola, {{ nombre }}</h1>
+  <p class="px-grande">Toca el botón para empezar.</p>
+  <form method="post" action="{{ url_for('ingreso.enlace', codigo=codigo) }}" class="px-acciones">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button type="submit" class="px-boton">Entrar <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></button>
+  </form>
+</section>
 {% endblock %}

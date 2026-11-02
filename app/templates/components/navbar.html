@@ -13,7 +13,7 @@
 {% from "components/avatar.html" import avatar %}
 {% from "components/chip.html" import chip %}
 {% set _nombre = current_user.nombre_completo or current_user.username %}
-{% set _perfil_url = safe_url('perfil') %}
+{% set _perfil_url = safe_url('perfil.ver') %}
 <nav class="navbar navbar-expand-md gt-navbar" aria-label="Principal">
   <div class="container-fluid gt-navbar__inner">
     <a class="gt-navbar__brand" href="{{ nav_items[0].url if nav_items else '/' }}" aria-label="{{ brand.nombre }}: ir al inicio">
@@ -58,7 +58,7 @@
           <a class="dropdown-item" href="{{ _perfil_url }}"><i class="fa-solid fa-user" aria-hidden="true"></i>Mi perfil</a>
           <div class="dropdown-divider"></div>
           {% endif %}
-          <form method="post" action="{{ safe_url('logout') }}">
+          <form method="post" action="{{ url_for('auth.logout') }}">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <button class="dropdown-item" type="submit"><i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i>Cerrar sesión</button>
           </form>
@@ -74,7 +74,7 @@
         {% if _perfil_url != '#' %}
         <a class="gt-user-block__item" href="{{ _perfil_url }}"><i class="fa-solid fa-user" aria-hidden="true"></i>Mi perfil</a>
         {% endif %}
-        <form method="post" action="{{ safe_url('logout') }}">
+        <form method="post" action="{{ url_for('auth.logout') }}">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <button class="gt-user-block__item" type="submit"><i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i>Cerrar sesión</button>
         </form>
