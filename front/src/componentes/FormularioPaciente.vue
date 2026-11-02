@@ -1,0 +1,35 @@
+<!-- Formulario de paciente, alta y edición (reemplaza a views/kine/CRUDpacientes/_formPaciente.html). El kinesiólogo siempre sale de la sesión: no hay campo de dueño. -->
+<script setup>
+import { inject } from "vue";
+import CampoForm from "./CampoForm.vue";
+
+defineProps({
+  accion: { type: String, required: true },
+  valores: { type: Object, default: () => ({}) },
+  errores: { type: Object, default: () => ({}) },
+  generos: { type: Array, default: () => [] },
+  limitaciones: { type: Array, default: () => [] },
+  hoy: { type: String, default: "" },
+  enviar: { type: String, required: true },
+  urlCancelar: { type: String, required: true },
+});
+const pagina = inject("pagina");
+</script>
+
+<template>
+  <form method="post" :action="accion">
+    <input type="hidden" name="csrf_token" :value="pagina.csrf">
+    <p class="gt-form-legend">Los campos con * son obligatorios.</p>
+    <CampoForm nombre="nombrePaciente" etiqueta="Nombre completo" :valor="valores.nombrePaciente" :error="errores.nombrePaciente" requerido autocomplete="off" :maxlength="100" />
+    <CampoForm nombre="fechaNacimiento" etiqueta="Fecha de nacimiento" tipo="date" :valor="valores.fechaNacimiento" :error="errores.fechaNacimiento" requerido :atributos="{ max: hoy }" />
+    <CampoForm nombre="genero" etiqueta="Género" tipo="radio-group" :valor="valores.genero" :error="errores.genero" requerido :opciones="generos" />
+    <CampoForm nombre="fkIdLimitacion" etiqueta="Limitación física" tipo="select" :valor="valores.fkIdLimitacion" :error="errores.fkIdLimitacion" requerido :opciones="limitaciones"
+               placeholder="Selecciona…" ayuda="Elige «Ninguna» si no tiene. El kinesiólogo adapta la rutina a esta limitación." />
+    <CampoForm nombre="peso" etiqueta="Peso (kg)" :valor="valores.peso" :error="errores.peso" inputmode="decimal" autocomplete="off" ayuda="Entre 20 y 300 kg. Puedes usar coma." />
+    <CampoForm nombre="estatura" etiqueta="Estatura (m)" :valor="valores.estatura" :error="errores.estatura" inputmode="decimal" autocomplete="off" ayuda="Entre 1,00 y 2,20 m. Puedes usar coma." />
+    <div class="gt-actions-row">
+      <button type="submit" class="btn btn-primary" data-loading-text="Guardando...">{{ enviar }}</button>
+      <a class="btn btn-outline-secondary" :href="urlCancelar">Cancelar</a>
+    </div>
+  </form>
+</template>

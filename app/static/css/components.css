@@ -43,6 +43,11 @@ body {
   flex: 1 0 auto;
 }
 
+/* El punto de montaje de las pantallas de Vue no debe interponerse: su contenido (barra, <main>, pie) se acomoda como hijo directo del body. */
+#app {
+  display: contents;
+}
+
 /* Contenedor de página para vistas nuevas (las vistas heredadas traen el suyo) */
 .gt-container {
   width: 100%;
