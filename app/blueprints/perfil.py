@@ -2,7 +2,7 @@
 
 import logging
 
-from flask import Blueprint, current_app, flash, redirect, render_template, request, session, url_for
+from flask import Blueprint, current_app, flash, redirect, request, session, url_for
 from flask_login import current_user, login_required, logout_user
 
 from app import forms
@@ -11,6 +11,7 @@ from app.auth import (MAX_LARGO_PASSWORD, MSG_PASSWORD_LARGA, hash_password, rol
 from app.constants import MSG_GUARDADO_ERROR, MSG_PASSWORD_TEMPORAL, MSG_REVISA
 from app.extensions import limiter
 from app.forms.usuarios import PerfilForm
+from app.pagina import pagina
 from app.repositories import get_repo
 
 log = logging.getLogger(__name__)
@@ -26,11 +27,11 @@ def _render_perfil(errores_nombre=None, errores_password=None, nombre=None, stat
         pendientes = [m for _, m in session.get("_flashes", [])]
         if MSG_PASSWORD_TEMPORAL not in pendientes:
             flash(MSG_PASSWORD_TEMPORAL, "info")
-    return render_template(
-        "views/perfil/perfil.html", usuario=fila,
-        nombre=fila.get("nombre_completo") if nombre is None else nombre,
-        errores_nombre=errores_nombre or {}, errores_password=errores_password or {},
-    ), status
+    # Solo lo que la pantalla muestra: la fila de la base trae también el hash de la contraseña.
+    usuario = {k: fila.get(k) for k in ("nombre_completo", "username", "rol", "activo", "creado_en", "ultimo_acceso")}
+    return pagina("Perfil", "Mi perfil", usuario=usuario,
+                  nombre=fila.get("nombre_completo") if nombre is None else nombre,
+                  errores_nombre=errores_nombre or {}, errores_password=errores_password or {}), status
 
 
 @bp.route("/perfil", methods=["GET", "POST"])

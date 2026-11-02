@@ -6,10 +6,11 @@ WebSocket; el procesamiento ocurre en ``app/socket_events.py``. Las rutas
 retiraron: no funcionan en un contenedor Docker sin acceso a la camara.
 """
 
-from flask import Blueprint, render_template
+from flask import Blueprint
 from flask_login import login_required
 
 from app.auth import roles_required
+from app.pagina import SCRIPTS_CAMARA, pagina, videos_de_ayuda
 from app.services import frases_guia
 
 bp = Blueprint("vision", __name__)
@@ -19,4 +20,5 @@ bp = Blueprint("vision", __name__)
 @login_required
 @roles_required("Administrador", "Kinesiologo")      # modo libre del profesional; la persona mayor tiene su propia pantalla
 def camara():
-    return render_template("views/kine/cam.html", contexto=None, token=None, frases=frases_guia.para_el_navegador())
+    return pagina("EvaluacionKine", "Retroalimentación en tiempo real", css=["css/camara.css"], scripts=SCRIPTS_CAMARA,
+                  contexto=None, token=None, frases=frases_guia.para_el_navegador(), videos=videos_de_ayuda())

@@ -3,7 +3,7 @@
 import logging
 from datetime import datetime, timezone
 
-from flask import Blueprint, abort, current_app, flash, jsonify, redirect, render_template, request, url_for
+from flask import Blueprint, abort, current_app, flash, jsonify, redirect, request, url_for
 from flask_login import current_user, login_required
 
 from app import forms
@@ -11,6 +11,7 @@ from app.auth import owns_paciente, roles_required
 from app.blueprints._ficha import render_ficha, url_ficha
 from app.constants import FRECUENCIA_OTAGO, MSG_GUARDADO_ERROR, MSG_REVISA
 from app.forms.capsulas import AsignacionForm
+from app.pagina import SCRIPTS_RECORRIDO, pagina
 from app.repositories import get_repo
 from app.auth import hash_password
 from app.blueprints import _advertencias, _recorrido
@@ -219,9 +220,11 @@ def supervisada(id_paciente):
     if plan is None or not plan["pasos"]:
         flash("El paciente no tiene una cápsula vigente con ejercicios para conducir.", "warning")
         return redirect(url_ficha(id_paciente, "programa"))
-    return render_template("views/kine/CRUDcapsulas/sesionSupervisada.html", paciente=paciente, capsula=plan["capsula"],
-                           plan=_recorrido.plan_cliente(plan, permite_saltar=True), url_programa=url_ficha(id_paciente, "programa"),
-                           frases=frases_guia.para_el_navegador(), voz=paciente.get("guia_por_voz", True) is not False)
+    return pagina("SesionSupervisada", "Sesión supervisada", css=["css/paciente.css"], scripts=SCRIPTS_RECORRIDO,
+                  paciente={"id_paciente": paciente["id_paciente"], "nombre_completo": paciente.get("nombre_completo")},
+                  capsula={"nombre": plan["capsula"]["nombre"]}, plan=_recorrido.plan_cliente(plan, permite_saltar=True),
+                  url_programa=url_ficha(id_paciente, "programa"), frases=frases_guia.para_el_navegador(),
+                  voz=paciente.get("guia_por_voz", True) is not False)
 
 
 @bp.route("/paciente/<int:id_paciente>/supervisada/token", methods=["POST"])

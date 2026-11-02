@@ -1,13 +1,13 @@
 """HU-19, HU-21 y HU-22 del lado del servidor: comparacion con la vez anterior, resumen del dia y voz por paciente."""
 
-import os
+import json
 from datetime import datetime, timedelta, timezone
 
 import pytest
 
 from app.services import frases_guia, progreso, resumen_dia
 from app.services.plan_paciente import inicio_de_hoy
-from tests.conftest import RAIZ, texto
+from tests.conftest import datos_de_pagina, texto
 from tests.test_recorrido import _guardar, _plan, _token, mundo  # noqa: F401  (fixtures y ayudas del recorrido)
 
 F = frases_guia.cargar()
@@ -102,11 +102,8 @@ def test_el_resumen_es_solo_de_la_persona_mayor(login_as, mundo):
 
 
 def test_al_terminar_la_pantalla_ofrece_ver_como_le_fue(login_as, mundo):
-    # La pantalla final vive en el componente Vue; el servidor entrega solo el destino del enlace.
-    respuesta = login_as("paciente").get("/mi/sesion")
-    assert 'data-url-resumen="/mi/resumen"' in respuesta.get_data(as_text=True)
-    with open(os.path.join(RAIZ, "front", "src", "SesionPaciente.vue"), encoding="utf-8") as f:
-        assert "Ver cómo me fue" in f.read()
+    t = texto(login_as("paciente").get("/mi/sesion"))
+    assert "Ver cómo me fue" in t
 
 
 def test_el_logro_de_una_serie_guardada_compara_con_el_dia_anterior(login_as, mundo):
@@ -122,11 +119,14 @@ def test_el_inicio_de_hoy_deja_a_las_series_de_hoy_fuera_de_la_vez_pasada():
 
 
 def test_la_pagina_de_sesion_lleva_las_frases_y_la_preferencia_de_voz(login_as, mundo):
-    t = texto(login_as("paciente").get("/mi/sesion"))
-    assert 'data-voz="1"' in t and "data-frases=" in t and "inclinacion" not in t.lower()
-    assert "correcciones" in t and "refuerzo" in t
+    r = login_as("paciente").get("/mi/sesion")
+    props = datos_de_pagina(r)["props"]
+    t = texto(r)
+    assert props["voz"] is True and props["frases"] and "inclinacion" not in json.dumps(props["frases"]).lower()
+    assert "correcciones" in json.dumps(props["frases"]) and "refuerzo" in json.dumps(props["frases"])
     mundo.rows("Pacientes")[0]["guia_por_voz"] = False
-    assert 'data-voz="0"' in texto(login_as("paciente").get("/mi/sesion"))
+    assert datos_de_pagina(login_as("paciente").get("/mi/sesion"))["props"]["voz"] is False
+    assert t
 
 
 # ------------------------------------------------------------------------------------------------ voz (HU-22)

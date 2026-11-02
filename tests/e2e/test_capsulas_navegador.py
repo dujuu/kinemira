@@ -1,4 +1,4 @@
-"""HU-08 / HU-10 en Chrome real: el compositor funciona con htmx (sin recargar) y cumple la CSP de la app."""
+"""HU-08 / HU-10 en Chrome real: el compositor funciona sin recargar la página y cumple la CSP de la app."""
 
 import re
 
@@ -22,14 +22,14 @@ def agregar(pagina, nombre, nivel=""):
     pagina.wait_for_timeout(500)
 
 
-def test_componer_reordenar_y_guardar_una_capsula_con_htmx(sesion_kine, servidor, repo):
+def test_componer_reordenar_y_guardar_una_capsula_sin_recargar(sesion_kine, servidor, repo):
     pagina, consola = abrir(sesion_kine, f"{servidor}/capsulas/nueva")
     marca = pagina.evaluate("() => (window.__marca = Math.random())")            # sobrevive solo si NO se recarga
     pagina.fill("#nombre", "Cápsula E2E")
     pagina.select_option("#objetivo", value="equilibrio")
     agregar(pagina, "Sentarse y pararse", "A")
     agregar(pagina, "Pararse sobre una pierna", "C")
-    assert pagina.evaluate("() => window.__marca") == marca                      # htmx no recargó la página
+    assert pagina.evaluate("() => window.__marca") == marca                      # no recargó la página
     assert pagina.input_value("#items-0-cantidad") == "5"                        # Tabla 4, nivel A: 5 repeticiones
     assert pagina.input_value("#nombre") == "Cápsula E2E"                        # lo escrito se conserva
 

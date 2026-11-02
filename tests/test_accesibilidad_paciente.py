@@ -123,17 +123,8 @@ def _acciones(fragmento):
 
 
 
-COMPONENTE_SESION = os.path.join(RAIZ, "front", "src", "SesionPaciente.vue")
-
-
-def _plantilla_de_la_sesion():
-    """Las pantallas del recorrido viven en el componente Vue (el servidor solo entrega el punto de montaje)."""
-    with open(COMPONENTE_SESION, encoding="utf-8") as f:
-        return f.read().split("<template>", 1)[1]
-
-
 def test_ninguna_pantalla_de_la_sesion_tiene_mas_de_dos_acciones(login_as, mundo):
-    html = _plantilla_de_la_sesion()
+    html = login_as("paciente").get("/mi/sesion").get_data(as_text=True)
     cuenta = {m.group(1): _acciones_posibles(m.group(0)) for m in re.finditer(r"<section data-pantalla=\"(\w+)\".*?</section>", html, re.S)}
     assert set(cuenta) == {"video", "presentando", "ejecutando", "descansando", "terminada", "detenida"}
     assert all(n <= 2 for n in cuenta.values()), cuenta
@@ -144,7 +135,7 @@ def test_ninguna_pantalla_de_la_sesion_tiene_mas_de_dos_acciones(login_as, mundo
 def _paginas(login_as, mundo, client):
     c = login_as("paciente")
     sin_plan_antes = list(mundo.rows("AsignacionesCapsula"))
-    paginas = {"inicio": c.get("/mi").get_data(as_text=True), "sesion": c.get("/mi/sesion").get_data(as_text=True) + _plantilla_de_la_sesion(),
+    paginas = {"inicio": c.get("/mi").get_data(as_text=True), "sesion": c.get("/mi/sesion").get_data(as_text=True),
                "resumen": c.get("/mi/resumen").get_data(as_text=True), "ingreso": client.get("/ingreso").get_data(as_text=True)}
     mundo.rows("AsignacionesCapsula").clear()
     paginas["inicio_sin_capsula"] = c.get("/mi").get_data(as_text=True)
@@ -181,7 +172,6 @@ PROHIBIDAS = [r"\btoken\b", r"\bservidor\b", r"\bhttp", r"\b[45]\d\d\b", r"excep
 
 def _visible(html):
     html = re.sub(r"<(script|style)\b.*?</\1>", "", html, flags=re.S)
-    html = re.sub(r"data-plan=\"[^\"]*\"", "", html)
     return re.sub(r"<[^>]+>", " ", html)
 
 
@@ -193,7 +183,7 @@ def test_ninguna_pantalla_usa_vocabulario_tecnico(login_as, mundo, client):
 
 def test_los_mensajes_del_javascript_y_de_las_rutas_de_la_persona_mayor_no_son_tecnicos():
     fuentes = []
-    for ruta in ("../../front/src/SesionPaciente.vue", "js/capsula/ejecutor.js", "js/guia/guia.js", "js/nucleo/voz.js"):
+    for ruta in ("../../front/src/componentes/VistaSesion.vue", "js/capsula/ejecutor.js", "js/guia/guia.js", "js/nucleo/voz.js"):
         with open(os.path.join(RAIZ, "app", "static", ruta), encoding="utf-8") as f:
             fuentes += re.findall(r"\"([^\"\n]{12,})\"", re.sub(r"//.*|/\*.*?\*/", "", f.read(), flags=re.S))
     import ast

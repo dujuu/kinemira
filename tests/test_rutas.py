@@ -1,4 +1,4 @@
-"""Recorridos globales: url_map, plantillas y reglas del layout."""
+"""Recorridos globales: url_map, pantallas Vue y reglas del layout."""
 
 import os
 import re
@@ -8,6 +8,7 @@ from flask import url_for
 
 from tests.conftest import RAIZ
 
+FRONT = os.path.join(RAIZ, "front", "src")
 PLANTILLAS = os.path.join(RAIZ, "app", "templates")
 
 # Valores de ejemplo por argumento de ruta (existen en el fake y pertenecen al kine A).
@@ -24,21 +25,26 @@ def ejemplo(regla):
     return {a: EJEMPLOS[a] for a in regla.arguments}
 
 
-def plantillas():
+def fuentes_vue():
+    """Rutas (relativas a front/src) de todos los componentes y módulos de las pantallas."""
     out = []
-    for base, _, archivos in os.walk(PLANTILLAS):
+    for base, _, archivos in os.walk(FRONT):
         for a in archivos:
-            if a.endswith(".html"):
-                out.append(os.path.relpath(os.path.join(base, a), PLANTILLAS).replace(os.sep, "/"))
+            if a.endswith((".vue", ".js")):
+                out.append(os.path.relpath(os.path.join(base, a), FRONT).replace(os.sep, "/"))
     return sorted(out)
+
+
+def paginas():
+    return [f for f in fuentes_vue() if f.startswith("paginas/")]
 
 
 def _get_rutas():
     return sorted((r for r in reglas("GET") if r.endpoint != "static"), key=lambda r: r.endpoint)
 
 
-def test_hay_plantillas():
-    assert len(plantillas()) >= 30
+def test_hay_pantallas():
+    assert len(paginas()) >= 25
 
 
 @pytest.mark.parametrize("regla", sorted(reglas(), key=lambda r: r.endpoint), ids=lambda r: r.endpoint)
@@ -50,19 +56,30 @@ def test_url_for_no_falla_para_ningun_endpoint(app, regla):
     assert url.startswith("/")
 
 
-def test_endpoints_referenciados_en_plantillas_existen(app):
-    """Busca url_for('x') en el AST de Jinja (no con regex: ignora comentarios)."""
-    from jinja2 import nodes
+def test_endpoints_referenciados_en_las_pantallas_existen(app):
+    """Todo `urlFor('x')` de las pantallas Vue apunta a un endpoint que existe (en las plantillas era `url_for`)."""
     existentes = {r.endpoint for r in reglas()}
     faltan = set()
-    for nombre in plantillas():
-        fuente = app.jinja_env.loader.get_source(app.jinja_env, nombre)[0]
-        ast = app.jinja_env.parse(fuente)
-        for call in ast.find_all(nodes.Call):
-            if getattr(call.node, "name", None) == "url_for" and call.args and isinstance(call.args[0], nodes.Const):
-                if call.args[0].value not in existentes:
-                    faltan.add((nombre, call.args[0].value))
+    for nombre in fuentes_vue():
+        with open(os.path.join(FRONT, nombre), encoding="utf-8") as f:
+            for endpoint in re.findall(r"""urlFor\(\s*["']([\w.]+)["']""", f.read()):
+                if endpoint not in existentes:
+                    faltan.add((nombre, endpoint))
     assert not faltan, faltan
+
+
+def test_cada_pantalla_que_piden_las_rutas_existe(app):
+    """Todo `pagina("X", ...)` del servidor tiene su componente front/src/paginas/X.vue."""
+    existentes = {os.path.basename(p)[:-4] for p in paginas() if p.endswith(".vue")}
+    pedidas = set()
+    for base, _, archivos in os.walk(os.path.join(RAIZ, "app")):
+        for a in archivos:
+            if a.endswith(".py") and a != "pagina.py":
+                with open(os.path.join(base, a), encoding="utf-8") as f:
+                    pedidas |= set(re.findall(r"""\bpagina\(\s*["'](\w+)["']""", f.read()))
+                    f.seek(0)
+                    pedidas |= set(re.findall(r"""\b_pagina\(\s*["'](\w+)["']""", f.read()))
+    assert pedidas and pedidas <= existentes | {"_"}, pedidas - existentes
 
 
 # Rutas que solo abre quien trae un secreto valido (el enlace personal de la persona mayor).
@@ -89,30 +106,18 @@ def test_get_no_responde_500_para_ningun_rol(app, login_as, regla):
     assert any(e in (200, 302) for e in estados.values()), (url, estados)
 
 
-@pytest.mark.parametrize("nombre", plantillas())
-def test_plantilla_compila(app, nombre):
-    assert app.jinja_env.get_template(nombre) is not None
-
-
-def _archivos_de(carpeta):
-    base = os.path.join(PLANTILLAS, carpeta)
-    return sorted(os.path.join(base, f) for f in os.listdir(base) if f.endswith(".html"))
-
-
-@pytest.mark.parametrize("ruta", _archivos_de("layouts") + _archivos_de("components"),
-                         ids=lambda p: os.path.relpath(p, PLANTILLAS))
-def test_layouts_y_components_sin_estilos_en_linea(ruta):
-    with open(ruta, encoding="utf-8") as f:
+@pytest.mark.parametrize("ruta", [p for p in fuentes_vue() if p.endswith(".vue")])
+def test_pantallas_sin_estilos_en_linea(ruta):
+    """La CSP no admite estilos en línea: ni `style="..."` fijo ni bloques <style> (el enlace `:style` de Vue usa el CSSOM y sí vale)."""
+    with open(os.path.join(FRONT, ruta), encoding="utf-8") as f:
         contenido = f.read()
-    # Se ignoran los comentarios Jinja ({# ... #}) y HTML (<!-- ... -->).
-    contenido = re.sub(r"\{#.*?#\}", "", contenido, flags=re.S)
     contenido = re.sub(r"<!--.*?-->", "", contenido, flags=re.S)
-    assert not re.search(r"\sstyle\s*=", contenido), "atributo style= en linea"
+    assert not re.search(r"""\sstyle\s*=""", contenido), "atributo style= en línea"
     assert "<style" not in contenido.lower(), "bloque <style>"
 
 
-def test_base_html_lang_es_y_sin_user_scalable():
-    with open(os.path.join(PLANTILLAS, "layouts", "base.html"), encoding="utf-8") as f:
+def test_el_cascaron_es_html_en_espanol_y_sin_user_scalable():
+    with open(os.path.join(PLANTILLAS, "layouts", "pagina.html"), encoding="utf-8") as f:
         contenido = f.read()
     assert 'lang="es"' in contenido
     assert "user-scalable" not in contenido.lower()

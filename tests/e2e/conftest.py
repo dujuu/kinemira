@@ -21,6 +21,10 @@ import time
 import httpx
 import pytest
 
+from app.auth import hash_password
+from app.services import acceso_paciente
+from datetime import date, timedelta
+
 RAIZ = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 VIDEOS = os.path.join(RAIZ, "app", "static", "videos")
 
@@ -69,6 +73,8 @@ def servidor():
     entorno = {k: v for k, v in os.environ.items()
                if k not in ("FLASK_SECRET_KEY", "SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY", "SUPABASE_ANON_KEY",
                             "SUPABASE_JWT_SECRET", "PASSWORD_SCRYPT_N")}
+    # Las pruebas entran muchas veces desde la misma IP; el freno a la fuerza bruta se prueba aparte (tests/test_seguridad.py).
+    entorno["LIMITE_LOGIN_IP"] = entorno["LIMITE_INGRESO_IP"] = "1000 per minute"
     proceso = subprocess.Popen(
         [sys.executable, "-m", "gunicorn", "--worker-class", "gthread", "--workers", "1",
          "--threads", "50", "--bind", f"127.0.0.1:{puerto}", "app:app"],
@@ -159,3 +165,42 @@ def registros_de(repo, rutina, esperar=0.0):
         if filas or time.monotonic() >= limite:
             return filas
         time.sleep(0.3)
+
+
+@pytest.fixture
+def persona(repo, evaluacion, servidor):
+    """La capsula de la persona (declarado, tiempo y camara), su asignacion y un enlace de acceso."""
+    t = repo._tabla
+    kine = t("Pacientes").select("fk_id_kinesiologo").eq("id_paciente", evaluacion["paciente"]).execute().data[0]["fk_id_kinesiologo"]
+    por_nombre = {e["nombre"]: e["id"] for e in t("Ejercicios").select("id,nombre").in_("nombre", [
+        "Caminar con el talón", "Pararse de talón a puntas de los pies"]).execute().data}
+    sentadilla = t("Ejercicios").insert({"nombre": "Sentadilla E2E", "tipo": "fortalecimiento", "unidad_dosis": "repeticiones",
+                                         "tipo_evaluacion": "squat", "descripcion": "Dobla las rodillas.\nVuelve a subir."}).execute().data[0]["id"]
+    # Video de ejemplo del repositorio para el primer ejercicio (HU-14); los demás no tienen.
+    t("Ejercicios").update({"link_video": "videos/abs3.mp4"}).eq("id", por_nombre["Caminar con el talón"]).execute()
+
+    def fila(ej, series, cantidad, descanso):
+        return {"fk_id_ejercicio": ej, "series": series, "cantidad": cantidad, "descanso_seg": descanso,
+                "nivel": None, "apoyo": None, "tobillera_kg": None}
+    capsula = repo.guardar_capsula(None, kine, {"nombre": "Cápsula persona E2E", "objetivo": "equilibrio", "notas": "", "items": [
+        fila(por_nombre["Caminar con el talón"], 1, 10, 0),
+        fila(por_nombre["Pararse de talón a puntas de los pies"], 1, 3, 0),     # 3 segundos por pie: dos tramos
+        fila(sentadilla, 2, 2, 8)]})
+    hoy = date.today()
+    asignacion = t("AsignacionesCapsula").insert({"fk_id_capsula": capsula, "fk_id_paciente": evaluacion["paciente"],
+                                                  "fecha_inicio": (hoy - timedelta(days=1)).isoformat(),
+                                                  "fecha_termino": (hoy + timedelta(days=30)).isoformat(), "frecuencia_semanal": 3}).execute().data[0]["id"]
+    usuario = t("Usuarios").insert({"username": f"paciente-{evaluacion['paciente']}", "password": hash_password("no-se-usa-12345"), "rol": "Paciente",
+                                    "nombre_completo": "Persona E2E", "fk_id_paciente": evaluacion["paciente"]}).execute().data[0]["id"]
+    codigo = acceso_paciente.generar_codigo()
+    from dotenv import dotenv_values
+
+    secreto = dotenv_values(f"{RAIZ}/.env")["FLASK_SECRET_KEY"]
+    t("AccesosPaciente").insert({"fk_id_paciente": evaluacion["paciente"], "huella": acceso_paciente.huella(codigo, secreto),
+                                 "expira_en": (date.today() + timedelta(days=30)).isoformat() + "T00:00:00+00:00"}).execute()
+    yield {"enlace": f"{servidor}/ingreso/{codigo}", "paciente": evaluacion["paciente"], "capsula": capsula, "codigo": codigo, "usuario": usuario}
+    t("Registros").delete().eq("fk_id_paciente", evaluacion["paciente"]).execute()
+    t("AsignacionesCapsula").delete().eq("id", asignacion).execute()
+    t("Capsulas").delete().eq("id", capsula).execute()
+    t("Ejercicios").delete().eq("id", sentadilla).execute()
+    t("Ejercicios").update({"link_video": None}).eq("id", por_nombre["Caminar con el talón"]).execute()

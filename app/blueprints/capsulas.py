@@ -6,7 +6,7 @@ guarda hasta ``guardar``, que persiste la secuencia final en una sola operacion 
 
 import logging
 
-from flask import Blueprint, abort, flash, make_response, redirect, render_template, request, url_for
+from flask import Blueprint, abort, flash, redirect, request, url_for
 from flask_login import current_user, login_required
 
 from app import forms
@@ -14,14 +14,13 @@ from app.auth import roles_required
 from app.constants import (APOYOS, CATEGORIAS_EJERCICIO, MAX_EJERCICIOS_CAPSULA, MSG_CARGA_ERROR, MSG_GUARDADO_ERROR,
                            MSG_REVISA, NIVELES_OTAGO, OBJETIVOS_CAPSULA)
 from app.forms.capsulas import CapsulaForm, errores_items, valores_items
+from app.pagina import pagina
 from app.repositories import get_repo
 from app.services import capsulas as reglas
 from app.utils.formato import numero_texto
 
 log = logging.getLogger(__name__)
 bp = Blueprint("capsulas", __name__)
-
-_PLANTILLA = "views/kine/CRUDcapsulas/formCapsula.html"
 
 
 def _capsula_propia(id_capsula):
@@ -61,7 +60,7 @@ def listar():
         log.exception("Error al listar las capsulas del usuario %s", current_user.id)
         flash(MSG_CARGA_ERROR, "danger")
         error = True
-    return render_template("views/kine/CRUDcapsulas/listarCapsulas.html", filas=filas, error_carga=error), (500 if error else 200)
+    return pagina("CapsulasLista", "Cápsulas", filas=filas, error_carga=error), (500 if error else 200)
 
 
 # --------------------------------------------------------------- compositor
@@ -108,13 +107,16 @@ def _aplicar_accion(accion, filas, catalogo, niveles):
 def _pagina(id_capsula, valores, filas, errores, errores_filas, catalogo, niveles, status=200):
     duracion = reglas.duracion_estimada([reglas.fila_a_item(f) for f in filas], catalogo)
     por_categoria = {clave: [e for e in catalogo.values() if e.get("tipo") == clave] for clave, _ in CATEGORIAS_EJERCICIO}
-    return render_template(
-        _PLANTILLA, id_capsula=id_capsula, valores=valores, errores=errores, filas=filas,
-        errores_filas=errores_filas + [{}] * (len(filas) - len(errores_filas)), catalogo=catalogo, niveles=niveles,
-        duracion_texto=reglas.duracion_texto(duracion), duracion=duracion,
+    # Del catálogo solo lo que muestra el compositor; de los niveles, solo si cada ejercicio los tiene.
+    visible = {i: {k: e.get(k) for k in ("id", "nombre", "unidad_dosis", "por_lado", "usa_tobillera")} for i, e in catalogo.items()}
+    return pagina(
+        "CapsulaForm", "Editar cápsula" if id_capsula else "Nueva cápsula", css=["css/paciente.css"], id_capsula=id_capsula, valores=valores, errores=errores, filas=filas,
+        errores_filas=errores_filas + [{}] * (len(filas) - len(errores_filas)), catalogo=visible,
+        niveles={i: True for i, propios in niveles.items() if propios},
+        duracion_texto=reglas.duracion_texto(duracion), duracion_aproximada=bool(duracion.aproximada),
         opciones_objetivo=[{"valor": k, "etiqueta": v} for k, v in OBJETIVOS_CAPSULA],
         opciones_apoyo=[{"valor": "", "etiqueta": "Sin indicar"}] + [{"valor": k, "etiqueta": v} for k, v in APOYOS],
-        grupos=[(etiqueta, sorted(por_categoria[clave], key=lambda e: e["nombre"]))
+        grupos=[(etiqueta, [{"id": e["id"], "nombre": e["nombre"]} for e in sorted(por_categoria[clave], key=lambda e: e["nombre"])])
                 for clave, etiqueta in CATEGORIAS_EJERCICIO if por_categoria[clave]],
         opciones_nivel={id_: [{"valor": "", "etiqueta": "Sin nivel"}]
                         + [{"valor": n, "etiqueta": f"Nivel {n}"} for n in NIVELES_OTAGO if n in propios]
@@ -182,10 +184,6 @@ def _compositor(id_capsula):
         return _pagina(id_capsula, valores, filas, {}, [], catalogo, niveles, status=500)
     flash(f"Cápsula «{valores['nombre']}» guardada.", "success")
     destino = url_for("capsulas.listar")
-    if request.headers.get("HX-Request"):
-        respuesta = make_response("", 204)
-        respuesta.headers["HX-Redirect"] = destino
-        return respuesta
     log.debug("capsula %s guardada", guardada)
     return redirect(destino)
 

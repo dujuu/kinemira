@@ -3,11 +3,12 @@
 import logging
 from datetime import datetime, timezone
 
-from flask import abort, flash, render_template, url_for
+from flask import abort, flash, url_for
 from flask_login import current_user
 
 from app.auditoria import marcar_paciente
 from app.auth import puede_acceder_rutina, puede_acceder_sesion
+from app.pagina import pagina as _pantalla
 from app.constants import EVALUACIONES, GENEROS, MSG_CARGA_ERROR, OBJETIVOS_CAPSULA, OBJETIVOS_RUTINA
 from app.repositories import get_repo
 from app.services import acceso_paciente, adherencia, asignaciones, evolucion
@@ -122,6 +123,54 @@ def _acceso_de(repo, id_paciente):
             "ultimo_uso": (ultimo or {}).get("ultimo_uso")}
 
 
+_TITULO_PESTANA = {"sesiones": "Sesiones", "rutinas": "Rutinas", "programa": "Programa", "historial": "Historial", "evolucion": "Evolución"}
+
+
+# --- Lo que sale al navegador: solo los campos que la pantalla muestra (las filas de la base traen más de lo necesario). ---
+def _paciente_visible(p):
+    return {k: p.get(k) for k in ("id_paciente", "nombre_completo", "fecha_nacimiento", "genero", "fk_id_limitacion", "peso", "estatura",
+                                  "guia_por_voz")}
+
+
+def _sesion_visible(s):
+    return {k: s.get(k) for k in ("id", "fecha", "objetivo", "evaluacion", "comentarios")}
+
+
+def _rutina_visible(r):
+    return {k: r.get(k) for k in ("id", "titulo", "objetivo", "duracion", "notas")}
+
+
+def _historial_visible(h):
+    if h is None:
+        return None
+    return {"total": h.total, "pagina": h.pagina, "paginas_total": h.paginas_total,
+            "filas": [{k: f.get(k) for k in ("id", "fecha", "ejercicio", "categoria", "repeticiones", "duracion", "alertas", "motivo")}
+                      for f in h.filas]}
+
+
+def _asignacion_visible(a):
+    capsula = a.get("Capsulas")
+    return {"id": a.get("id"), "fecha_inicio": a.get("fecha_inicio"), "fecha_termino": a.get("fecha_termino"),
+            "frecuencia_semanal": a.get("frecuencia_semanal"), "estado": a.get("estado"),
+            "Capsulas": {"nombre": capsula.get("nombre"), "objetivo": capsula.get("objetivo")} if capsula else None}
+
+
+def _programa_visible(programa):
+    if programa is None:
+        return None
+    return {"vigente": _asignacion_visible(programa["vigente"]) if programa["vigente"] else None,
+            "otras": [_asignacion_visible(a) for a in programa["otras"]], "capsulas": programa["capsulas"],
+            "estados": programa["estados"], "acceso": programa["acceso"], "advertencia": programa.get("advertencia", "")}
+
+
+def _seguimiento_visible(seg):
+    if seg is None:
+        return None
+    return {"series": seg.get("series", []), "declaradas": seg.get("declaradas", []),
+            "observaciones": [{"fecha": o.get("fecha"), "texto": o.get("texto")} for o in seg["observaciones"]],
+            "vigente": _asignacion_visible(seg["vigente"]) if seg["vigente"] else None, "adherencia": seg["adherencia"]}
+
+
 def render_ficha(paciente, pestana="datos", edicion=False, status=200, val_paciente=None, err_paciente=None,
                  val_sesion=None, err_sesion=None, val_rutina=None, err_rutina=None, pagina=1,
                  val_asignacion=None, err_asignacion=None, acceso_nuevo=None, val_observacion=None, err_observacion=None):
@@ -156,11 +205,13 @@ def render_ficha(paciente, pestana="datos", edicion=False, status=200, val_pacie
             "anterior": url_ficha(id_p, "historial", n - 1) if n > 1 else None,
             "siguiente": url_ficha(id_p, "historial", n + 1) if n < total else None,
         }
-    return render_template(
-        "views/kine/CRUDpacientes/fichaPaciente.html", paciente=paciente,
-        pestana="datos" if edicion else pestana, edicion=edicion, sesiones=sesiones, rutinas=rutinas,
-        ejercicios_por_rutina=ejercicios_por_rutina,
-        historial=historial, urls_historial=urls_historial, programa=programa, seguimiento=seguimiento,
+    return _pantalla(
+        "FichaPaciente", f"{paciente.get('nombre_completo') or 'Paciente'}: {_TITULO_PESTANA.get(pestana, 'Datos')}", css=["css/paciente.css"],
+        paciente=_paciente_visible(paciente),
+        pestana="datos" if edicion else pestana, edicion=edicion, sesiones=[_sesion_visible(s) for s in sesiones],
+        rutinas=[_rutina_visible(r) for r in rutinas], ejercicios_por_rutina=ejercicios_por_rutina,
+        historial=_historial_visible(historial), urls_historial=urls_historial, programa=_programa_visible(programa),
+        seguimiento=_seguimiento_visible(seguimiento),
         val_observacion=val_observacion if val_observacion is not None else {"texto": ""}, err_observacion=err_observacion or {},
         val_asignacion=val_asignacion if val_asignacion is not None else programa_valores_vacios(),
         err_asignacion=err_asignacion or {}, acceso_nuevo=acceso_nuevo,

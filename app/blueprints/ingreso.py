@@ -7,13 +7,14 @@ mensaje de error que no dice si el codigo existio. Ver ``app/services/acceso_pac
 import logging
 from datetime import datetime, timezone
 
-from flask import Blueprint, current_app, redirect, render_template, request, session, url_for
+from flask import Blueprint, current_app, redirect, request, session, url_for
 from flask_login import current_user, login_user
 
 from app.auditoria import marcar_paciente
 from app.constants import ROL_PACIENTE
 from app.extensions import limiter
 from app.models import usuario_desde_fila
+from app.pagina import pagina
 from app.repositories import get_repo
 from app.services import acceso_paciente as acceso
 from app.utils.web import sin_cache
@@ -46,8 +47,9 @@ def _resolver(codigo_escrito):
     return fila, paciente, usuario
 
 
-def _pagina(plantilla, estado=200, **contexto):
-    return sin_cache(current_app.make_response((render_template(plantilla, **contexto), estado)))
+def _pagina(componente, estado=200, **contexto):
+    """Pantalla de la persona mayor (sin barra de navegación, sin guardarse en el historial del navegador)."""
+    return sin_cache(current_app.make_response((pagina(componente, "Entrar", layout="paciente", **contexto), estado)))
 
 
 def _entrar(codigo_escrito, plantilla_error, **contexto_error):
@@ -78,9 +80,9 @@ def formulario():
     if current_user.is_authenticated and getattr(current_user, "rol", None) == ROL_PACIENTE:
         return redirect(url_for("mi.inicio"))
     if request.method == "GET":
-        return _pagina("views/paciente/ingreso.html", error=None, escrito="")
+        return _pagina("IngresoPaciente", error=None, escrito="")
     escrito = (request.form.get("codigo") or "")[:40]
-    return _entrar(escrito, "views/paciente/ingreso.html", escrito=escrito)
+    return _entrar(escrito, "IngresoPaciente", escrito=escrito)
 
 
 @bp.route("/ingreso/<codigo>", methods=["GET", "POST"])
@@ -91,14 +93,14 @@ def enlace(codigo):
     if current_user.is_authenticated and getattr(current_user, "rol", None) == ROL_PACIENTE:
         return redirect(url_for("mi.inicio"))
     if request.method == "POST":
-        return _entrar(codigo, "views/paciente/ingreso.html", escrito="")
+        return _entrar(codigo, "IngresoPaciente", escrito="")
     try:
         resuelto = _resolver(codigo)
     except Exception:
         log.exception("Error al validar un enlace de acceso")
-        return _pagina("views/paciente/ingreso.html", 500, error=MSG_TECNICO, escrito="")
+        return _pagina("IngresoPaciente", 500, error=MSG_TECNICO, escrito="")
     if resuelto is None:
-        return _pagina("views/paciente/ingreso.html", 401, error=MSG_CODIGO, escrito="")
+        return _pagina("IngresoPaciente", 401, error=MSG_CODIGO, escrito="")
     _, paciente, _ = resuelto
     primer_nombre = (paciente.get("nombre_completo") or "").split(" ")[0]
-    return _pagina("views/paciente/confirmar.html", nombre=primer_nombre, codigo=codigo)
+    return _pagina("ConfirmarIngreso", nombre=primer_nombre, codigo=codigo)

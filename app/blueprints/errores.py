@@ -1,9 +1,10 @@
 """Paginas de error. No consultan la base: deben renderizar aunque ella falle."""
 
-from flask import Blueprint, render_template
+from flask import Blueprint
 from flask_login import current_user
 from flask_wtf.csrf import CSRFError
 
+from app.pagina import pagina
 from app.utils.web import home_url
 
 bp = Blueprint("errores", __name__)
@@ -17,37 +18,59 @@ def _contexto():
         return {"inicio_url": "/login", "con_sesion": False}
 
 
-def _pagina(plantilla, codigo):
-    return render_template(f"views/otros/{plantilla}.html", **_contexto()), codigo
+# codigo -> (titulo de la pestaña, icono, titulo, texto, ¿lleva barra de navegacion?, boton con sesion, boton sin sesion)
+_TEXTOS = {
+    400: ("400: solicitud no válida", "fa-solid fa-hourglass-end", "La página caducó", "Recarga e intenta de nuevo.", False),
+    403: ("403: sin permiso", "fa-solid fa-lock", "No tienes permiso para ver esta página",
+          "Tu cuenta no tiene acceso a esta sección. Si crees que es un error, contacta a un administrador.", True),
+    404: ("404: página no encontrada", "fa-solid fa-compass", "No encontramos esta página",
+          "La dirección puede estar mal escrita o la página ya no existe.", True),
+    405: ("405: acción no disponible", "fa-solid fa-ban", "Esta acción no está disponible", "Vuelve al inicio e inténtalo desde allí.", True),
+    429: ("429: demasiados intentos", "fa-solid fa-hourglass-half", "Demasiados intentos",
+          "Hiciste muchas solicitudes en poco tiempo. Espera un minuto e inténtalo de nuevo.", True),
+    500: ("500: error del servidor", "fa-solid fa-triangle-exclamation", "Algo salió mal de nuestro lado",
+          "No pudimos completar la solicitud. Intenta de nuevo en unos minutos. Si el problema continúa, avísale a un administrador.", False),
+}
+
+
+def _pagina(codigo):
+    titulo, icono, encabezado, texto, con_barra = _TEXTOS[codigo]
+    ctx = _contexto()
+    if codigo == 429:
+        boton = "Volver" if ctx["con_sesion"] else "Ir a iniciar sesión"
+    else:
+        boton = "Ir al inicio" if ctx["con_sesion"] else "Ir a iniciar sesión"
+    return pagina("ErrorPagina", titulo, layout="app" if con_barra else "simple", codigo=codigo, icono=icono, titulo_error=encabezado,
+                  texto=texto, etiqueta_boton=boton, inicio_url=ctx["inicio_url"]), codigo
 
 
 @bp.app_errorhandler(CSRFError)
 @bp.app_errorhandler(400)
 def bad_request(e):
-    return _pagina("400", 400)
+    return _pagina(400)
 
 
 @bp.app_errorhandler(403)
 def forbidden(e):
-    return _pagina("403", 403)
+    return _pagina(403)
 
 
 @bp.app_errorhandler(404)
 def page_not_found(e):
-    return _pagina("404", 404)
+    return _pagina(404)
 
 
 @bp.app_errorhandler(405)
 def method_not_allowed(e):
-    return _pagina("405", 405)
+    return _pagina(405)
 
 
 @bp.app_errorhandler(500)
 def server_error(e):
-    return _pagina("500", 500)
+    return _pagina(500)
 
 
 @bp.app_errorhandler(429)
 def too_many_requests(e):
-    cuerpo, codigo = _pagina("429", 429)
+    cuerpo, codigo = _pagina(429)
     return cuerpo, codigo, {"Retry-After": str(getattr(e, "retry_after", None) or 60)}

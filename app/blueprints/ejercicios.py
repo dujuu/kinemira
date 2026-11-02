@@ -2,7 +2,7 @@
 
 import logging
 
-from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
+from flask import Blueprint, abort, flash, redirect, request, url_for
 from flask_login import current_user, login_required
 
 from app import forms
@@ -11,6 +11,7 @@ from app.auth import roles_required
 from app.constants import (CATEGORIAS_EJERCICIO, EJERCICIOS_CAMARA, MSG_GUARDADO_ERROR, MSG_REVISA,
                            UNIDADES_DOSIS)
 from app.forms.ejercicios import EjercicioForm
+from app.pagina import pagina
 from app.repositories import get_repo
 from app.services.ejercicios import consulta_de_biblioteca
 
@@ -57,6 +58,11 @@ def _contexto_incompatibilidades(repo, id_ejercicio):
 CALIBRADOS = frozenset(p.clave for p in VP.PERFILES.values() if p.calibrado)
 
 
+def _resumen(e):
+    """De cada ejercicio solo lo que muestra la tabla."""
+    return {k: e.get(k) for k in ("id", "nombre", "tipo", "cantidad_base", "unidad_dosis", "por_lado", "tipo_evaluacion")}
+
+
 def _render_listado(valores=None, errores=None, status=200):
     q = (request.args.get("q") or "").strip()[:100]
     categoria = request.args.get("categoria") or ""
@@ -67,10 +73,10 @@ def _render_listado(valores=None, errores=None, status=200):
         log.exception("Error al listar los ejercicios")
         ejercicios, status = [], 500
         flash("No pudimos cargar los ejercicios. Intenta de nuevo.", "danger")
-    return render_template("views/admin/CRUDejercicios/listarEjercicios.html", ejercicios=ejercicios,
-                           q=q, categoria=tipo or "", hay_filtros=bool(texto or tipo),
-                           categorias=dict(CATEGORIAS_EJERCICIO), calibrados=CALIBRADOS,
-                           **_contexto_form(valores or dict(_VALORES_VACIOS), errores or {})), status
+    return pagina("EjerciciosLista", "Ejercicios", ejercicios=[_resumen(e) for e in ejercicios],
+                  q=q, categoria=tipo or "", hay_filtros=bool(texto or tipo),
+                  categorias=dict(CATEGORIAS_EJERCICIO), calibrados=sorted(CALIBRADOS),
+                  **_contexto_form(valores or dict(_VALORES_VACIOS), errores or {})), status
 
 
 @bp.route("/listar_ejercicios", methods=["GET", "POST"])
@@ -127,16 +133,18 @@ def editar(id_ejercicio):
     if ejercicio is None:
         abort(404)
 
-    def pagina(valores, errores, status=200):
-        return render_template("views/admin/CRUDejercicios/editarEjercicio.html", ejercicio=ejercicio,
-                               **_contexto_incompatibilidades(repo, id_ejercicio), **_contexto_form(valores, errores)), status
+    def pantalla(valores, errores, status=200):
+        incompatibilidades = _contexto_incompatibilidades(repo, id_ejercicio)
+        incompatibilidades["limitaciones"] = [{"id": lim["id"], "nombre": lim["nombre"]} for lim in incompatibilidades["limitaciones"]]
+        return pagina("EjercicioEditar", "Editar ejercicio", ejercicio={"id": ejercicio["id"], "nombre": ejercicio.get("nombre")},
+                      **incompatibilidades, **_contexto_form(valores, errores)), status
 
     if request.method == "GET":
-        return pagina(_valores_de(ejercicio), {})
+        return pantalla(_valores_de(ejercicio), {})
     form = EjercicioForm(request.form)
     if not form.validate():
         flash(MSG_REVISA, "danger")
-        return pagina(forms.valores(form), forms.errores(form))
+        return pantalla(forms.valores(form), forms.errores(form))
     # El autor original no cambia al editar.
     datos = {k: v for k, v in form.datos().items() if k != "fk_id_usuario"}
     try:
@@ -144,7 +152,7 @@ def editar(id_ejercicio):
     except Exception:
         log.exception("Error al editar el ejercicio %s", id_ejercicio)
         flash(MSG_GUARDADO_ERROR, "danger")
-        return pagina(forms.valores(form), {}, status=500)
+        return pantalla(forms.valores(form), {}, status=500)
     flash(f"Ejercicio «{form.nombre.data}» actualizado.", "success")
     return redirect(url_for("ejercicios.listar"))
 

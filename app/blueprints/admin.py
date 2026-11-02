@@ -1,9 +1,10 @@
 import logging
 
-from flask import Blueprint, render_template
+from flask import Blueprint
 from flask_login import login_required
 
 from app.auth import roles_required
+from app.pagina import pagina
 from app.repositories import get_repo
 
 log = logging.getLogger(__name__)
@@ -19,4 +20,4 @@ def inicio():
     except Exception:
         log.exception("No se pudo contar los usuarios activos")
         usuarios_activos = None
-    return render_template("views/admin/admin.html", usuarios_activos=usuarios_activos)
+    return pagina("InicioAdmin", "Inicio", usuarios_activos=usuarios_activos)

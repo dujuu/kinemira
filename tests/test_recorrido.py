@@ -1,8 +1,6 @@
 """HU-13 / HU-14 / HU-15: plan del recorrido, tokens por serie, registro de las series sin camara y pantallas de la persona mayor."""
 
 import json
-import os
-import re
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -10,7 +8,7 @@ import pytest
 from app import app as flask_app
 from app.services import evaluacion, recorrido, sesion_capsula
 from app.utils import formato
-from tests.conftest import KINE_A, PACIENTE_USUARIO, RAIZ, texto
+from tests.conftest import KINE_A, PACIENTE_USUARIO, datos_de_pagina, texto
 
 BASE = {"fk_id_usuario": 1, "equipamiento": "", "grupo_muscular": "", "link_video": "", "por_lado": False,
         "usa_tobillera": False, "cantidad_base": 10, "descanso_base_seg": 0, "tipo": "equilibrio", "descripcion": "Paso uno.\nPaso dos."}
@@ -218,8 +216,7 @@ def test_cuando_termino_todo_lo_celebra_y_solo_ofrece_salir(login_as, mundo):
 def test_la_sesion_entrega_el_plan_al_navegador_y_empieza_por_el_que_falta(login_as, mundo):
     t = c = login_as("paciente").get("/mi/sesion")
     assert c.status_code == 200
-    html = c.get_data(as_text=True)
-    plan = json.loads(re.search(r"data-plan=\"([^\"]+)\"", html).group(1).replace("&#34;", '"'))
+    plan = datos_de_pagina(c)["props"]["plan"]
     assert [p["nombre"] for p in plan["pasos"]] == ["Sentarse y pararse", "Pararse sobre una pierna", "Caminar hacia atrás"]
     assert plan["paso_inicial"] == 0 and plan["max_extensiones"] == 3 and t
 
@@ -294,21 +291,16 @@ def test_las_series_guardadas_quedan_auditadas_con_el_paciente(login_as, mundo):
 # ------------------------------------------------------------ HU-17: sesion supervisada
 def test_la_sesion_supervisada_conduce_la_misma_capsula_con_controles_y_datos_del_profesional(login_as, mundo):
     r = login_as("kinea").get("/paciente/1/supervisada")
-    html = r.get_data(as_text=True)
     assert r.status_code == 200
-    plan = json.loads(re.search(r"data-plan=\"([^\"]+)\"", html).group(1).replace("&#34;", '"'))
+    plan = datos_de_pagina(r)["props"]["plan"]
     assert plan["permite_saltar"] is True and [p["nombre"] for p in plan["pasos"]][0] == "Sentarse y pararse"
-    # Los controles viven en el componente Vue (front/src/SupervisionKine.vue); el servidor entrega el punto de montaje y los datos.
-    assert 'id="supervision"' in html and 'data-url-voz="/paciente/1/voz"' in html
-    with open(os.path.join(RAIZ, "front", "src", "SupervisionKine.vue"), encoding="utf-8") as f:
-        componente = f.read()
+    t = texto(r)
     for control in ("Comenzar el ejercicio", "Saltar este ejercicio", "Detener la sesión", "Detalle técnico", "Ángulo principal", "Alertas"):
-        assert control in componente
+        assert control in t
 
 
 def test_la_sesion_de_la_persona_mayor_no_permite_saltar_ejercicios(login_as, mundo):
-    html = login_as("paciente").get("/mi/sesion").get_data(as_text=True)
-    assert json.loads(re.search(r"data-plan=\"([^\"]+)\"", html).group(1).replace("&#34;", '"'))["permite_saltar"] is False
+    assert datos_de_pagina(login_as("paciente").get("/mi/sesion"))["props"]["plan"]["permite_saltar"] is False
 
 
 def test_la_sesion_supervisada_guarda_marcada_como_supervisado_y_con_el_profesional_como_quien_la_pidio(login_as, mundo):

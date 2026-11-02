@@ -213,11 +213,6 @@ def test_una_falla_de_la_base_no_pierde_lo_escrito(kine_a, biblioteca, monkeypat
     assert r.status_code == 500 and "No pudimos guardar los cambios" in texto(r) and 'value="45"' in texto(r)
 
 
-def test_con_htmx_guardar_responde_con_la_redireccion_del_encabezado(kine_a, biblioteca):
-    r = kine_a.post("/capsulas/nueva", data=cuerpo(fila(0, 23)), headers={"HX-Request": "true"})
-    assert r.status_code == 204 and r.headers["HX-Redirect"].endswith("/capsulas")
-
-
 def test_editar_precarga_y_reemplaza_la_secuencia(kine_a, biblioteca):
     id_ = capsula(biblioteca, items=((21, 1, 10), (23, 1, 10)))
     t = texto(kine_a.get(f"/capsulas/{id_}/editar"))

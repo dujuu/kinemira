@@ -45,6 +45,7 @@ Las obligatorias y las opcionales con su significado están comentadas en `.env.
 
 ```bash
 pip install -r requirements-dev.txt
+(cd front && npm ci && npm run build)   # las pantallas son Vue: las pruebas del servidor las dibujan con Node y los recorridos de navegador usan app/static/dist/
 pytest -m "not vision and not e2e"   # ~1250 pruebas de la aplicación (con la base local arriba; sin ella se omiten las de integración)
 node --test tests/js/*.test.js       # JavaScript sin navegador (también corre dentro de pytest; Node 26 no acepta la carpeta sola)
 pytest -m vision                     # el motor sobre videos reales (~1 min)
@@ -55,6 +56,7 @@ SUPABASE_TEST_SERVICE_KEY="$SERVICE_ROLE_KEY" SUPABASE_TEST_ANON_KEY="$ANON_KEY"
 SUPABASE_ANON_KEY="$ANON_KEY" pytest tests/test_seguridad.py tests/test_integracion_*.py
 
 # Chrome real con cámara falsa (requiere ffmpeg): pip install -r requirements-e2e.txt
+# Recorre cada pantalla de cada rol, «Atrás», enlaces compartidos, sesión caducada... (tests/e2e/test_flujos.py)
 E2E=1 pytest tests/e2e
 ```
 
@@ -76,7 +78,7 @@ navegador ── HTTPS ──► Flask (blueprints) ──► formularios (WTFor
 | `app/repositories/` | Acceso a datos por agregado; cada petición consulta con la identidad de quien la hace (ver `docs/seguridad_controles.md`) |
 | `app/functions.py` | El motor de visión (conteo y calidad). **No se modifica** (ver `docs/decisiones_arquitectura.md`) |
 | `app/static/js/` | JavaScript sin bibliotecas: transporte y adaptación de la cámara, voz, guía, máquina de la cápsula |
-| `front/` | Pantallas como componentes Vue 3 (Vite): `cd front && npm ci && npm run build` genera `app/static/dist/` (sesión de la persona mayor, sesión supervisada y evaluación en tiempo real) |
+| `front/` | Todas las pantallas, como componentes Vue 3 (Vite): `cd front && npm ci && npm run build` genera `app/static/dist/`; Flask entrega los datos de cada una (`app/pagina.py`) |
 | `supabase/migrations/` | Esquema, políticas de fila y funciones SQL (`supabase db reset` rehace todo) |
 | `deploy/` | Publicación con certificado (Caddy): `docs/despliegue.md` |
 | `tests/` | pytest, `tests/js` (node), `tests/e2e` (Chrome) |

@@ -179,6 +179,7 @@ def roles_required(*roles):
             if getattr(current_user, "rol", None) not in roles:
                 abort(403)
             return vista(*args, **kwargs)
+        envoltura.roles_permitidos = roles        # lo lee app/pagina.py para no entregar al navegador rutas que su rol no puede usar
         return envoltura
     return decorador
 

@@ -73,6 +73,13 @@ jobs:
           python-version: ${{ env.PYTHON_VERSION }}
           cache: pip
           cache-dependency-path: requirements*.txt
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: front/package-lock.json
+      - name: Dependencias del front (las pruebas dibujan las pantallas Vue con Node)
+        run: cd front && npm ci --ignore-scripts
       - name: Dependencias del sistema (las mismas que el Dockerfile)
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libgl1 libglib2.0-0 libgles2 libegl1
       - run: pip install -r requirements-dev.txt
@@ -114,6 +121,13 @@ jobs:
           python-version: ${{ env.PYTHON_VERSION }}
           cache: pip
           cache-dependency-path: requirements*.txt
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: front/package-lock.json
+      - name: Dependencias del front (las pruebas dibujan las pantallas Vue con Node)
+        run: cd front && npm ci --ignore-scripts
       - name: Levantar Supabase y aplicar migraciones
         run: supabase start -x studio,imgproxy,edge-runtime,logflare,vector,mailpit
       - run: pip install -r requirements-dev.txt
