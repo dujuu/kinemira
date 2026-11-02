@@ -13,14 +13,15 @@ function armar(planObjeto, opciones = {}) {
   let ahora = 0;
   let nToken = 0;
   const llamadas = [];
-  const vista = { renders: [], errores: [], terminada: 0, detenida: 0, cuadros: [], render(v) { this.renders.push(v); }, error(t) { this.errores.push(t); },
+  const vista = { renders: [], errores: [], terminada: 0, detenida: 0, cuadros: [], inicios: 0, cierres: [], alIniciarSerie() { this.inicios++; },
+                  alCerrarSerie(r) { this.cierres.push(r); }, render(v) { this.renders.push(v); }, error(t) { this.errores.push(t); },
                   alTerminar() { this.terminada++; }, alDetener() { this.detenida++; }, alCuadro(d) { this.cuadros.push(d); } };
   const transporte = {
     hooks: {}, socket: null, aperturas: 0, conexiones: 0, reinicios: 0, finalizaciones: 0, cierres: 0, cierresConexion: 0,
     async abrirCamara() { this.aperturas++; if (opciones.camaraFalla) throw new Error("denegada"); return {}; },
     conectar() { this.conexiones++; this.socket = {}; this.payload = this.payloadIniciar(); },
     iniciarSesion() { this.reinicios++; this.payload = this.payloadIniciar(); return true; },
-    async finalizarSesion() { this.finalizaciones++; return { error: null, respuesta: { guardado: true } }; },
+    async finalizarSesion() { this.finalizaciones++; return { error: null, respuesta: { guardado: true, logro: opciones.logro || null } }; },
     cerrarTodo() { this.cierres++; this.socket = null; }, cerrarConexion() { this.cierresConexion++; this.socket = null; },
   };
   const relojes = [];
@@ -29,7 +30,7 @@ function armar(planObjeto, opciones = {}) {
     const cuerpo = JSON.parse(init.body);
     llamadas.push({ url, cuerpo, csrf: init.headers["X-CSRFToken"] });
     if (opciones.fetchFalla) return { ok: false, json: async () => ({}) };
-    return { ok: true, json: async () => ({ token: `tok-${++nToken}` }) };
+    return { ok: true, json: async () => (url.endsWith("/paso") ? { guardado: true, logro: opciones.logro || null } : { token: `tok-${++nToken}` }) };
   };
   const e = new Ejecutor({ plan: planObjeto, modo: "autoguiado", transporte, vista, urlToken: "/mi/sesion/token", urlPaso: "/mi/sesion/paso",
     csrf: "csrf-1", ahora: () => ahora, fetch, reloj });
@@ -179,4 +180,27 @@ test("modo supervisado: el profesional salta un ejercicio sin guardar nada de el
   assert.equal(e.vm.numero, 2);
   assert.equal(llamadas.filter((l) => l.url === "/mi/sesion/paso").length, 0);
   assert.equal(vista.detenida, 0);
+});
+
+test("avisa a la guia cuando empieza y cuando cierra cada serie, y el logro llega solo al cerrar la ultima serie del ejercicio", async () => {
+  const { e, vista } = armar(plan(camara({ series: 2 })), { logro: "Hoy hiciste más que la vez pasada." });
+  await e.empezar(); await e.comenzar();
+  assert.equal(vista.inicios, 1);
+  await e._despachar({ tipo: "cuadro", conteo: 3 });                              // 1.ª serie
+  await reposo();
+  assert.deepEqual(vista.cierres[0], { logro: "Hoy hiciste más que la vez pasada.", ultima: false });
+  assert.equal(vista.inicios, 1);
+  await e._despachar({ tipo: "tick" });
+});
+
+test("en un paso de tiempo o declarado el logro viene en la respuesta del servidor", async () => {
+  const { e, vista } = armar(plan(declarado()), { logro: "Completaste el ejercicio. ¡Buen trabajo!" });
+  await e.empezar(); await e.comenzar(); await e.termine();
+  assert.deepEqual(vista.cierres[0], { logro: "Completaste el ejercicio. ¡Buen trabajo!", ultima: true });
+});
+
+test("si guardar falla no hay logro (no se felicita lo que no quedo guardado)", async () => {
+  const { e, vista } = armar(plan(declarado()), { fetchFalla: true });
+  await e.empezar(); await e.comenzar(); await e.termine();
+  assert.equal(vista.cierres[0].logro, null);
 });

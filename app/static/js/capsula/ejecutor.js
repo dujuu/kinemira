@@ -6,7 +6,8 @@
  * pantalla de la persona mayor (modo «autoguiado») y la del kinesiologo (modo «supervisado»); cambia quien llama a
  * sus metodos y que datos muestra su vista.
  *
- * La vista implementa: render(vm), alCuadro(datos) [opcional, datos tecnicos], error(texto), alTerminar(), alDetener().
+ * La vista implementa: render(vm), alCuadro(datos) [opcional, datos tecnicos], error(texto), alTerminar(), alDetener() y, si
+ * quiere, alIniciarSerie() / alCerrarSerie({logro, ultima}) para la guia (voz, correccion y refuerzo).
  */
 (function (raiz, fabrica) {
   if (typeof module === "object" && module.exports) {
@@ -121,6 +122,7 @@
       this.serieAbierta = efecto;
       this._ultimoToken = null;
       const paso = this._paso(efecto.paso);
+      if (this.vista.alIniciarSerie) this.vista.alIniciarSerie();
       if (!this._usaCamara(efecto.paso)) {
         // Sin camara (tiempo, declarado, o camara no disponible): el token se usa al terminar la serie.
         this.token = this._pedirToken(efecto, paso.tipo === "camara");
@@ -167,21 +169,27 @@
 
     async _cerrarSerie(efecto) {
       const paso = this._paso(efecto.paso);
+      // El logro («hoy hiciste mas que la vez pasada») se dice solo al terminar la ULTIMA serie del ejercicio.
+      const ultima = efecto.serie >= paso.series && (efecto.lado || 1) >= (paso.lados || 1);
+      let logro = null;
       try {
         if (this._usaCamara(efecto.paso) && this.sesionAbierta) {
           this.sesionAbierta = false;
-          const { error } = await this.transporte.finalizarSesion();
+          const { error, respuesta } = await this.transporte.finalizarSesion();
           if (error) this.vista.error(MSG_GUARDAR);
-          return;
+          else logro = (respuesta && respuesta.logro) || null;
+        } else {
+          const token = await this.token;
+          const r = await this.fetch(this.urlPaso, {
+            method: "POST", headers: { "Content-Type": "application/json", "X-CSRFToken": this.csrf }, body: JSON.stringify({ token }),
+          });
+          if (!r.ok) this.vista.error(MSG_GUARDAR);
+          else logro = ((await r.json()) || {}).logro || null;
         }
-        const token = await this.token;
-        const r = await this.fetch(this.urlPaso, {
-          method: "POST", headers: { "Content-Type": "application/json", "X-CSRFToken": this.csrf }, body: JSON.stringify({ token }),
-        });
-        if (!r.ok) this.vista.error(MSG_GUARDAR);
       } catch (e) {
         this.vista.error(MSG_GUARDAR);
       }
+      if (this.vista.alCerrarSerie) this.vista.alCerrarSerie({ logro, ultima });
       return paso;
     }
 

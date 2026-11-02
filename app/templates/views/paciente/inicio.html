@@ -15,6 +15,7 @@
 {% elif plan.resumen.terminada %}
 <h1 class="px-titulo">¡Muy bien, terminaste por hoy!</h1>
 <p class="px-grande">Hiciste los {{ plan.resumen.total }} {{ 'ejercicio' if plan.resumen.total == 1 else 'ejercicios' }} de tu cápsula.</p>
+<p class="px-grande"><a href="{{ url_for('mi.resumen') }}">Ver cómo me fue</a></p>
 {% else %}
 {# El dato importante, en el tamano mayor: cuanto falta, como «ejercicio N de M» (sin barras finas ni porcentajes). #}
 <h1 class="px-titulo">Ejercicio {{ plan.resumen.actual_numero }} de {{ plan.resumen.total }}</h1>
