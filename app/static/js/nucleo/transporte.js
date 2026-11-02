@@ -1,11 +1,11 @@
 /*
  * Transporte de la cámara: captura en el navegador y envío de cuadros al backend por WebSocket.
  *
- * Es lo que comparten la pantalla del kinesiólogo (camara.js) y la de la persona mayor (paciente/):
+ * Es lo que comparten la pantalla del kinesiólogo (front/src/evaluacion.js) y la de la persona mayor (paciente/):
  * quién pide la cámara, cómo se arma y se corta la conexión, y el bucle de envío. NO dibuja nada ni
  * sabe de pantallas: avisa lo que pasa con funciones («hooks») y cada pantalla decide qué mostrar.
  *
- * ARQUITECTURA (heredada de camara.js): getUserMedia() da la cámara sin que el servidor toque hardware;
+ * ARQUITECTURA (heredada de la antigua camara.js): getUserMedia() da la cámara sin que el servidor toque hardware;
  * cada cuadro se dibuja en un <canvas> oculto, se codifica a JPEG binario (Blob, no base64) y se envía por
  * Socket.IO. HU-28: pueden ir 1 a 3 cuadros en vuelo a la vez y la calidad del JPEG baja o sube según la
  * conexión medida en vivo (nucleo/adaptacion.js); sin adaptación (`adaptar: false`) es un cuadro a la vez, el
