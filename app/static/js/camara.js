@@ -75,6 +75,13 @@
     pushup: [11, 12, 13, 14, 15, 16],
     sit_to_stand: [11, 12, 23, 24, 25, 26],
     knee_extension: [23, 24, 25, 26, 27, 28],
+    // Ejercicios de Otago con perfil (app/vision_perfiles.py): los puntos que mide cada uno, en los dos lados.
+    ankle_pump: [25, 26, 27, 28, 31, 32],
+    knee_flexion: [23, 24, 25, 26, 27, 28],
+    heel_raise: [27, 28, 29, 30, 31, 32],
+    toe_raise: [27, 28, 29, 30, 31, 32],
+    knee_bend: [23, 24, 25, 26, 27, 28],
+    hip_abduction: [23, 24, 27, 28],
     dibujar_articulaciones: [],
   };
   // Segmentos gruesos por ejercicio (los que el backend pintaba con grosor 20).
@@ -83,6 +90,12 @@
     pushup: [[11, 13], [13, 15], [12, 14], [14, 16]],
     sit_to_stand: [[23, 25], [24, 26], [11, 23], [12, 24]],
     knee_extension: [[23, 25], [24, 26], [25, 27], [26, 28]],
+    ankle_pump: [[25, 27], [26, 28], [27, 31], [28, 32]],
+    knee_flexion: [[23, 25], [24, 26], [25, 27], [26, 28]],
+    heel_raise: [[27, 29], [28, 30], [29, 31], [30, 32]],
+    toe_raise: [[27, 29], [28, 30], [29, 31], [30, 32]],
+    knee_bend: [[23, 25], [24, 26], [25, 27], [26, 28]],
+    hip_abduction: [[23, 27], [24, 28]],
     dibujar_articulaciones: [],
   };
   // Articulación donde se dibuja el arco del ángulo principal (reemplaza las
@@ -94,6 +107,10 @@
     pushup: [[13, 11, 15], [14, 12, 16]],
     sit_to_stand: [[23, 11, 25], [24, 12, 26]],
     knee_extension: [[25, 23, 27], [26, 24, 28]],
+    ankle_pump: [[27, 25, 31], [28, 26, 32]],
+    knee_flexion: [[25, 23, 27], [26, 24, 28]],
+    knee_bend: [[25, 23, 27], [26, 24, 28]],
+    // heel_raise, toe_raise y hip_abduction miden una inclinación respecto del suelo o la vertical, no un ángulo entre dos segmentos: sin arco.
     dibujar_articulaciones: [],
   };
 
@@ -628,7 +645,7 @@
     ultimoCount = count;
     guia.alCuadro(data);
 
-    const angulo = data.angulo_cadera ?? data.angulo_codo ?? data.angulo_rodilla;
+    const angulo = data.angulo_cadera ?? data.angulo_codo ?? data.angulo_rodilla ?? data.angulo_principal;
     if (data.detectado && typeof angulo === "number") {
       anguloTexto.textContent = angulo;
       gaugeAngulo.style.width = Math.max(0, Math.min(100, (angulo / 180) * 100)) + "%";

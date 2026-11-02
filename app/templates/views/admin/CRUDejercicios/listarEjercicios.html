@@ -9,7 +9,7 @@
   {%- if col.clave == 'nombre' -%}<strong>{{ fila.nombre }}</strong>
   {%- elif col.clave == 'tipo' -%}{{ categorias.get(fila.tipo, 'Sin categoría') }}
   {%- elif col.clave == 'dosis' -%}{% if fila.cantidad_base %}{{ fila.cantidad_base }} {{ fila.unidad_dosis }}{{ ' por lado' if fila.por_lado }}{% else %}—{% endif %}
-  {%- elif col.clave == 'camara' -%}{{ chip('etiqueta', None, texto='Evaluable por cámara', icono='fa-solid fa-video') if fila.tipo_evaluacion else 'No evaluable por cámara' }}
+  {%- elif col.clave == 'camara' -%}{{ chip('etiqueta', None, texto='Evaluable por cámara' ~ ('' if fila.tipo_evaluacion in calibrados else ' · sin calibrar'), icono='fa-solid fa-video') if fila.tipo_evaluacion else 'No evaluable por cámara' }}
   {%- endif -%}
 {%- endmacro %}
 
