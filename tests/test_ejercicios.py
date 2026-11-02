@@ -1,10 +1,8 @@
 """Catalogo de ejercicios (solo Administrador): alta, edicion y baja."""
 
-import os
-
 import pytest
 
-from tests.conftest import ADMIN, RAIZ, texto
+from tests.conftest import ADMIN, texto
 
 EJERCICIO = {"fkIdUsuario": "999", "tipo": "equilibrio", "unidadDosis": "repeticiones", "cantidadBase": "10",
              "equipamiento": "silla", "grupoMuscular": "piernas", "descripcion": "Levantarse con cuidado.",
@@ -91,13 +89,11 @@ def test_eliminar_avisa_con_exito_y_no_con_alerta_roja(admin, fake_db):
 
 
 def test_camara_controles_con_etiqueta_y_sin_layouts_heredados(login_as):
-    # La pantalla es el componente Vue (front/src/EvaluacionKine.vue); el servidor entrega la cabecera y el punto de montaje.
-    assert 'id="evaluacion"' in login_as("kinea").get("/video_template").get_data(as_text=True)
-    html = open(os.path.join(RAIZ, "front", "src", "EvaluacionKine.vue"), encoding="utf-8").read()
+    html = texto(login_as("kinea").get("/video_template"))
     for campo in ("selectorEjercicio", "selectorCamara", "checkboxFiltro", "checkboxOverlay", "checkboxVoz"):
         assert f'for="{campo}"' in html, campo
     assert 'aria-label="Pantalla completa' in html
-    assert "fondo" not in texto(login_as("kinea").get("/video_template")).split("<body")[1].split(">")[0]
+    assert "fondo" not in html.split("<body")[1].split(">")[0]
 
 
 def test_ya_no_existen_los_layouts_ni_estilos_heredados():

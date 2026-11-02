@@ -2,7 +2,7 @@
 
 import logging
 
-from flask import Blueprint, flash, redirect, render_template, request, url_for
+from flask import Blueprint, flash, redirect, request, url_for
 from flask_login import current_user, login_required
 
 from app import forms
@@ -10,6 +10,7 @@ from app.auth import owns_paciente, roles_required
 from app.blueprints._ficha import PACIENTE_VACIO, opciones, opciones_limitaciones, render_ficha, url_ficha
 from app.constants import GENEROS, MSG_GUARDADO_ERROR, MSG_REVISA, PESTANAS_FICHA
 from app.forms.pacientes import PacienteForm
+from app.pagina import pagina
 from app.repositories import get_repo
 from app.services import adherencia
 from app.settings import get_settings
@@ -21,8 +22,7 @@ bp = Blueprint("pacientes", __name__)
 
 
 def _render_listado(filas, q, error_carga=False, status=200):
-    return render_template("views/kine/CRUDpacientes/listarPacientes.html", filas=filas, q=q,
-                           error_carga=error_carga, total=len(filas)), status
+    return pagina("PacientesLista", "Pacientes", css=["css/paciente.css"], filas=filas, q=q, error_carga=error_carga, total=len(filas)), status
 
 
 def _adherencia_de(pacientes):
@@ -58,9 +58,8 @@ def listar():
 
 
 def _render_form(valores, errores=None, status=200):
-    return render_template("views/kine/CRUDpacientes/formPaciente.html", valores=valores,
-                           errores=errores or {}, generos=opciones(GENEROS),
-                           limitaciones=opciones_limitaciones(), hoy=formato.hoy().isoformat()), status
+    return pagina("PacienteNuevo", "Nuevo paciente", css=["css/paciente.css"], valores=valores, errores=errores or {}, generos=opciones(GENEROS),
+                  limitaciones=opciones_limitaciones(), hoy=formato.hoy().isoformat()), status
 
 
 def _formulario():

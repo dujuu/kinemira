@@ -1155,3 +1155,23 @@ el cliente. Ahora la evaluación nace de un ejercicio de la rutina y el servidor
   `npm audit` marcaba 3 altas y 1 moderada (Vue ≤ 3.5.41 y esbuild ≤ 0.24.2): se subió a versiones corregidas.
 - **No se probó:** cámara y voz con una persona real en un navegador de uso diario (solo la cámara falsa del CI); la medición de caudal (`CAUDAL=1`, requiere Docker) no se repitió con la
   pantalla nueva.
+
+## [2026-11-02] Todas las pantallas en Vue 3: Flask entrega los datos y el navegador las dibuja
+- **Qué:** las 25 pantallas de la aplicación (acceso, errores, perfil, inicio y listados del administrador y del kinesiólogo, la ficha del paciente con sus 6
+  pestañas, cápsulas y su compositor, rutinas, sesiones, la sesión de la persona mayor, la supervisada y la evaluación en tiempo real) son componentes de
+  `front/src/paginas/`. Los macros de Jinja (campo de formulario, tabla, modales, chips, paginación, avisos, barra, pie...) son componentes de `front/src/componentes/`.
+  `app/templates/` quedó con un solo archivo, el cascarón `layouts/pagina.html`. Las rutas llaman `pagina("Componente", "Título", **datos)` (`app/pagina.py`).
+- **Seguridad de los datos:** cada ruta entrega solo lo que su pantalla muestra (el perfil ya no recibe la fila de la base con el hash de la contraseña); el mapa de rutas
+  que recibe el navegador se filtra por rol (`roles_required` lo anota), así que un kinesiólogo no recibe las rutas del administrador. La CSP no cambia.
+- **El compositor de cápsulas** (agregar, quitar, subir y bajar sin guardar) ya no usa htmx: la pantalla manda el formulario con `fetch` y se actualiza con la respuesta; si
+  la sesión caducó o el servidor contesta otra pantalla, hace un envío normal. Se retiró htmx.
+- **Fallas que aparecieron al recorrer el flujo en el navegador (y se corrigieron):** (1) al salir y volver «atrás», la persona mayor caía en el acceso del personal
+  («Inicia sesión para continuar»): ahora va a la pantalla de su código; (2) Vite pedía los fragmentos de las pantallas en `/chunks/` (404) en vez de `/static/dist/chunks/`;
+  (3) con la sesión caducada, el compositor reintentaba sin fin; (4) faltaba cargar `paciente.css` en varias pantallas (las pestañas de la ficha salían como lista con viñetas);
+  (5) el contenedor de las pantallas rompía el pie de página fijo al final; (6) fechas y números: una cadena vacía daba «0» y una fecha de nacimiento futura daba edad negativa.
+- **Pruebas:** 1184 del servidor (con la base real y RLS) y 97 de JavaScript pasan; **29 de navegador**, de ellas 18 nuevas en `tests/e2e/test_flujos.py` (cada pantalla de cada
+  rol con axe-core; «Atrás» tras entrar y tras cerrar sesión; enlaces compartidos sin sesión, con otro rol y con otro kinesiólogo; recargar; sesión caducada; JavaScript apagado;
+  teléfono; modales). `tests/ssr.py` dibuja las pantallas con Node para las pruebas del servidor; `tests/test_formato_js.py` compara el formato de fechas, números y avatares del
+  navegador con el del servidor. La prueba de caudal (`CAUDAL=1`) pasa con la pantalla nueva.
+- **No se probó:** cámara y voz con una persona real en un navegador de uso diario (solo la cámara falsa del CI); lectores de pantalla reales (solo axe-core).
+

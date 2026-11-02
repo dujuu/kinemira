@@ -123,13 +123,17 @@ def _construir_nav_items():
     return items
 
 
+def marca_actual(app):
+    """La marca vigente: la de fábrica con lo que ``app.config["BRAND"]`` le sobrescriba."""
+    return {**BRAND_DEFAULT, **app.config.get("BRAND", {})}
+
+
 def register_context(app):
     """Registra context processor, globals y filtros de Jinja."""
 
     @app.context_processor
     def inject_ui_context():
-        brand = {**BRAND_DEFAULT, **app.config.get("BRAND", {})}
-        return {"brand": brand, "nav_items": construir_nav_items()}
+        return {"brand": marca_actual(app), "nav_items": construir_nav_items()}
 
     # Visibles también dentro de macros importados sin "with context".
     app.jinja_env.globals["safe_url"] = safe_url

@@ -6,6 +6,7 @@ todo lo que toca (configuracion, repositorio inyectado ).
 """
 
 import os
+import re
 import sys
 from datetime import datetime, timezone
 from types import SimpleNamespace
@@ -451,6 +452,16 @@ def client_csrf(app_csrf):
     return app_csrf.test_client()
 
 
+@pytest.fixture(autouse=True)
+def _pantallas_vue_dibujadas(request):
+    """Las respuestas de los clientes de pruebas traen la pantalla Vue dibujada (tests/ssr.py), no solo el cascarón."""
+    from app import app as flask_app
+    from tests.ssr import ClienteConPantallas
+    if "app" in request.fixturenames or "app_csrf" in request.fixturenames:
+        flask_app.test_client_class = ClienteConPantallas
+    yield
+
+
 CODIGO_PACIENTE = "ABCDEFGHJK"      # codigo de acceso de la persona mayor del paciente 1 (María González)
 PACIENTE_USUARIO = 6
 
@@ -508,6 +519,14 @@ def admin(login_as):
 
 def texto(respuesta):
     return respuesta.get_data(as_text=True)
+
+
+def datos_de_pagina(respuesta):
+    """Los datos que el servidor entregó a una pantalla Vue: ``{"componente", "layout", "props", "global"}``."""
+    import json
+    m = re.search(r'<script type="application/json" id="datos-pagina">(.*?)</script>', respuesta.get_data(as_text=True), re.S)
+    assert m, "la respuesta no es una pantalla Vue"
+    return json.loads(m.group(1))
 
 
 @pytest.fixture

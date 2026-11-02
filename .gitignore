@@ -11,3 +11,4 @@ coverage.xml
 # Front (Vue + Vite): dependencias y salida de la compilacion
 front/node_modules/
 app/static/dist/
+front/dist-ssr/

@@ -1,5 +1,6 @@
 """HU-03: la cámara evalúa el ejercicio real de la rutina, y el servidor decide cuál."""
 
+import json
 import os
 import re
 
@@ -11,16 +12,16 @@ from app.constants import EJERCICIOS_CAMARA
 from app.extensions import socketio
 from app.functions import EJERCICIOS_VALIDOS
 from app.services import evaluacion
-from tests.conftest import KINE_A, KINE_B, RAIZ, texto
-
-RAIZ_FRONT = os.path.join(RAIZ, "front")
+from tests.conftest import KINE_A, KINE_B, texto
 
 SECRETO = "secreto-de-prueba-para-el-token"
 TIPOS = [k for k, _ in EJERCICIOS_CAMARA]
 
 
 def token_de(html):
-    return re.search(r'data-token="([^"]+)"', html).group(1)
+    """El token firmado que el servidor entrega a la pantalla de evaluación (va en los datos de la pantalla)."""
+    m = re.search(r'<script type="application/json" id="datos-pagina">(.*?)</script>', html, re.S)
+    return json.loads(m.group(1))["props"]["token"]
 
 
 def nuevo_item(fake_db, tipo, rutina=1, nombre=None, id_ej=None):
@@ -86,7 +87,7 @@ def test_los_cuatro_movimientos_del_motor_se_pueden_evaluar_desde_la_rutina(kine
     r = kine.get(f"/rutina/1/ejercicios/{item}/evaluar")
     html = texto(r)
     assert r.status_code == 200
-    assert f'data-tipo-fijo="{tipo}"' in html
+    assert f'"tipo": "{tipo}"' in html or f'"tipo":"{tipo}"' in html
     assert "Evaluar: Mov " + tipo in html and "Paciente: " in html
     assert f"<title>Evaluar: Mov {tipo} · " in html
     datos = evaluacion.verificar(flask_app.secret_key, token_de(html), KINE_A)
@@ -94,16 +95,14 @@ def test_los_cuatro_movimientos_del_motor_se_pueden_evaluar_desde_la_rutina(kine
 
 
 def test_el_selector_de_ejercicio_queda_fijo_y_sin_otras_opciones(kine, fake_db):
-    # El servidor fija el ejercicio (data-tipo-fijo); el componente lo muestra en un selector deshabilitado con una sola opción.
     html = texto(kine.get(f"/rutina/1/ejercicios/{nuevo_item(fake_db, 'pushup')}/evaluar"))
-    assert 'data-tipo-fijo="pushup"' in html and "data-token=" in html and 'data-tipo-nombre="' in html
-    componente = open(os.path.join(RAIZ_FRONT, "src", "EvaluacionKine.vue"), encoding="utf-8").read()
-    fijo = componente.split('<template v-if="props.tipoFijo">')[1].split("</template>")[0]
-    assert "disabled" in fijo and fijo.count("<option") == 1
+    selector = html.split('id="selectorEjercicio"')[1].split("</select>")[0]
+    assert "disabled" in selector and selector.count("<option") == 1 and 'value="pushup"' in selector
+    assert 'value="squat"' not in selector
 
 
 def test_ya_no_hay_un_tipo_fijo_en_el_codigo_del_cliente():
-    ruta = os.path.join(RAIZ_FRONT, "src", "evaluacion.js")
+    ruta = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "front", "src", "conexiones", "evaluacion.js")
     js = open(ruta, encoding="utf-8").read()
     assert "token: tokenEvaluacion" in js and "tipoFijo" in js
 
@@ -147,9 +146,8 @@ def test_la_rutina_ofrece_evaluar_solo_si_el_ejercicio_tiene_movimiento(kine, fa
 
 def test_el_modo_libre_no_se_asocia_a_nadie(kine):
     html = texto(kine.get("/video_template"))
-    assert "data-token=" not in html and "Modo libre" in html
-    componente = open(os.path.join(RAIZ_FRONT, "src", "EvaluacionKine.vue"), encoding="utf-8").read()
-    assert 'value="dibujar_articulaciones"' in componente
+    assert "configuracionCamara" not in html and "Modo libre" in html
+    assert 'value="dibujar_articulaciones"' in html
 
 
 def test_la_evaluacion_queda_auditada_con_el_paciente(kine, fake_db):

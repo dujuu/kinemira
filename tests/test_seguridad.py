@@ -151,8 +151,9 @@ def test_la_pagina_de_la_camara_ya_no_tiene_scripts_en_linea(login_as):
     r = login_as("kinea").get(url)
     html = r.get_data(as_text=True)
     # La lógica de la pantalla es un módulo servido desde el propio sitio (Vue compilado): no hace falta ningún script en línea.
-    assert not [s for s in re.findall(r"<script\b([^>]*)>", html) if "src=" not in s]
-    assert '<script type="module" src="/static/dist/evaluacion.js' in html
+    # (el bloque de datos de la pantalla es application/json: el navegador no lo ejecuta)
+    assert not [s for s in re.findall(r"<script\b([^>]*)>", html) if "src=" not in s and 'type="application/json"' not in s]
+    assert '<script type="module" src="/static/dist/app.js' in html
     assert "script-src 'self'" in r.headers["Content-Security-Policy"]
 
 
@@ -192,7 +193,9 @@ def test_settings_no_expone_secretos_en_repr():
 
 # --------------------------------------------- CSP estricta (sin estilos en linea)
 def _archivos(base, extensiones):
-    for carpeta, _, nombres in os.walk(os.path.join(RAIZ, "app", base)):
+    # `base` es relativa a app/, salvo «front/src» (las pantallas Vue), que está junto a app/.
+    raiz = os.path.join(RAIZ, base) if base.startswith("front") else os.path.join(RAIZ, "app", base)
+    for carpeta, _, nombres in os.walk(raiz):
         if os.sep + "vendor" in carpeta:
             continue
         for nombre in nombres:
@@ -208,9 +211,9 @@ def test_csp_no_permite_estilos_en_linea_ni_origenes_externos(client):
 
 def test_plantillas_sin_atributos_style_ni_bloques_style():
     infractores = []
-    for ruta in _archivos("templates", (".html",)):
-        texto = open(ruta, encoding="utf-8").read()
-        if re.search(r"\sstyle\s*=", texto) or "<style" in texto:
+    for ruta in [*_archivos("templates", (".html",)), *_archivos("front/src", (".vue",))]:
+        texto = re.sub(r"<!--.*?-->", "", open(ruta, encoding="utf-8").read(), flags=re.S)
+        if re.search(r"""\sstyle\s*=""", texto) or "<style" in texto:
             infractores.append(os.path.relpath(ruta, RAIZ))
     assert not infractores, f"Estilos en linea (los bloquea la CSP): {infractores}"
 
@@ -229,7 +232,7 @@ def test_javascript_no_escribe_estilos_que_la_csp_bloquea():
 def test_plantillas_y_css_no_cargan_recursos_externos():
     externos = []
     patron = re.compile(r"(?:src|href)=\"https?://|url\(\s*['\"]?https?://|@import\s+url\(\s*['\"]?https?://")
-    for ruta in [*_archivos("templates", (".html",)), *_archivos("static/css", (".css",))]:
+    for ruta in [*_archivos("templates", (".html",)), *_archivos("front/src", (".vue", ".js")), *_archivos("static/css", (".css",))]:
         if patron.search(open(ruta, encoding="utf-8").read()):
             externos.append(os.path.relpath(ruta, RAIZ))
     assert not externos, externos

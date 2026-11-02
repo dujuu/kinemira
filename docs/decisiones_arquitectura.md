@@ -33,30 +33,35 @@ se puede leer con ninguna identidad de usuario. **Qué cuesta.** Un secreto más
 que probar contra Postgres real. **Dónde.** `repositories/identidad.py`, `20261025110000_rls_por_rol.sql`, `tests/test_integracion_rls.py`.
 
 ## 5. Bibliotecas existentes antes que código propio
-**Decisión.** Voz con la API nativa del navegador, `limits` para topes, `PyJWT`, scrypt de werkzeug, `htmx` vendorizado, Caddy para
+**Decisión.** Voz con la API nativa del navegador, `limits` para topes, `PyJWT`, scrypt de werkzeug, Caddy para
 el certificado, axe-core para accesibilidad. Código propio solo donde el problema es del dominio (cuándo decir qué, cómo comparar
 con la vez anterior, la máquina de la cápsula).
 **Por qué.** Menos superficie para errores y menos que mantener; es la línea que pidió el equipo desde el Sprint 2.
 
-## 6. JavaScript: el núcleo sin compilar y las pantallas como islas Vue
-**Decisión.** La lógica (máquina de la cápsula, ejecutor, transporte, guía, voz) sigue en módulos que funcionan como script clásico y como
-módulo de Node, sin bibliotecas ni compilación. Las **pantallas con estado** se escriben como componentes Vue 3 (`front/`, compilados con
-Vite) y se montan como «islas» dentro de las páginas de Flask/Jinja; no es una aplicación de una sola página. Son tres:
-la sesión de la persona mayor (`SesionPaciente.vue`), la sesión supervisada (`SupervisionKine.vue`) y la evaluación en tiempo real
-(`EvaluacionKine.vue` + `evaluacion.js` + `overlay.js`, el dibujo del esqueleto). Reemplazan a `paciente/vista.js`, `capsula/supervision.js`
-y `camara.js`. Las pantallas de alta, edición y listado se quedan en Jinja + htmx, y `ui.js` (ayudas de Bootstrap) no cambia.
-**Cómo funciona.** Cada pantalla es una *entrada* de Vite que sale como `app/static/dist/<nombre>.js` y se carga con
-`<script type="module">`; Vue va en un fragmento compartido (`dist/chunks/`). El componente solo muestra un estado reactivo y emite
-eventos; el cableado con el ejecutor y el transporte vive en la entrada, igual que antes. Conservan las clases CSS, los `data-*`, los
-`id` y los roles ARIA, de modo que `paciente-app.css`, `camara.css`, axe y las pruebas de navegador siguen valiendo.
-**Por qué.** La política de seguridad (CSP) prohíbe scripts en línea y `eval`: se usa Vue **sin el compilador de plantillas en el
-navegador** (las plantillas se compilan en el build), así que el resultado cumple `script-src 'self'`; incluso desaparece el último
-script en línea (el de `cam.html`). El núcleo se queda sin compilar para seguir probándolo con `node --test`. Vue ordena el estado de
-pantallas que antes eran más de mil líneas de manipulación del DOM.
-**Costos asumidos.** Node solo en una etapa del Dockerfile (la imagen final sigue siendo Python), `front/package-lock.json`, `npm audit` en
-el CI; `app/static/dist/` no se versiona (se genera en el build). Las pruebas del servidor que verificaban estas pantallas leyendo el HTML
-de la respuesta ahora leen el componente (la plantilla de Jinja solo entrega el punto de montaje y los datos).
-**Dónde.** `front/`, `app/static/js/`, `tests/js/`.
+## 6. Todas las pantallas son componentes Vue 3 (Vite); el servidor entrega los datos
+**Decisión.** Cada pantalla de la aplicación es un componente Vue 3 (`front/src/paginas/`), compilado con Vite. Flask sigue haciendo todo lo
+demás (rutas, permisos, sesión, CSRF, formularios, reglas, base de datos) y, en lugar de renderizar HTML con Jinja, **entrega los datos de la
+pantalla** con `pagina("NombreDelComponente", "Título", **datos)` (`app/pagina.py`): un cascarón HTML (`layouts/pagina.html`) con un bloque
+`<script type="application/json">` que la CSP no ejecuta, y el navegador dibuja la pantalla. No es una API de JSON ni una aplicación de una sola
+página: cada ruta sigue siendo una página, los formularios se envían por POST como siempre y «Atrás», recargar o compartir un enlace funcionan igual.
+**Qué se entrega.** SOLO lo que la ruta pasa en `datos` (más lo global: marca, navegación según el rol, quién es el usuario, avisos, token CSRF
+y el mapa de rutas de ese rol). Nunca una fila completa de la base: p. ej. el perfil recibe nombre, usuario, rol y fechas, no el hash de la contraseña.
+**Organización.** `componentes/` (campo de formulario, tabla, modales, chips, paginación...: lo que eran los macros de Jinja, con el mismo marcado y
+ARIA), `layouts/` (barra y pie del profesional; pantalla de la persona mayor), `paginas/` (una por pantalla), `lib/` (fechas y números en español de
+Chile, `urlFor` que arma URLs como `url_for`, avatares) y `conexiones/` (el cableado de las tres pantallas con cámara con el ejecutor y el transporte).
+**El núcleo sin compilar.** La lógica (máquina de la cápsula, ejecutor, transporte, guía, voz) sigue en módulos que funcionan como script clásico y
+como módulo de Node, sin bibliotecas ni compilación, y se prueba con `node --test`; las pantallas con cámara lo usan desde `window.Kinemira`.
+**Por qué.** Antes cada pantalla era HTML de Jinja más JavaScript propio para las partes con estado: dos formas de hacer lo mismo y 2.800 líneas de
+manipulación del DOM. Con Vue todo se escribe igual, en componentes que se reutilizan, y el equipo puede explicarlo en la defensa. La CSP no se
+debilita: se usa Vue **sin el compilador de plantillas en el navegador** (se compila en el build), así que cumple `script-src 'self'`; desaparecieron
+los scripts en línea y htmx.
+**Pruebas.** Para que las pruebas del servidor sigan leyendo HTML de verdad, `tests/ssr.py` manda los datos de cada respuesta a un proceso de Node
+(`front/ssr-servidor.mjs`) que dibuja la MISMA pantalla con el MISMO layout y el cliente de pruebas la pone en el cuerpo. `tests/e2e/test_flujos.py`
+recorre en Chrome real cada pantalla de cada rol (sin errores de JavaScript ni de la CSP, con accesibilidad) y los casos de uso: «Atrás» después de
+entrar o de cerrar sesión, enlaces compartidos (sin sesión, con otro rol, con otro kinesiólogo), recargar, sesión caducada, JavaScript apagado.
+**Costos asumidos.** Node solo en una etapa del Dockerfile (la imagen final sigue siendo Python), `front/package-lock.json`, `npm audit` en el CI, y
+Node en las pruebas. `app/static/dist/` no se versiona: se genera con `cd front && npm ci && npm run build`. Sin JavaScript la aplicación no
+funciona (el cascarón avisa); era un requisito ya antes para la cámara. **Dónde.** `front/`, `app/pagina.py`, `app/static/js/`, `tests/js/`.
 
 ## 7. Pantalla de la persona mayor aparte de la del profesional
 **Decisión.** Otro layout y otros estilos (`layouts/paciente.html`, `paciente-app.css`), WCAG 2.2 AA con contraste 7:1, texto de 24 px,

@@ -3,13 +3,14 @@
 import logging
 from dataclasses import replace
 
-from flask import Blueprint, flash, make_response, redirect, render_template, request, url_for
+from flask import Blueprint, flash, make_response, redirect, request, url_for
 from flask_login import current_user, login_required
 
 from app import forms
 from app.auth import hash_password, roles_required
 from app.constants import MSG_GUARDADO_ERROR, MSG_REVISA, MSG_USUARIO_NO_ENCONTRADO
 from app.forms.usuarios import UsuarioEditarForm, UsuarioNuevoForm
+from app.pagina import pagina
 from app.repositories import get_repo
 from app.services import usuarios as servicio
 from app.services.usuarios import ParametrosListado
@@ -18,7 +19,6 @@ from app.utils.web import sin_cache
 log = logging.getLogger(__name__)
 bp = Blueprint("usuarios", __name__, url_prefix="/usuarios")
 
-_PLANTILLA_LISTA = "views/admin/usuarios/listarUsuarios.html"
 _OPCIONES_ROL = (
     {"valor": "Kinesiologo", "etiqueta": "Kinesiólogo", "descripcion": "Gestiona pacientes y sesiones."},
     {"valor": "Administrador", "etiqueta": "Administrador", "descripcion": "Gestiona usuarios y ejercicios."},
@@ -92,16 +92,18 @@ def _render_listado(clave_temporal=None, usuario_clave=None):
         else:
             flash("No pudimos cargar los usuarios. Intenta de nuevo.", "danger")
             status = 500
-    respuesta = make_response(render_template(
-        _PLANTILLA_LISTA, clave_temporal=clave_temporal, usuario_clave=usuario_clave, **contexto), status)
+    respuesta = make_response(pagina("UsuariosLista", "Usuarios", clave_temporal=clave_temporal, usuario_clave=usuario_clave, **contexto), status)
     return sin_cache(respuesta) if clave_temporal else respuesta
 
 
 def _render_form(modo, valores, errores=None, usuario=None, status=200):
     es_ultimo = bool(usuario) and servicio.es_admin_unico(get_repo(), usuario)
-    return render_template(
-        "views/admin/usuarios/formUsuario.html", modo=modo, valores=valores, errores=errores or {},
-        usuario=usuario, es_propio=bool(usuario) and str(usuario["id"]) == str(current_user.id),
+    # De la fila de la base solo salen los datos que la pantalla muestra (la fila trae también el hash de la contraseña).
+    ficha = ({k: usuario.get(k) for k in ("id", "nombre_completo", "username", "rol", "activo", "creado_en", "ultimo_acceso")}
+             if usuario else None)
+    return pagina(
+        "UsuarioForm", "Nuevo usuario" if modo == "nuevo" else "Editar usuario", modo=modo, valores=valores, errores=errores or {},
+        usuario=ficha, es_propio=bool(usuario) and str(usuario["id"]) == str(current_user.id),
         es_ultimo_admin=es_ultimo, rol_bloqueado=es_ultimo, opciones_rol=list(_OPCIONES_ROL),
     ), status
 

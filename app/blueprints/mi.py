@@ -5,13 +5,14 @@ una persona mayor no puede alcanzar la informacion de otra cambiando un numero e
 
 import logging
 
-from flask import Blueprint, abort, flash, redirect, render_template, url_for
+from flask import Blueprint, abort, flash, redirect, url_for
 from flask_login import current_user, login_required, logout_user
 
 from app.auditoria import marcar_paciente
 from app.auth import roles_required
 from app.constants import ROL_PACIENTE
 from app.blueprints import _recorrido
+from app.pagina import SCRIPTS_RECORRIDO, pagina
 from app.repositories import get_repo
 from app.services import frases_guia, plan_paciente, resumen_dia
 
@@ -33,6 +34,16 @@ def _primer_nombre(paciente):
     return (paciente.get("nombre_completo") or "").split(" ")[0]
 
 
+def _plan_visible(plan):
+    """De la cápsula de hoy, solo lo que muestra la pantalla de inicio."""
+    if plan is None:
+        return None
+    r = plan["resumen"]
+    return {"capsula": {"nombre": plan["capsula"]["nombre"]},
+            "pasos": [{"nombre": p["nombre"], "dosis_texto": p["dosis_texto"], "estado": p["estado"]} for p in plan["pasos"]],
+            "resumen": {k: r.get(k) for k in ("terminada", "total", "actual_numero", "completados")}}
+
+
 @bp.route("", methods=["GET"])
 @login_required
 @roles_required(ROL_PACIENTE)
@@ -40,7 +51,7 @@ def inicio():
     """Su capsula de hoy: la secuencia completa, en cual va y, si ya termino, un mensaje claro (HU-13)."""
     paciente = paciente_en_sesion()
     plan = _recorrido.cargar_plan(paciente["id_paciente"])
-    return render_template("views/paciente/inicio.html", nombre=_primer_nombre(paciente), plan=plan)
+    return pagina("InicioPaciente", "Inicio", layout="paciente", nombre=_primer_nombre(paciente), plan=_plan_visible(plan))
 
 
 @bp.route("/sesion", methods=["GET"])
@@ -53,9 +64,9 @@ def sesion():
     if plan is None or plan["resumen"]["terminada"] or not plan["pasos"]:
         flash("Hoy no tienes ejercicios por hacer.", "success" if plan else "info")
         return redirect(url_for("mi.inicio"))
-    return render_template("views/paciente/sesion.html", nombre=_primer_nombre(paciente),
-                           plan=_recorrido.plan_cliente(plan), capsula=plan["capsula"],
-                           frases=frases_guia.para_el_navegador(), voz=paciente.get("guia_por_voz", True) is not False)
+    return pagina("SesionPaciente", "Tu ejercicio", layout="paciente", scripts=SCRIPTS_RECORRIDO + ["js/paciente/esqueleto.js"],
+                  plan=_recorrido.plan_cliente(plan), frases=frases_guia.para_el_navegador(),
+                  voz=paciente.get("guia_por_voz", True) is not False)
 
 
 @bp.route("/resumen", methods=["GET"])
@@ -73,7 +84,7 @@ def resumen():
                                             plan_paciente.inicio_de_hoy())
     datos = resumen_dia.armar(frases_guia.cargar(), _primer_nombre(paciente), plan["pasos"], plan["resumen"],
                               plan["registros"], previos)
-    return render_template("views/paciente/resumen.html", resumen=datos, plan=plan)
+    return pagina("ResumenPaciente", "Cómo te fue", layout="paciente", resumen=datos)
 
 
 @bp.route("/sesion/token", methods=["POST"])

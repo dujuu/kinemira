@@ -25,7 +25,7 @@ def _claves_del_mapa(js, nombre, sangria=4):
 
 @pytest.mark.parametrize("mapa", ["JOINTS_DESTACADOS", "SEGMENTOS_PRINCIPALES"])
 def test_el_dibujo_del_kinesiologo_conoce_todos_los_movimientos(mapa):
-    claves = _claves_del_mapa(_fuente("front/src/overlay.js"), mapa, sangria=2)
+    claves = _claves_del_mapa(_fuente("front/src/lib/overlay.js"), mapa, sangria=2)
     faltan = {k for k, _ in EJERCICIOS_CAMARA} - claves
     assert not faltan, f"{mapa} no dibuja: {sorted(faltan)}"
 
@@ -36,18 +36,15 @@ def test_el_esqueleto_de_la_persona_mayor_conoce_todos_los_movimientos():
 
 
 def test_el_selector_de_la_camara_libre_ofrece_todos_los_movimientos(kine_a):
-    # La lista de ejercicios vive en el componente Vue: las claves en sus listas y los nombres en NOMBRES_EJERCICIO.
-    assert 'id="evaluacion"' in texto(kine_a.get("/video_template"))
-    componente = _fuente("front/src/EvaluacionKine.vue")
-    listadas = set(re.findall(r'"(\w+)"', componente.split("const PRINCIPALES = [")[1].split("];")[0])) \
-        | set(re.findall(r'"(\w+)"', componente.split("const OTAGO = [")[1].split("];")[0])) | {"dibujar_articulaciones"}
+    html = texto(kine_a.get("/video_template"))
+    selector = html.split('id="selectorEjercicio"')[1].split("</select>")[0]
     for clave, _ in EJERCICIOS_CAMARA:
-        assert clave in listadas, clave
-    assert "Otago (umbrales sin calibrar)" in componente
+        assert f'value="{clave}"' in selector, clave
+    assert "Otago (umbrales sin calibrar)" in selector
 
 
-def test_los_nombres_de_cam_html_coinciden_con_los_del_catalogo():
-    fuente = _fuente("front/src/EvaluacionKine.vue")
+def test_los_nombres_de_la_pantalla_de_evaluacion_coinciden_con_los_del_catalogo():
+    fuente = _fuente("front/src/componentes/VistaEvaluacion.vue")
     nombres = dict(re.findall(r'^\s{2}(\w+): "([^"]+)",', fuente.split("const NOMBRES_EJERCICIO = {")[1], flags=re.M))
     for clave, etiqueta in EJERCICIOS_CAMARA:
         if clave in VP.PERFILES:

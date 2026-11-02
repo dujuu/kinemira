@@ -4,13 +4,9 @@ La cámara es el video de sentadillas (squat2.mp4): el ejercicio de cámara de l
 Cada pantalla se revisa con axe-core (WCAG 2.2 AA y contraste mejorado) y se comprueba que tenga como máximo dos acciones."""
 
 import time
-from datetime import date, timedelta
 
-import pytest
 from axe_playwright_python.sync_playwright import Axe
 
-from app.auth import hash_password
-from app.services import acceso_paciente
 
 AXE = {"runOnly": {"type": "tag", "values": ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]},
        "rules": {"color-contrast-enhanced": {"enabled": True}}, "resultTypes": ["violations"]}
@@ -25,46 +21,6 @@ def sin_violaciones(pagina, donde):
 def acciones_visibles(pagina):
     """Botones y enlaces que la persona puede tocar en la pantalla actual (los ocultos no cuentan)."""
     return pagina.locator("main button:visible, main a:visible, main input[type=submit]:visible").count()
-
-
-@pytest.fixture
-def persona(repo, evaluacion, servidor):
-    """La capsula de la persona (declarado, tiempo y camara), su asignacion y un enlace de acceso."""
-    t = repo._tabla
-    kine = t("Pacientes").select("fk_id_kinesiologo").eq("id_paciente", evaluacion["paciente"]).execute().data[0]["fk_id_kinesiologo"]
-    por_nombre = {e["nombre"]: e["id"] for e in t("Ejercicios").select("id,nombre").in_("nombre", [
-        "Caminar con el talón", "Pararse de talón a puntas de los pies"]).execute().data}
-    sentadilla = t("Ejercicios").insert({"nombre": "Sentadilla E2E", "tipo": "fortalecimiento", "unidad_dosis": "repeticiones",
-                                         "tipo_evaluacion": "squat", "descripcion": "Dobla las rodillas.\nVuelve a subir."}).execute().data[0]["id"]
-    # Video de ejemplo del repositorio para el primer ejercicio (HU-14); los demás no tienen.
-    t("Ejercicios").update({"link_video": "videos/abs3.mp4"}).eq("id", por_nombre["Caminar con el talón"]).execute()
-
-    def fila(ej, series, cantidad, descanso):
-        return {"fk_id_ejercicio": ej, "series": series, "cantidad": cantidad, "descanso_seg": descanso,
-                "nivel": None, "apoyo": None, "tobillera_kg": None}
-    capsula = repo.guardar_capsula(None, kine, {"nombre": "Cápsula persona E2E", "objetivo": "equilibrio", "notas": "", "items": [
-        fila(por_nombre["Caminar con el talón"], 1, 10, 0),
-        fila(por_nombre["Pararse de talón a puntas de los pies"], 1, 3, 0),     # 3 segundos por pie: dos tramos
-        fila(sentadilla, 2, 2, 8)]})
-    hoy = date.today()
-    asignacion = t("AsignacionesCapsula").insert({"fk_id_capsula": capsula, "fk_id_paciente": evaluacion["paciente"],
-                                                  "fecha_inicio": (hoy - timedelta(days=1)).isoformat(),
-                                                  "fecha_termino": (hoy + timedelta(days=30)).isoformat(), "frecuencia_semanal": 3}).execute().data[0]["id"]
-    usuario = t("Usuarios").insert({"username": f"paciente-{evaluacion['paciente']}", "password": hash_password("no-se-usa-12345"), "rol": "Paciente",
-                                    "nombre_completo": "Persona E2E", "fk_id_paciente": evaluacion["paciente"]}).execute().data[0]["id"]
-    codigo = acceso_paciente.generar_codigo()
-    from dotenv import dotenv_values
-
-    from tests.e2e.conftest import RAIZ
-    secreto = dotenv_values(f"{RAIZ}/.env")["FLASK_SECRET_KEY"]
-    t("AccesosPaciente").insert({"fk_id_paciente": evaluacion["paciente"], "huella": acceso_paciente.huella(codigo, secreto),
-                                 "expira_en": (date.today() + timedelta(days=30)).isoformat() + "T00:00:00+00:00"}).execute()
-    yield {"enlace": f"{servidor}/ingreso/{codigo}", "paciente": evaluacion["paciente"], "capsula": capsula, "codigo": codigo, "usuario": usuario}
-    t("Registros").delete().eq("fk_id_paciente", evaluacion["paciente"]).execute()
-    t("AsignacionesCapsula").delete().eq("id", asignacion).execute()
-    t("Capsulas").delete().eq("id", capsula).execute()
-    t("Ejercicios").delete().eq("id", sentadilla).execute()
-    t("Ejercicios").update({"link_video": None}).eq("id", por_nombre["Caminar con el talón"]).execute()
 
 
 def esperar_texto(pagina, selector, texto, segundos=30):

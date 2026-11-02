@@ -1,7 +1,8 @@
-from flask import Blueprint, render_template
+from flask import Blueprint
 from flask_login import login_required
 
 from app.auth import roles_required
+from app.pagina import pagina
 
 bp = Blueprint("kine", __name__)
 
@@ -10,4 +11,4 @@ bp = Blueprint("kine", __name__)
 @login_required
 @roles_required("Kinesiologo")
 def inicio():
-    return render_template("views/kine/kine.html")
+    return pagina("InicioKine", "Inicio")

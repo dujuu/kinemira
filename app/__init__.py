@@ -27,6 +27,17 @@ def create_app() -> Flask:
     login_manager.login_view = "auth.login"
     login_manager.login_message = "Inicia sesión para continuar."
     login_manager.login_message_category = "info"
+
+    @login_manager.unauthorized_handler
+    def _sin_sesion():
+        """Quien no tiene sesión va a entrar. La persona mayor (/mi) entra con su código, no con el usuario y la clave del personal:
+        si vuelve «atrás» después de salir, debe verse la pantalla de su código y no un formulario que no es para ella."""
+        from flask import flash, redirect, request, url_for
+        from flask_login.utils import login_url
+        if request.blueprint == "mi":
+            return redirect(url_for("ingreso.formulario"))
+        flash(login_manager.login_message, login_manager.login_message_category)
+        return redirect(login_url(login_manager.login_view, next_url=request.url))
     socketio.init_app(aplicacion)
 
     from app.context import register_context

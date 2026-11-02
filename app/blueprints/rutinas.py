@@ -2,7 +2,7 @@
 
 import logging
 
-from flask import Blueprint, abort, current_app, flash, redirect, render_template, request, url_for
+from flask import Blueprint, abort, current_app, flash, redirect, request, url_for
 from flask_login import current_user, login_required
 
 from app import forms
@@ -13,6 +13,7 @@ from app.constants import (CATEGORIAS_EJERCICIO, EJERCICIOS_CAMARA, MSG_CARGA_ER
                            OBJETIVOS_RUTINA)
 from app.forms.pacientes import RutinaForm
 from app.forms.rutinas import AgregarEjercicioForm, MoverEjercicioForm
+from app.pagina import SCRIPTS_CAMARA, pagina, videos_de_ayuda
 from app.repositories import get_repo
 from app.services import evaluacion, frases_guia
 from app.services.ejercicios import consulta_de_biblioteca
@@ -50,24 +51,25 @@ def editar(id_rutina):
     rutina = rutina_autorizada(id_rutina)
     id_paciente = rutina.get("fk_id_paciente")
 
-    def pagina(valores, errores, status=200):
-        return render_template("views/kine/CRUDrutinas/editarRutina.html", rutina=rutina, valores=valores,
-                               errores=errores, objetivos_rutina=opciones(OBJETIVOS_RUTINA),
-                               paciente=get_repo().get_paciente(id_paciente),
-                               url_ficha=url_ficha(id_paciente, "rutinas")), status
+    def pantalla(valores, errores, status=200):
+        paciente = get_repo().get_paciente(id_paciente)
+        return pagina("RutinaEditar", "Editar rutina", rutina={"id": rutina["id"], "titulo": rutina.get("titulo")}, valores=valores,
+                      errores=errores, objetivos_rutina=opciones(OBJETIVOS_RUTINA),
+                      paciente={"nombre_completo": paciente.get("nombre_completo")},
+                      url_ficha=url_ficha(id_paciente, "rutinas")), status
 
     if request.method == "GET":
-        return pagina(valores_de_rutina(rutina), {})
+        return pantalla(valores_de_rutina(rutina), {})
     form = RutinaForm(request.form)
     if not form.validate():
         flash(MSG_REVISA, "danger")
-        return pagina(forms.valores(form), forms.errores(form), status=400)
+        return pantalla(forms.valores(form), forms.errores(form), status=400)
     try:
         get_repo().actualizar_rutina(id_rutina, form.datos())
     except Exception:
         log.exception("Error al editar la rutina %s", id_rutina)
         flash(MSG_GUARDADO_ERROR, "danger")
-        return pagina(forms.valores(form), {}, status=500)
+        return pantalla(forms.valores(form), {}, status=500)
     flash("Rutina actualizada.", "success")
     return redirect(url_ficha(id_paciente, "rutinas"))
 
@@ -101,12 +103,18 @@ def _pagina_ejercicios(id_rutina, rutina, status=200):
         log.exception("Error al cargar los ejercicios de la rutina %s", id_rutina)
         flash(MSG_CARGA_ERROR, "danger")
         status = 500
-    return render_template("views/kine/CRUDrutinas/elegirEjercicio.html", en_rutina=en_rutina, ejercicios=catalogo,
-                           q=q, categoria=categoria or "", hay_filtros=bool(texto or categoria),
-                           categorias=dict(CATEGORIAS_EJERCICIO),
-                           opciones_categoria=[{"valor": k, "etiqueta": v} for k, v in CATEGORIAS_EJERCICIO],
-                           rutina=rutina, paciente=repo.get_paciente(id_paciente),
-                           url_ficha=url_ficha(id_paciente, "rutinas")), status
+    paciente = repo.get_paciente(id_paciente)
+    # De cada ejercicio solo lo que muestra la pantalla.
+    en_rutina = [{"id": i["id"], "ejercicio": {k: (i.get("ejercicio") or {}).get(k) for k in ("nombre", "tipo", "tipo_evaluacion")}}
+                 for i in en_rutina]
+    catalogo = [{k: e.get(k) for k in ("id", "nombre", "tipo", "grupo_muscular")} for e in catalogo]
+    return pagina("RutinaEjercicios", "Ejercicios de la rutina", css=["css/paciente.css"], en_rutina=en_rutina, ejercicios=catalogo,
+                  q=q, categoria=categoria or "", hay_filtros=bool(texto or categoria),
+                  categorias=dict(CATEGORIAS_EJERCICIO),
+                  opciones_categoria=[{"valor": k, "etiqueta": v} for k, v in CATEGORIAS_EJERCICIO],
+                  rutina={"id": rutina["id"], "titulo": rutina.get("titulo")},
+                  paciente={"nombre_completo": paciente.get("nombre_completo")},
+                  url_ficha=url_ficha(id_paciente, "rutinas")), status
 
 
 @bp.route("/seleccionar_ejercicio/<int:id_rutina>", methods=["GET"])
@@ -217,7 +225,9 @@ def evaluar(id_rutina, id_item):
     token = evaluacion.emitir(
         current_app.secret_key, usuario=current_user.id, paciente=paciente["id_paciente"], rutina=id_rutina,
         item=id_item, ejercicio=ejercicio["id"], tipo=tipo)
-    contexto = {"paciente": paciente, "rutina": rutina, "ejercicio": ejercicio, "tipo": tipo,
+    contexto = {"paciente": {"id_paciente": paciente["id_paciente"], "nombre_completo": paciente.get("nombre_completo")},
+                "rutina": {"titulo": rutina.get("titulo")}, "ejercicio": {"nombre": ejercicio.get("nombre")}, "tipo": tipo,
                 "tipo_nombre": dict(EJERCICIOS_CAMARA)[tipo],
                 "url_rutina": url_for("rutinas.seleccionar_ejercicio", id_rutina=id_rutina)}
-    return render_template("views/kine/cam.html", contexto=contexto, token=token, frases=frases_guia.para_el_navegador())
+    return pagina("EvaluacionKine", f"Evaluar: {ejercicio.get('nombre')}", css=["css/camara.css"], scripts=SCRIPTS_CAMARA,
+                  contexto=contexto, token=token, frases=frases_guia.para_el_navegador(), videos=videos_de_ayuda())
