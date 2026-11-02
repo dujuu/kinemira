@@ -22,6 +22,13 @@ EJERCICIOS_CAMARA = (
     ("pushup", "Flexión de brazos"),
     ("sit_to_stand", "Sentarse y pararse (sit-to-stand)"),
     ("knee_extension", "Extensión de rodilla sentado"),
+    # Ejercicios de Otago medidos con un perfil de app/vision_perfiles.py (umbrales SIN CALIBRAR: docs/calibracion_otago.md).
+    ("ankle_pump", "Movimientos del tobillo (sentado)"),
+    ("knee_flexion", "Flexión de rodilla de pie (posterior del muslo)"),
+    ("heel_raise", "Elevaciones de talón (sobre las puntas)"),
+    ("toe_raise", "Levantar las puntillas (apoyado en los talones)"),
+    ("knee_bend", "Flexión de rodillas (a medio camino)"),
+    ("hip_abduction", "Elevación lateral de la pierna (cadera)"),
 )
 # Objetivos de una capsula (los de la rutina mas el equilibrio, que es el fin del Programa Otago).
 OBJETIVOS_CAPSULA = OBJETIVOS_RUTINA + (("equilibrio", "Mejorar el equilibrio y prevenir caídas"),)

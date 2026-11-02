@@ -8,7 +8,12 @@
   },
   "direccion": {
     "subir": "Sube.",
-    "bajar": "Baja."
+    "bajar": "Baja.",
+    "levantar": "Levanta la pierna hacia el lado.",
+    "doblar": "Dobla la rodilla.",
+    "estirar": "Estira la pierna.",
+    "apuntar": "Apunta el pie hacia abajo.",
+    "volver": "Vuelve el pie a su sitio."
   },
   "refuerzo": [
     "¡Muy bien!",

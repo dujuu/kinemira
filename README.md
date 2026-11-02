@@ -93,6 +93,7 @@ navegador ── HTTPS ──► Flask (blueprints) ──► formularios (WTFor
 | `docs/validacion_alertas.md` | Cómo validar las alertas de calidad con repeticiones mal hechas (HU-33) |
 | `docs/registro_cambios.md` | Bitácora de cada cambio, con su verificación |
 | `docs/trabajo_futuro.md` | Lo que queda fuera y por qué |
+| `docs/calibracion_otago.md` | Qué ejercicios de Otago mide la cámara, sus parámetros (sin calibrar), qué no se mide y por qué, y cómo calibrar con personas |
 | `docs/manual/` | Manuales de la persona mayor y del kinesiólogo (las capturas se regeneran con `scripts/capturar_manual.py`) |
 | `docs/pruebas_usuarios/` | Protocolo de las pruebas con personas mayores y el kinesiólogo, y cómo resumir sus resultados (HU-34) |
 | `docs/informe_final/` | Informe final y plantilla de la carta de aprobación del cliente |

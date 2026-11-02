@@ -123,3 +123,21 @@ def test_los_ejercicios_de_otago_evaluables_por_camara_quedaron_asociados_a_su_m
     nombres = "(Sentarse y pararse,Fortalecimiento del frente de la rodilla)"
     filas = {e["nombre"]: e["tipo_evaluacion"] for e in api("GET", f"Ejercicios?nombre=in.{nombres}").json()}
     assert filas == {"Sentarse y pararse": "sit_to_stand", "Fortalecimiento del frente de la rodilla": "knee_extension"}
+
+
+def test_los_ejercicios_de_otago_con_perfil_de_camara_quedaron_asociados_a_su_movimiento():
+    """Migración 20261029100000: cada perfil de app/vision_perfiles.py está en su ejercicio de la biblioteca."""
+    from app import vision_perfiles as VP
+    nombres = "(" + ",".join(p.nombre for p in VP.PERFILES.values()) + ")"
+    filas = {e["nombre"]: e["tipo_evaluacion"] for e in api("GET", f"Ejercicios?nombre=in.{nombres}").json()}
+    assert filas == {p.nombre: p.clave for p in VP.PERFILES.values()}
+
+
+def test_la_base_admite_cada_movimiento_del_motor_y_ninguno_mas(escenario):
+    """La restricción de la columna y EJERCICIOS_VALIDOS (sin la de depuración) tienen la misma lista."""
+    from app.functions import EJERCICIOS_VALIDOS
+    for clave in (c for c in EJERCICIOS_VALIDOS if c != "dibujar_articulaciones"):
+        r = api("PATCH", f"Ejercicios?id=eq.{escenario['ejercicio']}", json={"tipo_evaluacion": clave})
+        assert r.status_code == 200, (clave, r.text)
+    assert api("PATCH", f"Ejercicios?id=eq.{escenario['ejercicio']}", json={"tipo_evaluacion": "dibujar_articulaciones"}).status_code == 400
+    api("PATCH", f"Ejercicios?id=eq.{escenario['ejercicio']}", json={"tipo_evaluacion": None})

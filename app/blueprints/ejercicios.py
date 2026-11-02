@@ -6,6 +6,7 @@ from flask import Blueprint, abort, flash, redirect, render_template, request, u
 from flask_login import current_user, login_required
 
 from app import forms
+from app import vision_perfiles as VP
 from app.auth import roles_required
 from app.constants import (CATEGORIAS_EJERCICIO, EJERCICIOS_CAMARA, MSG_GUARDADO_ERROR, MSG_REVISA,
                            UNIDADES_DOSIS)
@@ -52,6 +53,10 @@ def _contexto_incompatibilidades(repo, id_ejercicio):
         return {"limitaciones": [], "marcadas": {}}
 
 
+# Movimientos de la cámara con umbrales ya calibrados con personas (docs/calibracion_otago.md); hoy ninguno.
+CALIBRADOS = frozenset(p.clave for p in VP.PERFILES.values() if p.calibrado)
+
+
 def _render_listado(valores=None, errores=None, status=200):
     q = (request.args.get("q") or "").strip()[:100]
     categoria = request.args.get("categoria") or ""
@@ -64,7 +69,7 @@ def _render_listado(valores=None, errores=None, status=200):
         flash("No pudimos cargar los ejercicios. Intenta de nuevo.", "danger")
     return render_template("views/admin/CRUDejercicios/listarEjercicios.html", ejercicios=ejercicios,
                            q=q, categoria=tipo or "", hay_filtros=bool(texto or tipo),
-                           categorias=dict(CATEGORIAS_EJERCICIO),
+                           categorias=dict(CATEGORIAS_EJERCICIO), calibrados=CALIBRADOS,
                            **_contexto_form(valores or dict(_VALORES_VACIOS), errores or {})), status
 
 

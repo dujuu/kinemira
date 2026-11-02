@@ -35,6 +35,7 @@ import mediapipe as mp
 from mediapipe.tasks import python as mp_python
 from mediapipe.tasks.python import vision as mp_vision
 
+from app import vision_perfiles as VP
 from app.vision_filters import LandmarkSmoother
 
 _MODEL_PATH = os.path.join(os.path.dirname(__file__), "models", "pose_landmarker_lite.task")
@@ -51,7 +52,9 @@ POSE_CONNECTIONS = [
     (24, 26), (26, 28), (28, 30), (30, 32), (28, 32),
 ]
 
-EJERCICIOS_VALIDOS = ("squat", "pushup", "sit_to_stand", "knee_extension", "dibujar_articulaciones")
+# Los cuatro primeros tienen procesador propio; los de `VP.PERFILES` (ejercicios de Otago, ver app/vision_perfiles.py) comparten uno
+# genérico que se parametriza con una fila de esa tabla.
+EJERCICIOS_VALIDOS = ("squat", "pushup", "sit_to_stand", "knee_extension", *VP.PERFILES, "dibujar_articulaciones")
 
 # APORTE DE VISIÓN COMPUTACIONAL (L3 del diagnóstico): el código original
 # calculaba el ángulo de cada lado del cuerpo por separado pero solo usaba
@@ -244,6 +247,11 @@ _LANDMARKS_REQUERIDOS = {
     # extensión de rodilla: no necesita hombros, solo cadera-rodilla-tobillo
     "knee_extension": [(23, 24), (25, 26), (27, 28)],
 }
+# Los perfiles de Otago (app/vision_perfiles.py) se registran en las mismas tablas.
+for _p in VP.PERFILES.values():
+    _ANGULO_PRINCIPAL_KEY[_p.clave] = "angulo_principal"
+    _POSTURA_VALIDA_FN[_p.clave] = _p.en_reposo
+    _LANDMARKS_REQUERIDOS[_p.clave] = _p.puntos_requeridos
 # Mensajes para la UI según el estado de sesión (se muestran al kinesiólogo).
 _MENSAJES_UI = {
     ESTADO_SIN_PERSONA: "No se detecta a nadie en cuadro",
@@ -1107,12 +1115,67 @@ def _procesar_knee_extension(frame, landmarks, width, height, estado, timestamp_
     }
 
 
+def _crear_procesador_perfil(perfil):
+    """Procesador de un ejercicio descrito por un `VP.Perfil` (ver app/vision_perfiles.py): mide el valor del perfil en cada cuadro y
+    cuenta una repetición cuando va del reposo a la llegada y vuelve. Misma interfaz y mismas señales que los procesadores propios
+    (calidad L2, `direccion_sugerida`, `count`), y la misma máquina de dos banderas (`flexionada` = reposo confirmado,
+    `extendida` = llegada alcanzada) que `_procesar_knee_extension`, así que `EjercicioSession._reset_transiente` la reinicia igual.
+
+    Es UNILATERAL por diseño (se sigue el lado que corresponde a `perfil.agregacion`) y no calcula asimetría ni errores de forma:
+    ningún ejercicio de esta tabla los define todavía."""
+    def procesar(frame, landmarks, width, height, estado, timestamp_ms, contar=True):
+        puntos = [VP.puntos_visibles_de_lado(perfil, landmarks, i, width, height) for i in (0, 1)]
+        valor, por_lado = VP.evaluar(perfil, puntos)
+        if valor is None:      # no se ve ningún lado: no hay nada que medir ni contar en este cuadro
+            return {"angulo_principal": None, perfil.clave_info: None, "count": estado["count"], "direccion_sugerida": None,
+                    "repeticion_incompleta": estado.get("_ultima_repeticion_incompleta", False), "movimiento_brusco": False}
+
+        velocidad_angular = _actualizar_calidad(estado, valor, timestamp_ms)
+        movimiento_brusco = abs(velocidad_angular) > VELOCIDAD_ANGULAR_MAXIMA_GRADOS_SEG
+
+        for a, b in perfil.segmentos():     # los segmentos del ejercicio, solo donde se ven los dos extremos
+            if landmarks[a].visibility >= VISIBILIDAD_MINIMA and landmarks[b].visibility >= VISIBILIDAD_MINIMA:
+                cv.line(frame, (int(landmarks[a].x * width), int(landmarks[a].y * height)),
+                        (int(landmarks[b].x * width), int(landmarks[b].y * height)), (255, 0, 0), 5)
+
+        if contar:
+            if perfil.en_reposo(valor):
+                estado["flexionada"] = True
+            if estado.get("flexionada") and not estado.get("extendida") and perfil.en_llegada(valor):
+                estado["extendida"] = True
+            if estado.get("extendida") and estado.get("flexionada") and perfil.en_reposo(valor):
+                estado["count"] += 1
+                estado["flexionada"] = False
+                estado["extendida"] = False
+                _finalizar_repeticion_calidad(estado, valor, perfil.rango_minimo)
+
+        direccion_sugerida = (
+            _direccion_sugerida(estado.get("flexionada", False), estado.get("extendida", False), perfil.cue_llegada, perfil.cue_reposo)
+            if contar else None
+        )
+        return {
+            "angulo_principal": round(valor, 1),
+            perfil.clave_info: round(valor, 1),
+            "valor_lado_a": None if por_lado[0] is None else round(por_lado[0], 1),
+            "valor_lado_b": None if por_lado[1] is None else round(por_lado[1], 1),
+            "velocidad_angular": round(velocidad_angular, 1),
+            "movimiento_brusco": movimiento_brusco,
+            "rango_movimiento": round(estado.get("_ultimo_rango_movimiento", 0.0), 1),
+            "repeticion_incompleta": estado.get("_ultima_repeticion_incompleta", False),
+            "direccion_sugerida": direccion_sugerida,
+            "calibrado": perfil.calibrado,
+            "count": estado["count"],
+        }
+    return procesar
+
+
 _PROCESADORES = {
     "squat": _procesar_squat,
     "pushup": _procesar_pushup,
     "sit_to_stand": _procesar_sit_to_stand,
     "knee_extension": _procesar_knee_extension,
     "dibujar_articulaciones": _procesar_dibujar_articulaciones,
+    **{_p.clave: _crear_procesador_perfil(_p) for _p in VP.PERFILES.values()},
 }
 
 
@@ -1146,7 +1209,7 @@ class EjercicioSession:
         # APORTE DE CV (L5 + L6): máquina de estados de sesión. Solo aplica a
         # ejercicios que cuentan repeticiones; el modo de depuración
         # (dibujar_articulaciones) no valida postura ni gatea nada.
-        self._cuenta_reps = tipo_ejercicio in ("squat", "pushup", "sit_to_stand", "knee_extension")
+        self._cuenta_reps = tipo_ejercicio in ("squat", "pushup", "sit_to_stand", "knee_extension") or tipo_ejercicio in VP.PERFILES
         self.estado_sesion = ESTADO_SIN_PERSONA
         self._frames_postura_ok = 0        # frames seguidos en postura inicial válida (L6)
         self._frames_sin_persona = 0       # frames seguidos sin detectar a nadie (L5)
