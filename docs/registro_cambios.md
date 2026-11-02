@@ -1089,3 +1089,28 @@ el cliente. Ahora la evaluación nace de un ejercicio de la rutina y el servidor
   rol asignable, solo administrador; el listado de prueba se reemplazó); queda trazada a la historia con sus pruebas (`test_usuarios.py`,
   `test_integracion_app_rls.py`). No se escribió código nuevo.
 - **Pruebas:** reglas puras de la adherencia (24 con las pantallas), el reporte (19), la función SQL y la app real bajo las políticas de fila.
+
+## [2026-10-28] Sprint 6 — rediseño de las pantallas de la persona mayor
+- **Qué cambió:** papel cálido en lugar de blanco, tarjetas con relieve, un icono grande por pantalla, puntos de avance, cuenta regresiva en círculo
+  y la fuente Atkinson Hyperlegible (diseñada para baja visión), alojada en `app/static/fonts/atkinson/` con su licencia. La pantalla con cámara dibuja
+  un esqueleto simple sobre la imagen (`js/paciente/esqueleto.js`), verde, ámbar o azul según el estado, sin ángulos ni alertas técnicas.
+  Todo con tokens `--px-*`; el contraste de 7:1 sigue verificado por las pruebas y axe-core en Chrome real.
+- **Arreglo:** «Cerrar sesión» y «Mi perfil» de la barra apuntaban a rutas inexistentes (`safe_url('logout')`, `safe_url('perfil')`) y caían en `#`.
+  Ahora usan `auth.logout` y `perfil.ver`; una prueba de regresión recorre la barra del kinesiólogo y del administrador.
+
+## [2026-10-28] Sprint 6 — HU-34 y HU-35: pruebas con usuarios y manuales
+- **HU-35, manuales:** `docs/manual/manual_persona_mayor.md` (para la persona y su acompañante, en lenguaje simple) y `manual_kinesiologo.md`
+  (con un anexo para el administrador). Las capturas salen de la aplicación real con datos de ejemplo que se borran
+  (`scripts/capturar_manual.py`): si una pantalla cambia, se vuelve a correr y el manual no queda con una imagen vieja. Se regeneraron
+  después del rediseño. **[PENDIENTE: nombre y teléfono del kinesiólogo, los entrega el Hogar de Cristo.]**
+- **HU-34, pruebas con usuarios:** `docs/pruebas_usuarios/` con el protocolo, el consentimiento (borrador), la pauta del kinesiólogo y las planillas
+  `resultados.csv` y `hallazgos.csv` **vacías a propósito**. `scripts/resumir_pruebas.py` aplica los criterios C1–C5 sin interpretar y dice
+  «No evaluable» si faltan datos. **El supuesto de que el refuerzo positivo sostiene la adherencia no se puede evaluar con una sola sesión**: pide
+  un piloto de dos semanas. **[PENDIENTE: agendar a ≥ 3 personas mayores y al kinesiólogo, y firmar los consentimientos; nada de esto se probó aún con personas.]**
+
+## [2026-11-02] Cierre del código del Sprint 6
+- **Pruebas que dependían de la hora:** tres pruebas de adherencia y del reporte fallaban si corrían entre las 00:00 y la 01:00 (hora de Chile),
+  porque fechaban la actividad como «ahora − N días − 1 h», que cae el día anterior. Ahora la fechan a mediodía. No era un defecto de la aplicación.
+- **Verificación final** (contra Postgres local con las 20 migraciones): 1250 pruebas de la aplicación pasan, 1 se omite y 4 son fallos conocidos
+  marcados `xfail`; 97 de JavaScript pasan; 15 del motor de visión sobre videos reales pasan; `ruff` limpio. Las 16 pruebas de navegador
+  (`E2E=1`) no se repitieron hoy.

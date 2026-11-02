@@ -1,6 +1,6 @@
 """HU-24: adherencia (sesiones esperadas contra hechas) y aviso de abandono. Reglas puras y pantallas del kinesiologo."""
 
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, time, timedelta
 
 import pytest
 
@@ -117,7 +117,8 @@ def test_para_la_lista_distingue_los_cinco_estados():
 
 # ------------------------------------------------------------------------------------------- pantallas
 def serie_hecha(fake_db, dias_atras):
-    fin = datetime.now(timezone.utc) - timedelta(days=dias_atras, hours=1)
+    # Al mediodia de ese dia (hora de Chile): «ahora - N dias - 1 h» cae en el dia anterior si la prueba corre pasada la medianoche.
+    fin = datetime.combine(formato.hoy() - timedelta(days=dias_atras), time(12, 0), tzinfo=formato.ZONA)
     fake_db.rows("Registros").append({
         "id": 900 + len(fake_db.rows("Registros")), "fk_id_paciente": 1, "fk_id_ejercicio": 9, "medicion": "camara",
         "repeticiones": 8, "finalizado_en": fin.isoformat(), "iniciado_en": fin.isoformat(), "detalle": {}})

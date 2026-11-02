@@ -45,8 +45,8 @@ Las obligatorias y las opcionales con su significado están comentadas en `.env.
 
 ```bash
 pip install -r requirements-dev.txt
-pytest -m "not vision and not e2e"   # ~1000 pruebas de la aplicación, sin base real ni navegador (segundos)
-node --test tests/js                 # JavaScript sin navegador (también corre dentro de pytest)
+pytest -m "not vision and not e2e"   # ~1250 pruebas de la aplicación (con la base local arriba; sin ella se omiten las de integración)
+node --test tests/js/*.test.js       # JavaScript sin navegador (también corre dentro de pytest; Node 26 no acepta la carpeta sola)
 pytest -m vision                     # el motor sobre videos reales (~1 min)
 
 # Contra Postgres real (RLS, funciones SQL, la app bajo las políticas): con `supabase start` y estas variables
@@ -93,3 +93,6 @@ navegador ── HTTPS ──► Flask (blueprints) ──► formularios (WTFor
 | `docs/validacion_alertas.md` | Cómo validar las alertas de calidad con repeticiones mal hechas (HU-33) |
 | `docs/registro_cambios.md` | Bitácora de cada cambio, con su verificación |
 | `docs/trabajo_futuro.md` | Lo que queda fuera y por qué |
+| `docs/manual/` | Manuales de la persona mayor y del kinesiólogo (las capturas se regeneran con `scripts/capturar_manual.py`) |
+| `docs/pruebas_usuarios/` | Protocolo de las pruebas con personas mayores y el kinesiólogo, y cómo resumir sus resultados (HU-34) |
+| `docs/informe_final/` | Informe final y plantilla de la carta de aprobación del cliente |

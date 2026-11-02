@@ -35,7 +35,7 @@ Verá su nombre y el mensaje **«Toca el botón para empezar»**. Toque **«Entr
 
 Aquí aparece la lista de ejercicios de hoy. El que está en azul es el que le toca ahora.
 
-- Toque **«Empezar»** para hacer el primero.
+- Toque **«Empezar»** para hacer el primero. Si ya hizo alguno hoy y vuelve más tarde, el botón dice **«Seguir»** y la lista marca con una palomita lo que ya hizo.
 - Toque **«Salir»** si prefiere dejarlo para después. Lo que ya hizo queda guardado.
 
 ## 4. Hacer un ejercicio
