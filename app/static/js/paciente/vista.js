@@ -112,6 +112,12 @@
       this._tRefuerzo = setTimeout(() => { el.hidden = true; }, 8000);
     }
 
+    // HU-28: la conexion de casa no da para mas; se avisa en simple, sin cortar nada.
+    alConexion(lenta) {
+      const el = this._q("[data-campo=conexion]");
+      if (el) el.hidden = !lenta;
+    }
+
     error(texto) {
       const el = this._q("[data-campo=error]");
       if (!el) return;

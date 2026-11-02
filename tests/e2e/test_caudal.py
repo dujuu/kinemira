@@ -5,7 +5,8 @@ falsa y el servidor real. El enlace de casa se emula con Toxiproxy (contenedor D
 el navegador y el servidor: limita la subida y agrega latencia, y funciona con WebSocket
 (la emulación de red de Chrome no).
 
-Escribe ``docs/caudal/<perfil>.json`` con las muestras; ``scripts/analizar_caudal.py`` las resume.
+Escribe ``docs/caudal/<perfil>.json`` con las muestras; ``scripts/analizar_caudal.py`` las resume. Las de antes de HU-28
+(un cuadro a la vez, calidad fija) quedaron en ``docs/caudal/antes_hu28/`` para comparar.
 Se activa con E2E=1 y CAUDAL=1 (tarda ~15 s por perfil).
 """
 
@@ -21,7 +22,7 @@ import pytest
 
 from tests.e2e.conftest import RAIZ
 
-SEGUNDOS = 12
+SEGUNDOS = 30            # la adaptacion (HU-28) reajusta cada 2 s: necesita tiempo para asentarse
 SALIDA = os.path.join(RAIZ, "docs", "caudal")
 API = "http://127.0.0.1:8474"
 # nombre -> (subida en KB/s, latencia en ms por sentido); None = sin límite
@@ -84,6 +85,8 @@ def test_medir_perfil(perfil, toxiproxy, chrome, servidor, evaluacion):
     pagina.click("#botonIniciar")
     pagina.wait_for_timeout(SEGUNDOS * 1000)
     muestras = pagina.evaluate("window.__medicion")
+    repeticiones = int(pagina.text_content("#contadorTexto") or 0)
+    calidad = pagina.evaluate("window.__calidadJpeg")
     pagina.close()
     contexto.close()
 
@@ -91,4 +94,4 @@ def test_medir_perfil(perfil, toxiproxy, chrome, servidor, evaluacion):
     os.makedirs(SALIDA, exist_ok=True)
     with open(os.path.join(SALIDA, f"{perfil}.json"), "w") as f:
         json.dump({"perfil": perfil, "subida_kb_s": PERFILES[perfil][0], "latencia_ms": PERFILES[perfil][1],
-                   "segundos": SEGUNDOS, "muestras": muestras}, f)
+                   "segundos": SEGUNDOS, "repeticiones": repeticiones, "calidad_final": calidad, "muestras": muestras}, f)

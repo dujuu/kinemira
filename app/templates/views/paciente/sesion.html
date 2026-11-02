@@ -43,6 +43,7 @@
       <canvas id="px-captura" hidden></canvas>
       <p class="px-numero px-centro" data-campo="conteo" aria-live="off"></p>
       <p class="px-grande px-centro" data-campo="estado-camara" aria-live="polite"></p>
+      <p class="px-mensaje px-mensaje--aviso px-centro" data-campo="conexion" role="status" hidden>Tu conexión está lenta. Puede que el conteo se retrase un poco; sigue con calma.</p>
     </div>
     <div data-bloque="tiempo" hidden>
       <p class="px-numero px-centro" data-campo="segundos-tiempo" aria-live="off"></p>
@@ -84,6 +85,7 @@
 
 {% block scripts %}
 <script src="{{ url_for('static', filename='js/socket.io.min.js') }}"></script>
+<script src="{{ url_for('static', filename='js/nucleo/adaptacion.js') }}"></script>
 <script src="{{ url_for('static', filename='js/nucleo/transporte.js') }}"></script>
 <script src="{{ url_for('static', filename='js/nucleo/voz.js') }}"></script>
 <script src="{{ url_for('static', filename='js/guia/interprete.js') }}"></script>

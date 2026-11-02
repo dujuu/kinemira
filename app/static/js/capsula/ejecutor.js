@@ -50,6 +50,7 @@
         this.transporte.hooks = this.transporte.hooks || {};
         Object.assign(this.transporte.hooks, {
           onFrame: (datos) => this._alCuadro(datos),
+          onConexionLenta: (lenta) => { if (this.vista.alConexion) this.vista.alConexion(lenta); },
           onCamaraPerdida: () => this._camaraNoDisponible(),
           onErrorSesion: () => this._camaraNoDisponible(),
         });
