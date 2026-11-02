@@ -979,3 +979,58 @@ el cliente. Ahora la evaluación nace de un ejercicio de la rutina y el servidor
   navegador» (Chromium, Supabase y cámara falsa): también corre las pruebas de HU-04 y de las cápsulas.
 - **Hallazgo de axe:** el texto atenuado sobre el fondo azul del ejercicio actual no cumplía el contraste; corregido.
 - **Prueba con una persona mayor real:** pauta en `docs/pauta_prueba_persona_mayor.md`. **[PENDIENTE: realizarla.]**
+
+## [2026-10-25] Sprint 4 — seguridad: HU-29, HT-09 y HU-30 (HU-36 descartada)
+- **HU-29, contraseñas derivadas:** el ingreso ya no acepta texto plano. El costo de scrypt es configurable
+  (`PASSWORD_SCRYPT_N/R/P`; por defecto el mínimo de OWASP: N=2^17, r=8, p=1, 128 MiB y ~0,3 s por verificación) y un valor
+  guardado con otro costo se actualiza solo al ingresar. `flask --app app migrar-contrasenas [--simular]` deriva las claves
+  heredadas del prototipo y obliga a cambiarlas en el próximo ingreso (no hay que inventar ni comunicar contraseñas nuevas;
+  no imprime ninguna clave). La base lo exige: restricción `usuarios_password_derivada` (creada `NOT VALID` hasta migrar las
+  existentes; después `alter table "Usuarios" validate constraint usuarios_password_derivada`). El `seed.sql` trae hashes.
+- **HT-09, canal de cámara:** el visitante anónimo ni logra conectarse; con `URL_PUBLICA` el canal acepta solo ese dominio
+  (más los de `ALLOWED_ORIGINS`); un mensaje que no son bytes o pasa de 2 MiB se descarta y cada conexión tiene un tope de
+  cuadros por segundo (`LIMITE_CUADROS`, por defecto 60; el navegador manda ~20) con la biblioteca `limits`, la misma de
+  Flask-Limiter. Prueba con el apretón de manos real de Engine.IO (origen ajeno rechazado). Los límites de ingreso por
+  usuario y por IP ya existían; gitleaks revisa el historial (los dos valores de relleno de prueba que marcó quedaron
+  registrados en `.gitleaksignore` y ya no tienen forma de secreto).
+- **HU-30, acceso por fila:** el servidor firma por petición un JWT de 2 minutos con la identidad (`uid`, `rol`, `pid`) y
+  PostgREST aplica las políticas de `20261025110000_rls_por_rol.sql`: la persona mayor solo ve su ficha, su historial y su
+  cápsula asignada; el kinesiólogo, sus pacientes y sus cápsulas (privadas); el administrador, las cuentas, la biblioteca,
+  la auditoría y la ficha de todo paciente, pero no las cápsulas. **Nadie con identidad de usuario puede leer la
+  contraseña** (permiso por columna). Sin identidad la consulta va como `anon`, sin ningún permiso. La clave de servicio
+  queda solo para el ingreso, el código de la persona mayor, la auditoría, las decisiones de acceso (para que un paciente
+  ajeno siga respondiendo 403) y lo que el servidor guarda tras verificar un token firmado: está a la vista con
+  `como_servicio()` en `grep`. Configuración nueva obligatoria: `SUPABASE_ANON_KEY` y `SUPABASE_JWT_SECRET`.
+- **Pruebas:** 36 de aislamiento contra Postgres real con JWT firmados como los firma el servidor (cada rol contra cada
+  tabla, JWT vencido o con otra clave, la contraseña ilegible, las funciones de cápsula), 5 recorridos de la aplicación
+  REAL bajo esas políticas y el recorrido completo en Chrome. Hallazgo al escribirlas: con `INSERT ... RETURNING` una
+  política que consulta la propia tabla no ve la fila recién creada; las de Pacientes y Cápsulas se evalúan por columnas.
+- **HU-36, segundo factor: descartada por decisión de Juan (22/10/2026).** RFN-2 del documento de requisitos pedía segundo
+  factor para las cuentas clínicas; queda como riesgo aceptado, compensado con scrypt, límites de intentos, sesión de 8 h,
+  auditoría y ahora políticas de fila. **[PENDIENTE: avisar al cliente y reflejarlo en el documento de requisitos.]**
+
+## [2026-10-25] Sprint 4 — guía de la sesión: HU-18, HU-19, HU-20, HU-21 y HU-22
+- **Arquitectura (sin bibliotecas nuevas; la voz es la nativa del navegador):** `nucleo/voz.js` (cola con prioridad: el número
+  de la repetición corta lo que se esté diciendo, cada mensaje caduca, uno nuevo de su clase reemplaza al viejo y se
+  descarta lo que llegó tarde; voz en español de Chile y si no latinoamericana; velocidad 0,9; si no hay voz, nada falla),
+  `guia/interprete.js` (puro: convierte lo que el motor informa en ~20 cuadros por segundo en pocos eventos) y `guia/guia.js`
+  (frases + voz + pantalla). Las frases viven en `app/static/datos/frases_guia.json`, una sola fuente para el servidor y
+  el navegador. El motor de visión no se tocó.
+- **HU-18/HU-20:** anuncia la repetición y el cambio de dirección una vez; una sola corrección a la vez, la más importante
+  (movimiento brusco, tronco, alineación, simetría), que solo aparece si la falla se sostiene 0,5 s, se mantiene 3 s antes de
+  cambiar o borrarse y no parpadea cuando el valor oscila alrededor del umbral. Todo lo que se dice también queda escrito.
+- **HU-19:** una repetición sin ninguna alerta del motor merece refuerzo, una de cada tres seguidas y con frases que rotan; con
+  alertas no se felicita. Al terminar un ejercicio el servidor compara con el último día anterior en que lo hizo y
+  devuelve la frase en la misma respuesta que confirma que guardó (`services/progreso.py`). Nunca dice «menos que la vez
+  pasada»: bajar un día es normal; entonces reconoce que cumplió. Solo compara cosas medidas igual (repeticiones con cámara
+  o segundos); lo declarado no tiene número.
+- **HU-21:** `/mi/resumen`, página completa del servidor sin script: ejercicios hechos, cuánto de cada uno, comparación simple
+  con la vez anterior y mensaje de cierre; sin ángulos ni palabras técnicas, pensada para que la entienda un familiar.
+- **HU-22:** la voz se activa por paciente en su ficha (`Pacientes.guia_por_voz`, migración `20261025120000`); en la sesión
+  supervisada hay un interruptor que cambia en vivo, sin reiniciar ni perder el contador, y queda guardado. La cámara libre
+  recuerda la preferencia en el navegador del box. La persona mayor no tiene botón de silencio (regla de dos acciones).
+- **Pruebas:** 77 de JavaScript sin navegador (cola de voz, intérprete con oscilaciones y destellos, guía, ejecutor), pruebas
+  de servidor del progreso, el resumen y la preferencia, y en Chrome real con una voz falsa que anota lo dicho: dice el 1 y
+  el 2 sin encimarse, el resumen pasa axe-core, el interruptor guarda y la cámara libre lo recuerda.
+- **[PENDIENTE: validar las frases con el kinesiólogo y probar la voz en el equipo real de una casa (necesita una voz en
+  español instalada).]**

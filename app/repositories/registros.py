@@ -43,6 +43,24 @@ class RegistrosMixin:
                      .range(offset, offset + limite - 1).execute())
         return _filas(respuesta), getattr(respuesta, "count", None) or 0
 
+    def get_registro_anterior(self, id_paciente, id_ejercicio, medicion, antes_de):
+        """La serie mas reciente de ese ejercicio y esa forma de medir, anterior al instante ISO ``antes_de``."""
+        consulta = (self._tabla("Registros").select("*").eq("fk_id_paciente", id_paciente)
+                    .eq("fk_id_ejercicio", id_ejercicio).lt("finalizado_en", antes_de))
+        if medicion == "camara":
+            consulta = consulta.or_("medicion.eq.camara,medicion.is.null")      # lo anterior a las capsulas no traia la columna
+        else:
+            consulta = consulta.eq("medicion", medicion)
+        return _primera(consulta.order("finalizado_en", desc=True).limit(1).execute())
+
+    def listar_registros_previos(self, id_paciente, ids_ejercicio, antes_de, limite=300):
+        """Series de esos ejercicios anteriores al instante ISO ``antes_de`` (para comparar con la vez pasada)."""
+        if not ids_ejercicio:
+            return []
+        return _filas(self._tabla("Registros").select("*").eq("fk_id_paciente", id_paciente)
+                      .in_("fk_id_ejercicio", list(ids_ejercicio)).lt("finalizado_en", antes_de)
+                      .order("finalizado_en", desc=True).limit(limite).execute())
+
     def listar_registros_de_capsula_entre(self, id_paciente, id_capsula, desde, hasta):
         """Series guardadas de una capsula entre dos instantes ISO (``hasta`` excluido); sirve para saber que hizo hoy."""
         return _filas(self._tabla("Registros").select("*").eq("fk_id_paciente", id_paciente)

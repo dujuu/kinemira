@@ -10,6 +10,7 @@ from flask import Blueprint, render_template
 from flask_login import login_required
 
 from app.auth import roles_required
+from app.services import frases_guia
 
 bp = Blueprint("vision", __name__)
 
@@ -18,4 +19,4 @@ bp = Blueprint("vision", __name__)
 @login_required
 @roles_required("Administrador", "Kinesiologo")      # modo libre del profesional; la persona mayor tiene su propia pantalla
 def camara():
-    return render_template("views/kine/cam.html", contexto=None, token=None)
+    return render_template("views/kine/cam.html", contexto=None, token=None, frases=frases_guia.para_el_navegador())

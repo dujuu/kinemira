@@ -29,17 +29,29 @@ def _solo_permitidos(datos, permitidos):
 
 
 class RepositorioBase:
-    """Acceso a datos con cliente de Supabase inyectable."""
+    """Acceso a datos con cliente de Supabase inyectable.
+
+    Sin cliente inyectado (produccion) cada peticion consulta con la identidad de quien la hace y la base aplica sus
+    politicas de fila (HU-30; ver repositories/identidad.py). ``como_servicio()`` devuelve el repositorio con la clave de
+    servicio, que las omite: se usa a proposito y solo donde se documenta en docs/seguridad_controles.md.
+    """
 
     def __init__(self, cliente=None):
         self._cliente = cliente
 
     @property
     def cliente(self):
-        if self._cliente is None:
-            from app import supabase
-            self._cliente = supabase
-        return self._cliente
+        if self._cliente is not None:
+            return self._cliente
+        from app.repositories.identidad import cliente_de_la_peticion
+        return cliente_de_la_peticion()
+
+    def como_servicio(self):
+        """Repositorio con la clave de servicio. Con un cliente inyectado (pruebas) es el mismo repositorio."""
+        if self._cliente is not None:
+            return self
+        from app import supabase
+        return type(self)(supabase)
 
     def _tabla(self, nombre):
         return self.cliente.table(nombre)

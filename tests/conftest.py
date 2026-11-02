@@ -19,7 +19,11 @@ if RAIZ not in sys.path:
 
 # Configuracion de prueba: los tests no leen el .env real ni tocan Supabase.
 os.environ.setdefault("FLASK_SECRET_KEY", "clave-de-prueba-no-usar-en-produccion-0123456789")
+os.environ.setdefault("PASSWORD_SCRYPT_N", "1024")   # costo minimo: los tests hashean mucho (el real es 2^17; ver test_costo_scrypt)
 os.environ.setdefault("SUPABASE_URL", "http://127.0.0.1:54321")
+# HU-30: valores de relleno; las pruebas usan un repositorio falso, y las de integracion reciben los reales (SUPABASE_TEST_*).
+os.environ.setdefault("SUPABASE_ANON_KEY", "anon-de-prueba-no-usar")
+os.environ.setdefault("SUPABASE_JWT_SECRET", "prueba" * 7)
 os.environ.setdefault(
     "SUPABASE_SERVICE_ROLE_KEY",
     "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoic2VydmljZV9yb2xlIn0.prueba",

@@ -1,0 +1,39 @@
+{
+  "_nota": "PENDIENTE_VALIDAR con el kinesiólogo (Rodrigo Romo) antes de usar con personas mayores: son la traducción a lenguaje corriente de lo que el motor ya detecta, sin indicaciones clínicas nuevas. Las leen el servidor (services/frases_guia.py) y el navegador (guia/guia.js).",
+  "correcciones": {
+    "brusco": "Más despacio, con calma.",
+    "tronco": "Mantén la espalda más derecha.",
+    "cuerpo": "Mantén el cuerpo en línea recta.",
+    "asimetria": "Mueve las dos piernas por igual."
+  },
+  "direccion": {
+    "subir": "Sube.",
+    "bajar": "Baja."
+  },
+  "refuerzo": [
+    "¡Muy bien!",
+    "¡Excelente!",
+    "Así se hace.",
+    "¡Perfecto!",
+    "Muy bien hecho."
+  ],
+  "logro": {
+    "primera": "¡Es la primera vez que haces este ejercicio, muy bien!",
+    "mas": "Hoy hiciste más que la vez pasada. ¡Felicitaciones!",
+    "igual": "Igual que la vez pasada: ¡qué buena constancia!",
+    "completo": "Completaste el ejercicio. ¡Buen trabajo!"
+  },
+  "resumen": {
+    "titulo": "¡Muy bien, {nombre}!",
+    "titulo_sin_nombre": "¡Muy bien!",
+    "hechos_uno": "Hiciste 1 ejercicio de {total}.",
+    "hechos_varios": "Hiciste {hechos} ejercicios de {total}.",
+    "todos": "Hiciste todos tus ejercicios de hoy.",
+    "cierre_completo": "Terminaste tu sesión de hoy. Descansa y bebe un poco de agua.",
+    "cierre_parcial": "Hiciste lo que pudiste hoy, y eso cuenta. Cuando quieras, puedes seguir.",
+    "mas": "Hoy hiciste más que la vez pasada.",
+    "igual": "Hoy hiciste lo mismo que la vez pasada: ¡buena constancia!",
+    "primera": "Esta es tu primera vez con estos ejercicios. ¡Buen comienzo!",
+    "sin_comparar": "Sigue así, un día a la vez."
+  }
+}

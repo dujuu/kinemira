@@ -19,7 +19,7 @@ def load_user(id):
     except (TypeError, ValueError):
         return None
     try:
-        fila = get_repo().get_usuario(id)
+        fila = get_repo().como_servicio().get_usuario(id)      # aun no se sabe quien es: cargar la sesion es del servidor
     except Exception:
         log.exception("No se pudo cargar al usuario %s de la sesion", id)
         return None
@@ -32,7 +32,7 @@ def load_user(id):
 
 def _paciente_dado_de_baja(id_paciente):
     try:
-        paciente = get_repo().get_paciente(id_paciente)
+        paciente = get_repo().como_servicio().get_paciente(id_paciente)
     except Exception:
         log.exception("No se pudo revisar la ficha %s de la cuenta de la sesion", id_paciente)
         return True
