@@ -27,6 +27,14 @@ class AsignacionesMixin:
                      .limit(1).execute())
         return _primera(respuesta)
 
+    def listar_asignaciones_vigentes_de(self, ids_pacientes, hoy):
+        """``{id_paciente: asignacion}`` de las capsulas vigentes hoy (ISO ``YYYY-MM-DD``) de esos pacientes, en una consulta."""
+        if not ids_pacientes:
+            return {}
+        respuesta = (self._tabla("AsignacionesCapsula").select("*").in_("fk_id_paciente", list(ids_pacientes))
+                     .lte("fecha_inicio", hoy).gte("fecha_termino", hoy).execute())
+        return {a["fk_id_paciente"]: a for a in _filas(respuesta)}
+
     def crear_asignacion(self, datos):
         return _primera(self._tabla("AsignacionesCapsula").insert(_solo_permitidos(datos, CAMPOS_ASIGNACION)).execute())
 

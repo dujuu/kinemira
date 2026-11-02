@@ -373,7 +373,18 @@ def _definir_incompatibilidades(fake, p):
     return len(p["p_items"])
 
 
-_FUNCIONES_SQL = {"guardar_capsula": _guardar_capsula, "duplicar_capsula": _duplicar_capsula, "ajustar_plan": _ajustar_plan,
+def _ultima_actividad_de(fake, p):
+    """Emula public.ultima_actividad_de: el instante mas reciente de Registros por paciente."""
+    ultimas = {}
+    for r in fake.db.setdefault("Registros", []):
+        if r.get("fk_id_paciente") in p["p_ids"]:
+            instante = r.get("finalizado_en") or r.get("iniciado_en")
+            if instante and instante > ultimas.get(r["fk_id_paciente"], ""):
+                ultimas[r["fk_id_paciente"]] = instante
+    return [{"fk_id_paciente": k, "ultima": v} for k, v in ultimas.items()]
+
+
+_FUNCIONES_SQL = {"ultima_actividad_de": _ultima_actividad_de, "guardar_capsula": _guardar_capsula, "duplicar_capsula": _duplicar_capsula, "ajustar_plan": _ajustar_plan,
                   "definir_incompatibilidades": _definir_incompatibilidades}
 
 
