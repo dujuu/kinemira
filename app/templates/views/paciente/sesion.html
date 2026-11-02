@@ -6,101 +6,12 @@
 {% block cabecera %}{% endblock %}
 
 {% block body %}
-{# Cada <section data-pantalla> es UNA pantalla del recorrido; el script muestra solo la de la fase en curso.
-   Regla de HU-16: como maximo dos acciones visibles por pantalla, «Detener» incluida. #}
+{# La pantalla del recorrido es una isla Vue (front/src/SesionPaciente.vue): cada <section data-pantalla> es UNA pantalla y
+   solo se muestra la de la fase en curso. Regla de HU-16: como maximo dos acciones visibles por pantalla, «Detener» incluida.
+   Este div solo entrega los datos del servidor; el componente dibuja el resto. #}
 <div id="sesion" class="px-sesion" data-plan="{{ plan|tojson|forceescape }}" data-url-token="{{ url_for('mi.token') }}" data-url-paso="{{ url_for('mi.paso') }}"
-     data-frases="{{ frases|tojson|forceescape }}" data-voz="{{ '1' if voz else '0' }}">
-  <header class="px-cabecera">
-    <span class="px-marca"><span class="px-marca__sello" aria-hidden="true"></span>{{ brand.nombre }}</span>
-    <p class="px-etiqueta-paso" data-campo="encabezado" aria-live="polite"></p>
-    <div class="px-puntos" data-campo="puntos" aria-hidden="true"></div>
-  </header>
-  <p class="px-mensaje px-mensaje--error" data-campo="error" role="alert" hidden></p>
-  {# Lo que la guia dice tambien se ve: una correccion a la vez y el refuerzo (la voz es una ayuda, no la unica via). #}
-  <p class="px-mensaje px-mensaje--aviso px-centro" data-campo="correccion" role="status" hidden></p>
-  <p class="px-mensaje px-mensaje--exito px-centro" data-campo="refuerzo" role="status" hidden></p>
-
-  <section data-pantalla="video" hidden>
-    <h1 class="px-titulo" tabindex="-1" data-titulo>Mira cómo se hace</h1>
-    <video class="px-video" data-campo="video" muted autoplay playsinline aria-label="Video que muestra cómo se hace el ejercicio"></video>
-    <div class="px-acciones">
-      <button type="button" class="px-boton px-boton--secundario" data-accion="saltar-video"><i class="fa-solid fa-forward-step" aria-hidden="true"></i>Saltar el video</button>
-      <button type="button" class="px-boton px-boton--peligro" data-accion="detener">Detener</button>
-    </div>
-  </section>
-
-  <section data-pantalla="presentando" hidden>
-    <h1 class="px-titulo" tabindex="-1" data-titulo data-campo="nombre"></h1>
-    <p class="px-chip"><i class="fa-solid fa-rotate-right" aria-hidden="true"></i><span data-campo="dosis"></span></p>
-    <p class="px-texto px-suave" data-campo="detalles" hidden></p>
-    <p class="px-mensaje px-mensaje--aviso" data-campo="aviso" hidden></p>
-    <ol class="px-instrucciones" data-campo="instrucciones"></ol>
-    <div class="px-acciones">
-      <button type="button" class="px-boton" data-accion="empezar"><i class="fa-solid fa-play" aria-hidden="true"></i>Empezar</button>
-      <button type="button" class="px-boton px-boton--peligro" data-accion="detener">Detener</button>
-    </div>
-  </section>
-
-  <section data-pantalla="ejecutando" hidden>
-    <h1 class="px-visualmente-oculto" tabindex="-1" data-titulo>Haz el ejercicio</h1>
-    <p class="px-chip px-chip--centro" data-campo="serie"></p>
-    <div data-bloque="camara" hidden>
-      <div class="px-escenario" data-campo="escenario" data-estado="espera">
-        <video id="px-camara" autoplay muted playsinline aria-label="Tu imagen en la cámara"></video>
-        <canvas id="px-esqueleto" class="px-escenario__capa" aria-hidden="true"></canvas>
-      </div>
-      <canvas id="px-captura" hidden></canvas>
-      <div class="px-marcador">
-        <p class="px-numero px-centro" data-campo="conteo" aria-live="off"></p>
-        <p class="px-grande px-centro" data-campo="estado-camara" aria-live="polite"></p>
-      </div>
-      <p class="px-mensaje px-mensaje--aviso px-centro" data-campo="conexion" role="status" hidden>Tu conexión está lenta. Puede que el conteo se retrase un poco; sigue con calma.</p>
-    </div>
-    <div data-bloque="tiempo" hidden>
-      <div class="px-anillo">
-        <p class="px-numero px-centro" data-campo="segundos-tiempo" aria-live="off"></p>
-        <p class="px-grande px-centro">segundos</p>
-      </div>
-    </div>
-    <div data-bloque="declarado" hidden>
-      <div class="px-marcador">
-        <p class="px-titulo px-centro" data-campo="dosis-ejecucion"></p>
-        <p class="px-grande px-centro" data-campo="aviso-ejecucion"></p>
-      </div>
-    </div>
-    <div class="px-acciones">
-      <button type="button" class="px-boton" data-accion="termine" hidden><i class="fa-solid fa-check" aria-hidden="true"></i>Terminé</button>
-      <button type="button" class="px-boton px-boton--peligro" data-accion="detener">Detener</button>
-    </div>
-  </section>
-
-  <section data-pantalla="descansando" hidden>
-    <h1 class="px-titulo px-centro" tabindex="-1" data-titulo>Descansa</h1>
-    <div class="px-anillo">
-      <p class="px-numero px-centro" data-campo="segundos-descanso" aria-live="off"></p>
-      <p class="px-grande px-centro">segundos</p>
-    </div>
-    <p class="px-grande px-centro">Sigue: <strong data-campo="nombre-descanso"></strong></p>
-    <div class="px-acciones">
-      <button type="button" class="px-boton px-boton--secundario" data-accion="mas-tiempo"><i class="fa-solid fa-plus" aria-hidden="true"></i>Más tiempo</button>
-      <button type="button" class="px-boton px-boton--peligro" data-accion="detener">Detener</button>
-    </div>
-  </section>
-
-  <section data-pantalla="terminada" class="px-bienvenida" hidden>
-    <span class="px-insignia px-insignia--exito" aria-hidden="true"><i class="fa-solid fa-circle-check"></i></span>
-    <h1 class="px-titulo px-centro" tabindex="-1" data-titulo>¡Muy bien, terminaste!</h1>
-    <p class="px-grande px-centro" data-campo="hechos"></p>
-    <div class="px-acciones"><a class="px-boton" href="{{ url_for('mi.resumen') }}">Ver cómo me fue</a></div>
-  </section>
-
-  <section data-pantalla="detenida" class="px-bienvenida" hidden>
-    <span class="px-insignia px-insignia--aviso" aria-hidden="true"><i class="fa-solid fa-mug-hot"></i></span>
-    <h1 class="px-titulo px-centro" tabindex="-1" data-titulo>Guardamos lo que hiciste</h1>
-    <p class="px-grande px-centro">Cuando quieras, puedes seguir.</p>
-    <div class="px-acciones"><a class="px-boton" href="{{ url_for('mi.inicio') }}">Volver al inicio</a></div>
-  </section>
-</div>
+     data-frases="{{ frases|tojson|forceescape }}" data-voz="{{ '1' if voz else '0' }}" data-marca="{{ brand.nombre }}"
+     data-url-resumen="{{ url_for('mi.resumen') }}" data-url-inicio="{{ url_for('mi.inicio') }}"></div>
 {% endblock %}
 
 {% block scripts %}
@@ -113,6 +24,5 @@
 <script src="{{ url_for('static', filename='js/capsula/maquina.js') }}"></script>
 <script src="{{ url_for('static', filename='js/capsula/ejecutor.js') }}"></script>
 <script src="{{ url_for('static', filename='js/paciente/esqueleto.js') }}"></script>
-<script src="{{ url_for('static', filename='js/paciente/vista.js') }}"></script>
-<script src="{{ url_for('static', filename='js/paciente/sesion.js') }}"></script>
+<script type="module" src="{{ url_for('static', filename='dist/sesion.js') }}"></script>
 {% endblock %}

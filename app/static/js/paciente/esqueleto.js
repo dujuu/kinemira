@@ -1,7 +1,7 @@
 /*
  * Esqueleto de la persona mayor: un trazo simple sobre su propia imagen, para que vea que la camara la ve y si lo hace bien.
  *
- * Es la version reducida del dibujo del kinesiologo (camara.js): solo los segmentos del ejercicio, gruesos, sin angulos,
+ * Es la version reducida del dibujo del kinesiologo (front/src/overlay.js): solo los segmentos del ejercicio, gruesos, sin angulos,
  * sin arcos ni semaforos. El color dice todo: verde = va bien, ambar = hay que ajustar algo, azul = todavia no cuenta.
  * El canvas va espejado igual que el video (CSS), asi que se dibuja en las mismas coordenadas del video.
  */
@@ -56,7 +56,7 @@
       if (this.canvas.width !== fw || this.canvas.height !== fh) { this.canvas.width = fw; this.canvas.height = fh; }
       this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       // El video se ajusta con `object-fit: contain`: si su proporcion no es la del recuadro quedan bandas. El trazo
-      // replica esa geometria (la misma cuenta de camara.js) o quedaria corrido respecto del cuerpo.
+      // replica esa geometria (la misma cuenta de front/src/overlay.js) o quedaria corrido respecto del cuerpo.
       const vw = this.video && this.video.videoWidth;
       const vh = this.video && this.video.videoHeight;
       if (!vw || !vh) return { w, h, x: 0, y: 0, ancho: w, alto: h };
