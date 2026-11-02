@@ -47,7 +47,7 @@
     },
     // Detalle tecnico de cada cuadro: lo que la persona mayor no ve.
     alCuadro(d) {
-      const angulo = d.angulo_cadera ?? d.angulo_codo ?? d.angulo_rodilla;
+      const angulo = d.angulo_cadera ?? d.angulo_codo ?? d.angulo_rodilla ?? d.angulo_principal;
       q("[data-campo=angulo]").textContent = typeof angulo === "number" ? `${angulo.toFixed(0)}°` : "—";
       q("[data-campo=estado-deteccion]").textContent = ESTADOS[d.estado_sesion] || (d.detectado ? "Detectado" : "Sin persona");
       const alertas = [];
