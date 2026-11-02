@@ -11,7 +11,9 @@ from app.constants import EJERCICIOS_CAMARA
 from app.extensions import socketio
 from app.functions import EJERCICIOS_VALIDOS
 from app.services import evaluacion
-from tests.conftest import KINE_A, KINE_B, texto
+from tests.conftest import KINE_A, KINE_B, RAIZ, texto
+
+RAIZ_FRONT = os.path.join(RAIZ, "front")
 
 SECRETO = "secreto-de-prueba-para-el-token"
 TIPOS = [k for k, _ in EJERCICIOS_CAMARA]
@@ -92,14 +94,16 @@ def test_los_cuatro_movimientos_del_motor_se_pueden_evaluar_desde_la_rutina(kine
 
 
 def test_el_selector_de_ejercicio_queda_fijo_y_sin_otras_opciones(kine, fake_db):
+    # El servidor fija el ejercicio (data-tipo-fijo); el componente lo muestra en un selector deshabilitado con una sola opción.
     html = texto(kine.get(f"/rutina/1/ejercicios/{nuevo_item(fake_db, 'pushup')}/evaluar"))
-    selector = html.split('id="selectorEjercicio"')[1].split("</select>")[0]
-    assert "disabled" in selector and selector.count("<option") == 1 and 'value="pushup"' in selector
-    assert 'value="squat"' not in selector
+    assert 'data-tipo-fijo="pushup"' in html and "data-token=" in html and 'data-tipo-nombre="' in html
+    componente = open(os.path.join(RAIZ_FRONT, "src", "EvaluacionKine.vue"), encoding="utf-8").read()
+    fijo = componente.split('<template v-if="props.tipoFijo">')[1].split("</template>")[0]
+    assert "disabled" in fijo and fijo.count("<option") == 1
 
 
 def test_ya_no_hay_un_tipo_fijo_en_el_codigo_del_cliente():
-    ruta = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "app", "static", "js", "camara.js")
+    ruta = os.path.join(RAIZ_FRONT, "src", "evaluacion.js")
     js = open(ruta, encoding="utf-8").read()
     assert "token: tokenEvaluacion" in js and "tipoFijo" in js
 
@@ -143,8 +147,9 @@ def test_la_rutina_ofrece_evaluar_solo_si_el_ejercicio_tiene_movimiento(kine, fa
 
 def test_el_modo_libre_no_se_asocia_a_nadie(kine):
     html = texto(kine.get("/video_template"))
-    assert "configuracionCamara" not in html and "Modo libre" in html
-    assert 'value="dibujar_articulaciones"' in html
+    assert "data-token=" not in html and "Modo libre" in html
+    componente = open(os.path.join(RAIZ_FRONT, "src", "EvaluacionKine.vue"), encoding="utf-8").read()
+    assert 'value="dibujar_articulaciones"' in componente
 
 
 def test_la_evaluacion_queda_auditada_con_el_paciente(kine, fake_db):

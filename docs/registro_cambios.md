@@ -1136,3 +1136,22 @@ el cliente. Ahora la evaluación nace de un ejercicio de la rutina y el servidor
   columna contra Postgres real. Se comprobó que fallan cuando se rompe un umbral a propósito.
 - **Límites:** los perfiles de talón y punta (`heel_raise`, `toe_raise`) y el tobillo son los más sensibles al ruido del modelo «lite»; el conteo no distingue qué
   pierna trabaja en los ejercicios de un lado a la vez; no se definió detección de errores de forma ni asimetría para estos ejercicios. **No se probó con personas.**
+
+## [2026-11-02] Framework de front: pantallas de sesión y de evaluación en Vue 3 + Vite
+- **Qué:** `front/` (Vue 3.5.44, Vite 6.4.5, versiones exactas y `package-lock.json`) compila tres entradas a `app/static/dist/` (`sesion.js`, `supervision.js`,
+  `evaluacion.js` más un fragmento compartido de Vue; 61 kB + 9, 12 y 20 kB, ~24 kB comprimido el compartido). Se cargan con `<script type="module">`.
+  - `SesionPaciente.vue` (persona mayor) reemplaza a `paciente/vista.js` y al arranque `paciente/sesion.js`.
+  - `SupervisionKine.vue` (sesión supervisada) reemplaza a `capsula/supervision.js` y al HTML de `sesionSupervisada.html`.
+  - `EvaluacionKine.vue` + `evaluacion.js` + `overlay.js` (evaluación en tiempo real) reemplazan a `camara.js` (797 líneas) y al HTML de `cam.html`; el código de dibujo del
+    esqueleto se movió **sin cambios** a `overlay.js`, y desaparece el último script en línea de la aplicación (ya no hace falta el nonce en esa página).
+  - Las plantillas de Flask solo entregan el punto de montaje y los datos (`data-*`). Mismas clases CSS, `id`, `data-*` y roles ARIA. El ejecutor, la máquina, el
+    transporte, la guía, la voz y el esqueleto de la persona mayor **no se tocaron**.
+- **Montaje:** Dockerfile con una etapa de Node fijada por digest (la imagen final sigue siendo Python y sin Node); el CI instala y compila el front antes de las pruebas
+  de navegador y corre `npm audit --audit-level=high` (0 vulnerabilidades).
+- **Pruebas:** 1065 de la aplicación, 97 de JavaScript (sin cambios) y **11 de navegador** pasan (recorrido completo de la persona mayor con axe-core y revisión de la CSP, sesión
+  supervisada, evaluación con cámara falsa). Hubo que cambiar las pruebas del servidor que leían estas pantallas desde el HTML de la respuesta: ahora leen el componente
+  (`test_accesibilidad_paciente`, `test_guia_servidor`, `test_recorrido`, `test_ejercicios`, `test_evaluacion_camara`, `test_otago_camara_front`, `test_seguridad`).
+- **Hallazgos:** (1) en modo biblioteca Vite no reemplaza `process.env.NODE_ENV` y la página fallaba con «process is not defined»; (2) con las versiones que se conocían,
+  `npm audit` marcaba 3 altas y 1 moderada (Vue ≤ 3.5.41 y esbuild ≤ 0.24.2): se subió a versiones corregidas.
+- **No se probó:** cámara y voz con una persona real en un navegador de uso diario (solo la cámara falsa del CI); la medición de caudal (`CAUDAL=1`, requiere Docker) no se repitió con la
+  pantalla nueva.

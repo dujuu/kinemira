@@ -38,10 +38,25 @@ el certificado, axe-core para accesibilidad. Código propio solo donde el proble
 con la vez anterior, la máquina de la cápsula).
 **Por qué.** Menos superficie para errores y menos que mantener; es la línea que pidió el equipo desde el Sprint 2.
 
-## 6. JavaScript sin bibliotecas ni paso de compilación
-**Decisión.** Módulos que funcionan como script clásico y como módulo de Node, con la lógica pura separada de la pantalla.
-**Por qué.** La política de seguridad (CSP) prohíbe scripts en línea y `eval`; sin compilación, el mismo archivo se prueba con
-`node --test` y se sirve tal cual. **Dónde.** `app/static/js/`, `tests/js/`.
+## 6. JavaScript: el núcleo sin compilar y las pantallas como islas Vue
+**Decisión.** La lógica (máquina de la cápsula, ejecutor, transporte, guía, voz) sigue en módulos que funcionan como script clásico y como
+módulo de Node, sin bibliotecas ni compilación. Las **pantallas con estado** se escriben como componentes Vue 3 (`front/`, compilados con
+Vite) y se montan como «islas» dentro de las páginas de Flask/Jinja; no es una aplicación de una sola página. Son tres:
+la sesión de la persona mayor (`SesionPaciente.vue`), la sesión supervisada (`SupervisionKine.vue`) y la evaluación en tiempo real
+(`EvaluacionKine.vue` + `evaluacion.js` + `overlay.js`, el dibujo del esqueleto). Reemplazan a `paciente/vista.js`, `capsula/supervision.js`
+y `camara.js`. Las pantallas de alta, edición y listado se quedan en Jinja + htmx, y `ui.js` (ayudas de Bootstrap) no cambia.
+**Cómo funciona.** Cada pantalla es una *entrada* de Vite que sale como `app/static/dist/<nombre>.js` y se carga con
+`<script type="module">`; Vue va en un fragmento compartido (`dist/chunks/`). El componente solo muestra un estado reactivo y emite
+eventos; el cableado con el ejecutor y el transporte vive en la entrada, igual que antes. Conservan las clases CSS, los `data-*`, los
+`id` y los roles ARIA, de modo que `paciente-app.css`, `camara.css`, axe y las pruebas de navegador siguen valiendo.
+**Por qué.** La política de seguridad (CSP) prohíbe scripts en línea y `eval`: se usa Vue **sin el compilador de plantillas en el
+navegador** (las plantillas se compilan en el build), así que el resultado cumple `script-src 'self'`; incluso desaparece el último
+script en línea (el de `cam.html`). El núcleo se queda sin compilar para seguir probándolo con `node --test`. Vue ordena el estado de
+pantallas que antes eran más de mil líneas de manipulación del DOM.
+**Costos asumidos.** Node solo en una etapa del Dockerfile (la imagen final sigue siendo Python), `front/package-lock.json`, `npm audit` en
+el CI; `app/static/dist/` no se versiona (se genera en el build). Las pruebas del servidor que verificaban estas pantallas leyendo el HTML
+de la respuesta ahora leen el componente (la plantilla de Jinja solo entrega el punto de montaje y los datos).
+**Dónde.** `front/`, `app/static/js/`, `tests/js/`.
 
 ## 7. Pantalla de la persona mayor aparte de la del profesional
 **Decisión.** Otro layout y otros estilos (`layouts/paciente.html`, `paciente-app.css`), WCAG 2.2 AA con contraste 7:1, texto de 24 px,

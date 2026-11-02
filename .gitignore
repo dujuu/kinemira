@@ -7,3 +7,7 @@ app/models/*.task
 .pytest_cache/
 .ruff_cache/
 coverage.xml
+
+# Front (Vue + Vite): dependencias y salida de la compilacion
+front/node_modules/
+app/static/dist/

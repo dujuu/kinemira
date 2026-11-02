@@ -9,7 +9,7 @@ repeticiones (ley de cosenos sobre los mismos índices de landmarks
 BlazePose de 33 puntos) se mantiene idéntica a la versión original.
 
 ADAPTACIÓN (arquitectura): la captura de cámara se movió al navegador
-(ver app/static/js/camara.js y app/templates/views/kine/cam.html), que
+(ver front/src/evaluacion.js y app/templates/views/kine/cam.html), que
 envía los frames al backend por WebSocket. Por eso las funciones ya no
 reciben un `cv.VideoCapture` ni hacen su propio bucle `while True`: cada
 una procesa **un frame a la vez**, y el estado (contador, landmarker,
@@ -315,7 +315,7 @@ def _direccion_sugerida(punto_partida_confirmado, punto_llegada_alcanzado,
     significado de `estado["up"]`/`estado["down"]` está invertido entre
     sentadilla y flexión (en sentadilla `down=True` marca "arriba,
     confirmado", en flexión ese mismo significado lo marca `up=True`) —
-    camara.js asumía un significado único para ambos ejercicios y por eso
+    evaluacion.js asumía un significado único para ambos ejercicios y por eso
     mostraba la flecha al revés (o ninguna) durante buena parte de la
     repetición. Cada procesador pasa acá sus propios flags ya traducidos a
     "punto de partida confirmado" / "punto de llegada alcanzado", sin
@@ -965,7 +965,7 @@ def _procesar_sit_to_stand(frame, landmarks, width, height, estado, timestamp_ms
     # Cue de dirección para la flecha guía del navegador. Literal: "subir"
     # para ponerse de pie, "bajar" para volver a sentarse — mismas palabras
     # que sentadilla/flexión (no hace falta vocabulario nuevo ni tocar
-    # camara.js), solo que acá el punto de partida es "sentado".
+    # evaluacion.js), solo que acá el punto de partida es "sentado".
     direccion_sugerida = (
         _direccion_sugerida(estado.get("sentado", False), estado.get("de_pie", False), "subir", "bajar")
         if contar else None
