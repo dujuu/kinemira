@@ -121,3 +121,16 @@ def test_base_html_lang_es_y_sin_user_scalable():
 def test_pagina_renderizada_tiene_lang_es(kine_a):
     t = kine_a.get("/pacientes").get_data(as_text=True)
     assert '<html lang="es"' in t and "user-scalable" not in t
+
+
+@pytest.mark.parametrize("usuario", ["kinea", "admin"])
+def test_navbar_enlaza_perfil_y_cierre_de_sesion_a_rutas_reales(login_as, usuario):
+    """Regresion: `safe_url('logout')` y `safe_url('perfil')` apuntaban a rutas que no existen y la navbar caia en '#'."""
+    from app import app as flask_app
+    cliente = login_as(usuario)
+    html = cliente.get("/", follow_redirects=True).get_data(as_text=True)
+    with flask_app.test_request_context():
+        perfil, salir = url_for("perfil.ver"), url_for("auth.logout")
+    assert f'href="{perfil}"' in html
+    assert f'action="{salir}"' in html
+    assert 'href="#"' not in html

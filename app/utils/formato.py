@@ -19,6 +19,11 @@ def hoy():
     return datetime.now(ZONA).date()
 
 
+def ahora():
+    """Instante actual con la zona de Chile (para fechar lo que se genera)."""
+    return datetime.now(ZONA)
+
+
 def a_fecha(valor):
     """date desde date/datetime/'YYYY-MM-DD...'; None si no es interpretable."""
     if isinstance(valor, datetime):

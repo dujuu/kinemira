@@ -1071,3 +1071,46 @@ el cliente. Ahora la evaluación nace de un ejercicio de la rutina y el servidor
   no dispara ninguna alerta. **[PENDIENTE: grabar los 8 videos; sin ellos no se puede decir que cada alerta dispara cuando corresponde.]**
 - **HT-08, documentación técnica:** portada con la puesta en marcha reproducible, `docs/canal_tiempo_real.md` (cada evento, probado contra el
   código), `docs/decisiones_arquitectura.md` (empezando por no modificar el motor, con su porqué) y pruebas que impiden que se desfasen.
+
+## [2026-10-28] Sprint 6 — HU-24, HU-26 y HU-32
+- **HU-24, adherencia:** en la pestaña «Evolución» (esperadas contra hechas por semana, de lunes a domingo, recortadas a la vigencia de la cápsula;
+  una semana a medias espera una parte proporcional) y en la lista de pacientes (una marca por paciente con texto e icono, no solo color).
+  Una **sesión** es un día en que se guardó al menos un ejercicio. La semana en curso se muestra pero no entra al porcentaje, y hacer más de lo
+  asignado no pasa del 100 %. Quien nunca entrenó se mide desde que empezó su plan; la actividad anterior a un plan nuevo no lo marca de entrada.
+  La lista usa dos consultas para todos los pacientes (función `ultima_actividad_de`, con los permisos de quien pregunta), no una por fila.
+  **El umbral de «sin actividad reciente» lo define el cliente:** hoy es configurable (`ADHERENCIA_DIAS_SIN_ACTIVIDAD`) y parte en 7 días.
+  **[PENDIENTE: que el cliente confirme cuántos días sin actividad se consideran abandono.]**
+- **HU-26, reporte de progreso:** PDF (reportlab) con la identificación del paciente, el profesional a cargo, la fecha de generación, el plan,
+  la adherencia, la evolución por ejercicio, el historial de sesiones por día y las observaciones. Solo el kinesiólogo a cargo lo descarga
+  (403 para otro kinesiólogo, el administrador y la persona mayor); cada página lleva a quién pertenece y que es confidencial; se entrega como
+  adjunto sin caché, con el nombre de archivo sin el nombre de la persona, con tope por hora, y queda en la auditoría. Con menos de tres
+  sesiones no inventa tendencia; lo que falta lo dice. Se probó leyendo el PDF generado (`pypdf`, solo en pruebas).
+- **HU-32, gestión de cuentas:** ya estaba hecha en el Sprint 1 (alta, listado con filtros, desactivar y reactivar, restablecer contraseña,
+  rol asignable, solo administrador; el listado de prueba se reemplazó); queda trazada a la historia con sus pruebas (`test_usuarios.py`,
+  `test_integracion_app_rls.py`). No se escribió código nuevo.
+- **Pruebas:** reglas puras de la adherencia (24 con las pantallas), el reporte (19), la función SQL y la app real bajo las políticas de fila.
+
+## [2026-10-28] Sprint 6 — rediseño de las pantallas de la persona mayor
+- **Qué cambió:** papel cálido en lugar de blanco, tarjetas con relieve, un icono grande por pantalla, puntos de avance, cuenta regresiva en círculo
+  y la fuente Atkinson Hyperlegible (diseñada para baja visión), alojada en `app/static/fonts/atkinson/` con su licencia. La pantalla con cámara dibuja
+  un esqueleto simple sobre la imagen (`js/paciente/esqueleto.js`), verde, ámbar o azul según el estado, sin ángulos ni alertas técnicas.
+  Todo con tokens `--px-*`; el contraste de 7:1 sigue verificado por las pruebas y axe-core en Chrome real.
+- **Arreglo:** «Cerrar sesión» y «Mi perfil» de la barra apuntaban a rutas inexistentes (`safe_url('logout')`, `safe_url('perfil')`) y caían en `#`.
+  Ahora usan `auth.logout` y `perfil.ver`; una prueba de regresión recorre la barra del kinesiólogo y del administrador.
+
+## [2026-10-28] Sprint 6 — HU-34 y HU-35: pruebas con usuarios y manuales
+- **HU-35, manuales:** `docs/manual/manual_persona_mayor.md` (para la persona y su acompañante, en lenguaje simple) y `manual_kinesiologo.md`
+  (con un anexo para el administrador). Las capturas salen de la aplicación real con datos de ejemplo que se borran
+  (`scripts/capturar_manual.py`): si una pantalla cambia, se vuelve a correr y el manual no queda con una imagen vieja. Se regeneraron
+  después del rediseño. **[PENDIENTE: nombre y teléfono del kinesiólogo, los entrega el Hogar de Cristo.]**
+- **HU-34, pruebas con usuarios:** `docs/pruebas_usuarios/` con el protocolo, el consentimiento (borrador), la pauta del kinesiólogo y las planillas
+  `resultados.csv` y `hallazgos.csv` **vacías a propósito**. `scripts/resumir_pruebas.py` aplica los criterios C1–C5 sin interpretar y dice
+  «No evaluable» si faltan datos. **El supuesto de que el refuerzo positivo sostiene la adherencia no se puede evaluar con una sola sesión**: pide
+  un piloto de dos semanas. **[PENDIENTE: agendar a ≥ 3 personas mayores y al kinesiólogo, y firmar los consentimientos; nada de esto se probó aún con personas.]**
+
+## [2026-11-02] Cierre del código del Sprint 6
+- **Pruebas que dependían de la hora:** tres pruebas de adherencia y del reporte fallaban si corrían entre las 00:00 y la 01:00 (hora de Chile),
+  porque fechaban la actividad como «ahora − N días − 1 h», que cae el día anterior. Ahora la fechan a mediodía. No era un defecto de la aplicación.
+- **Verificación final** (contra Postgres local con las 20 migraciones): 1250 pruebas de la aplicación pasan, 1 se omite y 4 son fallos conocidos
+  marcados `xfail`; 97 de JavaScript pasan; 15 del motor de visión sobre videos reales pasan; `ruff` limpio. Las 16 pruebas de navegador
+  (`E2E=1`) no se repitieron hoy.

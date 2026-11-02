@@ -49,12 +49,17 @@ class Settings(BaseSettings):
     limite_ingreso_ip: str = "10 per minute;60 per hour"      # codigo de la persona mayor (mas permisivo: se digita mal)
     limite_login_usuario: str = "20 per hour"
     limite_cambio_password: str = "10 per hour"
+    limite_reporte: str = "20 per hour"                       # descargas del reporte de progreso (HU-26): son datos de salud
     # Canal de camara (HT-09): cuadros por segundo que acepta cada conexion (el navegador manda ~20) y tamano maximo de un
     # mensaje; un cuadro JPEG de 640x480 pesa ~35 KB.
     limite_cuadros: str = "60 per second"
     socket_max_bytes: int = Field(default=2 * 1024 * 1024, ge=64 * 1024, le=16 * 1024 * 1024)
 
     sesion_horas: int = Field(default=8, ge=1, le=72)
+
+    # Adherencia (HU-24): dias seguidos sin guardar ninguna serie desde los que se marca al paciente como posible abandono.
+    # PENDIENTE_VALIDAR: lo define el cliente (el kinesiologo), no el equipo; 7 es solo el valor de partida.
+    adherencia_dias_sin_actividad: int = Field(default=7, ge=1, le=90)
 
     # Costo de scrypt para las contrasenas (HU-29). Por defecto el minimo que recomienda OWASP (N=2^17, r=8, p=1: 128 MiB y
     # ~0,3 s por verificacion). Subirlo endurece el hash; los valores guardados con otro costo se actualizan solos al ingresar.

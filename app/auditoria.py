@@ -53,6 +53,7 @@ ETIQUETAS = {
     "programa.asignar": "Asignar una cápsula a un paciente",
     "programa.voz": "Activar o desactivar la guía por voz de un paciente",
     "seguimiento.observar": "Anotar una observación sobre un paciente",
+    "seguimiento.reporte_pdf": "Descargar el reporte de progreso de un paciente (PDF)",
     "seguimiento.ajustar": "Ajustar el plan de un paciente (copia la cápsula vigente y la asigna)",
     "programa.finalizar": "Terminar la cápsula vigente de un paciente",
     "programa.quitar": "Quitar una asignación futura de un paciente",
