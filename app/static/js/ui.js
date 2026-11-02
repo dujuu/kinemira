@@ -100,6 +100,9 @@
   }
 
   function setupModal(modal) {
+    // Idempotente: las pantallas de Vue vuelven a llamar a init() cada vez que dibujan, y no deben duplicar los escuchadores.
+    if (modal.__gtListo) { return; }
+    modal.__gtListo = true;
     var form = qs('[data-confirm-form]', modal);
     if (form) {
       form.addEventListener('submit', function () {
@@ -201,9 +204,14 @@
     if (invalido && invalido.focus) { invalido.focus(); }
     var b = bs();
     if (b && b.Modal) {
-      qsa('[data-autoshow]').forEach(function (m) { b.Modal.getOrCreateInstance(m).show(); });
+      qsa('[data-autoshow]').forEach(function (m) {
+        if (!m.__gtMostrado) { m.__gtMostrado = true; b.Modal.getOrCreateInstance(m).show(); }
+      });
     }
   }
+
+  // Las pantallas de Vue dibujan después de DOMContentLoaded: llaman a GtUi.init() sobre lo que acaban de pintar.
+  window.GtUi = { init: init };
 
   if (doc.readyState === 'loading') {
     doc.addEventListener('DOMContentLoaded', init);

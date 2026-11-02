@@ -1,0 +1,41 @@
+{#
+  Cascarón ÚNICO de las pantallas hechas con Vue (front/src): el servidor entrega la <head>, el bloque de datos de la pantalla y
+  los scripts; el componente dibuja la barra de navegación, los avisos, el contenido y el pie dentro de #app.
+
+  Variables: titulo, layout ('app' | 'simple' | 'paciente'), css (archivos de static/), scripts (scripts clásicos que cargan antes
+  del módulo), paquete (JSON ya escapado para un bloque <script>; lo arma app/pagina.py).
+  El JSON va en <script type="application/json">: el navegador no lo ejecuta, así que la CSP (script-src 'self') lo permite.
+#}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <title>{{ titulo }}{% if titulo %} · {% endif %}{{ brand.nombre }}</title>
+    {% if layout != 'paciente' %}<link rel="stylesheet" href="{{ url_for('static', filename='vendor/bootstrap/bootstrap.min.css') }}">{% endif %}
+    <link rel="stylesheet" href="{{ url_for('static', filename='vendor/fontawesome/css/all.min.css') }}">
+    {% if brand.favicon or brand.logo %}<link rel="icon" type="image/png" href="{{ url_for('static', filename=brand.favicon or brand.logo) }}">{% endif %}
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/tokens.css') }}">
+    {% if layout == 'paciente' %}
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/paciente-app.css') }}">
+    {% else %}
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/components.css') }}">
+    {% endif %}
+    {% for archivo in css %}<link rel="stylesheet" href="{{ url_for('static', filename=archivo) }}">{% endfor %}
+</head>
+<body class="{{ 'px' if layout == 'paciente' else '' }}">
+    <div id="app" data-componente="{{ componente }}">
+        <noscript>
+            <main id="contenido"><p>Esta aplicación necesita JavaScript para funcionar. Actívalo en tu navegador y vuelve a cargar la página.</p></main>
+        </noscript>
+    </div>
+    <script type="application/json" id="datos-pagina">{{ paquete }}</script>
+    {% if layout != 'paciente' %}
+    <script src="{{ url_for('static', filename='vendor/bootstrap/bootstrap.bundle.min.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/ui.js') }}"></script>
+    {% endif %}
+    {% for archivo in scripts %}<script src="{{ url_for('static', filename=archivo) }}"></script>{% endfor %}
+    <script type="module" src="{{ url_for('static', filename='dist/app.js') }}"></script>
+</body>
+</html>
