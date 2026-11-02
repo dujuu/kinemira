@@ -1114,3 +1114,25 @@ el cliente. Ahora la evaluación nace de un ejercicio de la rutina y el servidor
 - **Verificación final** (contra Postgres local con las 20 migraciones): 1250 pruebas de la aplicación pasan, 1 se omite y 4 son fallos conocidos
   marcados `xfail`; 97 de JavaScript pasan; 15 del motor de visión sobre videos reales pasan; `ruff` limpio. Las 16 pruebas de navegador
   (`E2E=1`) no se repitieron hoy.
+
+## [2026-11-02] Los ejercicios de Otago medibles con cámara, con sus parámetros, listos para calibrar
+- **Qué había:** de los 23 ejercicios de Otago de la biblioteca solo 2 tenían movimiento en el motor (sentarse y pararse, y el frente de la rodilla); cada uno
+  necesitó un procesador de ~130 líneas.
+- **Qué se hizo:** `app/vision_perfiles.py` describe un ejercicio como una fila de datos (qué se mide, cómo se combinan los dos lados, desde dónde graba la
+  cámara, valor de reposo, de llegada y recorrido mínimo) y un solo procesador genérico (`functions._crear_procesador_perfil`) cuenta las repeticiones de
+  todos. Se agregaron **6 perfiles**: movimientos del tobillo, flexión de rodilla de pie, elevaciones de talón, levantar las puntillas, flexión de rodillas y
+  elevación lateral de la pierna. **Los 4 procesadores anteriores no se tocaron** y las 15 pruebas del motor con videos reales dan lo mismo.
+- **Qué NO se mide con cámara, y por qué:** 15 de los 23 (movimientos de cabeza, cuello, espalda y tronco; las posturas que se sostienen; las caminatas, los
+  escalones y el plan de caminata). El motivo de cada uno está en `SIN_MEDICION_POR_CAMARA` y en `docs/calibracion_otago.md`; una prueba comprueba que cada uno
+  de los 23 esté medido o explicado.
+- **Los umbrales están SIN CALIBRAR:** son una heurística de partida sacada de la geometría del movimiento, no de personas ni de literatura. La pantalla del
+  administrador lo dice («Evaluable por cámara · sin calibrar») y el motor lo informa en cada cuadro (`calibrado: false`).
+- **Para calibrar:** `scripts/calibrar_ejercicio.py` reproduce un video con el motor, compara con las repeticiones contadas a mano, muestra la distribución del
+  valor y sugiere umbrales (que una persona revisa); `docs/calibracion_otago.md` trae el protocolo, la tabla de parámetros y los criterios propuestos.
+- **Base:** migración `20261029100000_otago_camara.sql` (amplía la restricción de `tipo_evaluacion` y asocia cada ejercicio con su movimiento).
+- **Pantallas:** el selector y el dibujo de la cámara del kinesiólogo, el esqueleto de la persona mayor y cinco frases nuevas de la guía (`PENDIENTE_VALIDAR`).
+- **Pruebas:** 100 nuevas. Poses sintéticas por perfil (n ciclos dan n repeticiones; un recorrido a medias no cuenta; no cuenta antes de armar la postura;
+  funciona con un solo lado a la vista y al perder a la persona; con el filtro OneEuro), la tabla y el catálogo sin desfases, el script, y la restricción de la
+  columna contra Postgres real. Se comprobó que fallan cuando se rompe un umbral a propósito.
+- **Límites:** los perfiles de talón y punta (`heel_raise`, `toe_raise`) y el tobillo son los más sensibles al ruido del modelo «lite»; el conteo no distingue qué
+  pierna trabaja en los ejercicios de un lado a la vez; no se definió detección de errores de forma ni asimetría para estos ejercicios. **No se probó con personas.**
