@@ -76,6 +76,7 @@ navegador ── HTTPS ──► Flask (blueprints) ──► formularios (WTFor
 | `app/repositories/` | Acceso a datos por agregado; cada petición consulta con la identidad de quien la hace (ver `docs/seguridad_controles.md`) |
 | `app/functions.py` | El motor de visión (conteo y calidad). **No se modifica** (ver `docs/decisiones_arquitectura.md`) |
 | `app/static/js/` | JavaScript sin bibliotecas: transporte y adaptación de la cámara, voz, guía, máquina de la cápsula |
+| `front/` | Pantallas como componentes Vue 3 (Vite): `cd front && npm ci && npm run build` genera `app/static/dist/` (sesión de la persona mayor, sesión supervisada y evaluación en tiempo real) |
 | `supabase/migrations/` | Esquema, políticas de fila y funciones SQL (`supabase db reset` rehace todo) |
 | `deploy/` | Publicación con certificado (Caddy): `docs/despliegue.md` |
 | `tests/` | pytest, `tests/js` (node), `tests/e2e` (Chrome) |

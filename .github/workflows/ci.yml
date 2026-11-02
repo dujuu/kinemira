@@ -27,6 +27,11 @@ jobs:
           python-version: ${{ env.PYTHON_VERSION }}
           cache: pip
           cache-dependency-path: requirements*.txt
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: front/package-lock.json
       - run: pip install ruff bandit pip-audit
       - name: Ruff (errores de correccion)
         run: ruff check .
@@ -34,6 +39,8 @@ jobs:
         run: bandit -r app app.py -ll
       - name: pip-audit (vulnerabilidades conocidas en dependencias fijadas)
         run: pip-audit -r requirements.lock.txt --no-deps --disable-pip
+      - name: npm audit (vulnerabilidades conocidas en las dependencias del front)
+        run: cd front && npm ci --ignore-scripts && npm audit --audit-level=high
 
   secretos:
     name: Secretos en el código y su historial (gitleaks)
@@ -165,6 +172,13 @@ jobs:
           cache-dependency-path: requirements*.txt
       - name: Dependencias del sistema (las de la imagen y ffmpeg para la cámara falsa)
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libgl1 libglib2.0-0 libgles2 libegl1 ffmpeg
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: front/package-lock.json
+      - name: Compilar el front (Vue + Vite) que cargan las pantallas
+        run: cd front && npm ci --ignore-scripts && npm run build
       - run: pip install -r requirements-e2e.txt
       - run: bash app/models/descargar_modelo.sh
       - name: Chromium de Playwright

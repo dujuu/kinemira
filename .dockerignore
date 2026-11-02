@@ -15,3 +15,5 @@ scripts/
 .ruff_cache/
 .coverage
 coverage.xml
+front/node_modules/
+app/static/dist/

@@ -2,7 +2,7 @@
 Manejadores de WebSocket para la retroalimentación de cámara en tiempo real.
 
 ARQUITECTURA: el navegador captura el video con `getUserMedia` (ver
-app/static/js/camara.js) y envía cada frame como JPEG **binario** (no
+front/src/evaluacion.js) y envía cada frame como JPEG **binario** (no
 base64) por este canal — Socket.IO empaqueta automáticamente los `bytes`/
 `Blob` como adjuntos binarios del mensaje, tanto acá como en el cliente JS.
 El backend nunca abre un dispositivo de cámara directamente — por eso puede
@@ -94,7 +94,7 @@ _CALIDAD_JPEG_SALIDA = 80
 
 def _decodificar_frame(datos_jpeg: bytes):
     """Convierte los bytes JPEG crudos que manda el navegador (Blob binario
-    por WebSocket — ver camara.js) en un frame BGR, reducido a
+    por WebSocket — ver evaluacion.js) en un frame BGR, reducido a
     `_ANCHO_MAX_PROCESAMIENTO` si la cámara de origen entregó algo más
     grande.
 
@@ -126,7 +126,7 @@ def _codificar_frame(frame_bgr) -> bytes:
 
 
 # DIAGNÓSTICO DE FLUIDEZ (2026-07-28): el fps real medido en el navegador
-# (ver diagnosticoCamaraTexto en camara.js) puede ser mucho más bajo que lo
+# (ver diagnosticoCamaraTexto en evaluacion.js) puede ser mucho más bajo que lo
 # que sugieren los benchmarks aislados de `EjercicioSession.procesar`, porque
 # en vivo el contenedor compite por CPU con el propio navegador (captura y
 # codificación del lado del cliente) en la misma máquina. Esto imprime, cada
@@ -313,7 +313,7 @@ def on_frame(datos_jpeg):
 
 def _procesar_cuadro(datos_jpeg):
     """`datos_jpeg` llega como `bytes` — Flask-SocketIO decodifica solo el
-    adjunto binario que manda `camara.js` (`socket.emit("frame", blob)`),
+    adjunto binario que manda `evaluacion.js` (`socket.emit("frame", blob)`),
     ya no un dict con un data URL en base64."""
     sid = request.sid
     sesion = _sesiones.get(sid)
@@ -341,7 +341,7 @@ def _procesar_cuadro(datos_jpeg):
     # ZeroDivisionError/math domain error en la ley de cosenos con landmarks
     # degenerados, ver _angulo_ley_cosenos en app/functions.py) cortaba el
     # handler sin emitir "frame_procesado" — el cliente nunca se enteraba
-    # (`enviandoFrame` en camara.js quedaba en true para siempre) y la
+    # (`enviandoFrame` en evaluacion.js quedaba en true para siempre) y la
     # sesión se congelaba en silencio. Se descarta el frame problemático y
     # se avisa al navegador para que reanude el envío en vez de quedar
     # colgado.
@@ -370,7 +370,7 @@ def _procesar_cuadro(datos_jpeg):
         # backend (decodificar+reducir, detectar+dibujar, codificar salida).
         # El frontend lo resta del tiempo total de ida y vuelta que él mismo
         # mide para aislar cuánto es backend vs. cuánto es captura/red del
-        # lado del navegador (ver diagnosticoCamaraTexto en camara.js).
+        # lado del navegador (ver diagnosticoCamaraTexto en evaluacion.js).
         "tiempo_backend_ms": round((t3 - t0) * 1000, 1),
         **info,
     }

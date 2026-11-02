@@ -17,6 +17,15 @@
 # modo que dos builds separados en el tiempo partían de bases distintas. El
 # digest identifica un contenido exacto. Corresponde a Python 3.12.13, que es
 # la versión sobre la que se verificó el sistema.
+# ETAPA DE COMPILACION DEL FRONT (2026-11-02): Vue + Vite generan app/static/dist/sesion.js. Node solo existe en esta
+# etapa: la imagen final sigue siendo Python y no lleva ni Node ni node_modules. Imagen fijada por digest (Node 22.23.4).
+FROM node:22-slim@sha256:4b150b48b4116e2a22f2c39cc27025fbf4f153e2078fd3b14d159fdb5c7279da AS front
+WORKDIR /front
+COPY front/package.json front/package-lock.json ./
+RUN npm ci --ignore-scripts
+COPY front/ ./
+RUN npm run build
+
 FROM python:3.12-slim@sha256:423ed6ab25b1921a477529254bfeeabf5855151dc2c3141699a1bfc852199fbf
 
 WORKDIR /app
@@ -36,6 +45,8 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY . .
+# Lo compilado en la etapa anterior (la carpeta app/static/dist no se versiona).
+COPY --from=front /app/static/dist app/static/dist
 
 # El modelo de MediaPipe no se versiona en git por su tamaño (~5.6MB);
 # se descarga durante el build de la imagen (ver app/models/descargar_modelo.sh).

@@ -1,6 +1,7 @@
 """HU-13 / HU-14 / HU-15: plan del recorrido, tokens por serie, registro de las series sin camara y pantallas de la persona mayor."""
 
 import json
+import os
 import re
 from datetime import datetime, timedelta, timezone
 
@@ -9,7 +10,7 @@ import pytest
 from app import app as flask_app
 from app.services import evaluacion, recorrido, sesion_capsula
 from app.utils import formato
-from tests.conftest import KINE_A, PACIENTE_USUARIO, texto
+from tests.conftest import KINE_A, PACIENTE_USUARIO, RAIZ, texto
 
 BASE = {"fk_id_usuario": 1, "equipamiento": "", "grupo_muscular": "", "link_video": "", "por_lado": False,
         "usa_tobillera": False, "cantidad_base": 10, "descanso_base_seg": 0, "tipo": "equilibrio", "descripcion": "Paso uno.\nPaso dos."}
@@ -297,9 +298,12 @@ def test_la_sesion_supervisada_conduce_la_misma_capsula_con_controles_y_datos_de
     assert r.status_code == 200
     plan = json.loads(re.search(r"data-plan=\"([^\"]+)\"", html).group(1).replace("&#34;", '"'))
     assert plan["permite_saltar"] is True and [p["nombre"] for p in plan["pasos"]][0] == "Sentarse y pararse"
-    t = texto(r)
+    # Los controles viven en el componente Vue (front/src/SupervisionKine.vue); el servidor entrega el punto de montaje y los datos.
+    assert 'id="supervision"' in html and 'data-url-voz="/paciente/1/voz"' in html
+    with open(os.path.join(RAIZ, "front", "src", "SupervisionKine.vue"), encoding="utf-8") as f:
+        componente = f.read()
     for control in ("Comenzar el ejercicio", "Saltar este ejercicio", "Detener la sesión", "Detalle técnico", "Ángulo principal", "Alertas"):
-        assert control in t
+        assert control in componente
 
 
 def test_la_sesion_de_la_persona_mayor_no_permite_saltar_ejercicios(login_as, mundo):

@@ -142,7 +142,7 @@ def test_csp_restringe_scripts_y_prohibe_embeber(client):
     assert "'nonce-" in script
 
 
-def test_script_en_linea_de_la_camara_lleva_nonce(login_as):
+def test_la_pagina_de_la_camara_ya_no_tiene_scripts_en_linea(login_as):
     from flask import url_for
 
     from app import app as flask_app
@@ -150,8 +150,10 @@ def test_script_en_linea_de_la_camara_lleva_nonce(login_as):
         url = url_for("vision.camara")
     r = login_as("kinea").get(url)
     html = r.get_data(as_text=True)
-    nonce = r.headers["Content-Security-Policy"].split("'nonce-")[1].split("'")[0]
-    assert f'<script nonce="{nonce}">' in html
+    # La lógica de la pantalla es un módulo servido desde el propio sitio (Vue compilado): no hace falta ningún script en línea.
+    assert not [s for s in re.findall(r"<script\b([^>]*)>", html) if "src=" not in s]
+    assert '<script type="module" src="/static/dist/evaluacion.js' in html
+    assert "script-src 'self'" in r.headers["Content-Security-Policy"]
 
 
 def test_paginas_con_sesion_no_se_guardan_en_cache(login_as):

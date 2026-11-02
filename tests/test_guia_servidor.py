@@ -1,12 +1,13 @@
 """HU-19, HU-21 y HU-22 del lado del servidor: comparacion con la vez anterior, resumen del dia y voz por paciente."""
 
+import os
 from datetime import datetime, timedelta, timezone
 
 import pytest
 
 from app.services import frases_guia, progreso, resumen_dia
 from app.services.plan_paciente import inicio_de_hoy
-from tests.conftest import texto
+from tests.conftest import RAIZ, texto
 from tests.test_recorrido import _guardar, _plan, _token, mundo  # noqa: F401  (fixtures y ayudas del recorrido)
 
 F = frases_guia.cargar()
@@ -101,8 +102,11 @@ def test_el_resumen_es_solo_de_la_persona_mayor(login_as, mundo):
 
 
 def test_al_terminar_la_pantalla_ofrece_ver_como_le_fue(login_as, mundo):
-    t = texto(login_as("paciente").get("/mi/sesion"))
-    assert "Ver cómo me fue" in t
+    # La pantalla final vive en el componente Vue; el servidor entrega solo el destino del enlace.
+    respuesta = login_as("paciente").get("/mi/sesion")
+    assert 'data-url-resumen="/mi/resumen"' in respuesta.get_data(as_text=True)
+    with open(os.path.join(RAIZ, "front", "src", "SesionPaciente.vue"), encoding="utf-8") as f:
+        assert "Ver cómo me fue" in f.read()
 
 
 def test_el_logro_de_una_serie_guardada_compara_con_el_dia_anterior(login_as, mundo):
