@@ -1,10 +1,10 @@
 """Blueprints de la aplicacion, uno por area funcional."""
 
 from app.blueprints import (admin, auditoria, auth, capsulas, ejercicios, errores, ingreso, kine, legacy, mi, pacientes,
-                            perfil, programa, rutinas, sesiones, usuarios, vision)
+                            perfil, programa, rutinas, seguimiento, sesiones, usuarios, vision)
 
 BLUEPRINTS = (auth, perfil, errores, admin, auditoria, usuarios, ejercicios, kine, pacientes, sesiones, rutinas,
-              capsulas, programa, ingreso, mi, vision, legacy)
+              capsulas, programa, seguimiento, ingreso, mi, vision, legacy)
 
 
 def register_blueprints(app):

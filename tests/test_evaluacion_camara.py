@@ -311,3 +311,45 @@ def test_con_url_publica_el_canal_queda_atado_a_ese_dominio(monkeypatch):
     assert Settings(**base, url_publica="https://kinemira.cl/").origenes_websocket == ["https://kinemira.cl"]
     monkeypatch.setenv("ALLOWED_ORIGINS", "https://kinemira.cl,https://otro.cl")
     assert Settings(**base, url_publica="https://kinemira.cl").origenes_websocket == ["https://kinemira.cl", "https://otro.cl"]
+
+
+# ------------------------------------------------- HU-28: varios cuadros en vuelo, un solo motor por conexion
+def test_los_cuadros_de_una_conexion_nunca_se_procesan_a_la_vez(canal, monkeypatch):
+    import threading
+    import time
+
+    activos, maximo, procesados = [0], [0], []
+
+    class SesionLenta(_SesionFalsa):
+        incluir_landmarks = True
+
+        def procesar(self, frame):
+            activos[0] += 1
+            maximo[0] = max(maximo[0], activos[0])
+            time.sleep(0.03)
+            activos[0] -= 1
+            procesados.append(1)
+            return frame, {"count": len(procesados), "detectado": True}
+
+    monkeypatch.setattr(socket_events, "EjercicioSession", SesionLenta)
+    monkeypatch.setattr(socket_events, "_decodificar_frame", lambda datos: object())
+    c = canal()
+    c.emit("iniciar_sesion", {"tipo_ejercicio": "squat"})
+    c.get_received()
+    hilos = [threading.Thread(target=c.emit, args=("frame", b"jpeg")) for _ in range(3)]    # tres en vuelo, como el navegador
+    for h in hilos:
+        h.start()
+    for h in hilos:
+        h.join()
+    assert maximo[0] == 1 and len(procesados) == 3                       # uno a la vez, y ninguno se perdio
+    assert [m["args"][0]["count"] for m in c.get_received() if m["name"] == "frame_procesado"] == [1, 2, 3]
+
+
+def test_si_se_acumulan_mas_cuadros_de_los_razonables_se_descartan_en_vez_de_encolar(canal, monkeypatch):
+    c = canal()
+    c.emit("iniciar_sesion", {"tipo_ejercicio": "squat"})
+    c.get_received()
+    sid = next(iter(socket_events._sesiones))
+    monkeypatch.setitem(socket_events._cola_cuadros, sid, socket_events._MAX_COLA_CUADROS)
+    c.emit("frame", b"jpeg")
+    assert "pendientes" in respuesta(c, "error_frame")[0]["mensaje"]

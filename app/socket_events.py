@@ -46,6 +46,20 @@ _candado_guardado = threading.Lock()
 # sid -> caudal acumulado de la conexion (HT-27): solo contadores, nunca contenido.
 _caudal: dict[str, dict] = {}
 
+# HU-28: el navegador puede mandar varios cuadros sin esperar la respuesta del anterior. Cada conexion tiene UN motor, que no
+# admite dos cuadros a la vez ni que se cierre mientras procesa: los cuadros, el inicio y el cierre de una conexion se
+# serializan con un candado propio (sid -> RLock) y se descartan los que se acumulan mas alla de lo razonable.
+_candados: dict[str, threading.RLock] = {}
+_cola_cuadros: dict[str, int] = {}
+_MAX_COLA_CUADROS = 4
+_candado_tablas = threading.Lock()
+
+
+def _candado_de(sid):
+    with _candado_tablas:
+        return _candados.setdefault(sid, threading.RLock())
+
+
 # HT-09: tope de cuadros por segundo de cada conexion (el navegador legitimo manda ~20).
 _tope_cuadros = TopeCuadros(get_settings().limite_cuadros)
 _MAX_BYTES_CUADRO = get_settings().socket_max_bytes
@@ -210,6 +224,11 @@ def _olvidar_sesion(sid):
 
 @socketio.on("iniciar_sesion")
 def on_iniciar_sesion(payload):
+    with _candado_de(request.sid):
+        return _iniciar_sesion(payload)
+
+
+def _iniciar_sesion(payload):
     if not current_user.is_authenticated:
         emit("error_sesion", {"mensaje": "No autenticado"})
         return
@@ -262,6 +281,11 @@ def on_iniciar_sesion(payload):
 
 @socketio.on("toggle_filtro")
 def on_toggle_filtro(payload):
+    with _candado_de(request.sid):
+        return _toggle_filtro(payload)
+
+
+def _toggle_filtro(payload):
     """Activa/desactiva el filtro OneEuro en vivo, sin reiniciar la sesión
     ni perder el contador — permite comparar con/sin suavizado sobre el
     mismo ejercicio (estudio de ablación, ver app/vision_filters.py)."""
@@ -273,6 +297,21 @@ def on_toggle_filtro(payload):
 
 @socketio.on("frame")
 def on_frame(datos_jpeg):
+    sid = request.sid
+    with _candado_tablas:
+        if _cola_cuadros.get(sid, 0) >= _MAX_COLA_CUADROS:      # el motor no da abasto: se descarta en vez de acumular
+            emit("error_frame", {"mensaje": "Demasiados cuadros pendientes, se descarta."})
+            return
+        _cola_cuadros[sid] = _cola_cuadros.get(sid, 0) + 1
+    try:
+        with _candado_de(sid):
+            _procesar_cuadro(datos_jpeg)
+    finally:
+        with _candado_tablas:
+            _cola_cuadros[sid] = max(0, _cola_cuadros.get(sid, 1) - 1)
+
+
+def _procesar_cuadro(datos_jpeg):
     """`datos_jpeg` llega como `bytes` — Flask-SocketIO decodifica solo el
     adjunto binario que manda `camara.js` (`socket.emit("frame", blob)`),
     ya no un dict con un data URL en base64."""
@@ -344,6 +383,11 @@ def on_frame(datos_jpeg):
 
 @socketio.on("finalizar_sesion")
 def on_finalizar_sesion():
+    with _candado_de(request.sid):
+        return _finalizar_sesion()
+
+
+def _finalizar_sesion():
     """Cierre normal desde el boton Detener; responde por acuse para que el navegador
     sepa si el resultado quedo guardado antes de soltar la conexion."""
     guardado, repeticiones = _guardar_sesion(request.sid, "finalizada")
@@ -360,6 +404,14 @@ def on_finalizar_sesion():
 
 @socketio.on("disconnect")
 def on_disconnect():
+    with _candado_de(request.sid):       # espera a que termine el cuadro que se esté procesando
+        _desconectar()
+    with _candado_tablas:
+        _candados.pop(request.sid, None)
+        _cola_cuadros.pop(request.sid, None)
+
+
+def _desconectar():
     _tope_cuadros.olvidar(request.sid)
     _avisadas.discard(request.sid)
     _guardar_sesion(request.sid, "desconexion")

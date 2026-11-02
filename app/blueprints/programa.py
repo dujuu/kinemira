@@ -13,7 +13,7 @@ from app.constants import FRECUENCIA_OTAGO, MSG_GUARDADO_ERROR, MSG_REVISA
 from app.forms.capsulas import AsignacionForm
 from app.repositories import get_repo
 from app.auth import hash_password
-from app.blueprints import _recorrido
+from app.blueprints import _advertencias, _recorrido
 from app.services import acceso_paciente, frases_guia
 from app.services import asignaciones as reglas
 from app.settings import get_settings
@@ -76,6 +76,9 @@ def asignar(id_paciente):
         flash(MSG_GUARDADO_ERROR, "danger")
         return _volver_con_error(id_paciente, paciente, valores, {}, status=500)
     flash(f"Cápsula «{capsula['nombre']}» asignada.", "success")
+    aviso = _advertencias.para(paciente, [i["fk_id_ejercicio"] for i in repo.listar_items_de_capsula(capsula["id"])])
+    if aviso:
+        flash(aviso, "warning")          # HU-11: informa pero ya se guardo; la decision es del kinesiologo
     return redirect(url_ficha(id_paciente, "programa"))
 
 

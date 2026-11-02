@@ -53,6 +53,11 @@ class RegistrosMixin:
             consulta = consulta.eq("medicion", medicion)
         return _primera(consulta.order("finalizado_en", desc=True).limit(1).execute())
 
+    def listar_registros_para_evolucion(self, id_paciente, limite=2000):
+        """Todas las series medidas del paciente, de la mas antigua a la mas reciente, con el nombre del ejercicio (HU-23)."""
+        return _filas(self._tabla("Registros").select("*, Ejercicios(nombre, tipo)").eq("fk_id_paciente", id_paciente)
+                      .order("finalizado_en").order("id").limit(limite).execute())
+
     def listar_registros_previos(self, id_paciente, ids_ejercicio, antes_de, limite=300):
         """Series de esos ejercicios anteriores al instante ISO ``antes_de`` (para comparar con la vez pasada)."""
         if not ids_ejercicio:
