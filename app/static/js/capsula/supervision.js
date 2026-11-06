@@ -57,10 +57,38 @@
       (d.errores_forma || []).filter((e) => e.alerta).forEach((e) => alertas.push(e.mensaje));
       q("[data-campo=alertas]").textContent = alertas.length ? alertas.join(" · ") : "Sin alertas";
     },
+    // Lo que ve la persona mayor (y dice la voz), para que el profesional sepa que se le esta mostrando.
+    mostrarCorreccion(texto) { q("[data-campo=correccion]").textContent = texto || "—"; },
+    mostrarRefuerzo(texto) { q("[data-campo=refuerzo]").textContent = texto; },
+    alConexion(lenta) { q("[data-campo=estado-deteccion]").textContent = lenta ? "Conexión lenta: la imagen llega con retraso" : "Conexión normal"; },
     error(texto) { const el = q("[data-campo=error]"); el.textContent = texto; el.hidden = false; },
     alTerminar(vm) { this.render({ ...vm, fase: "terminada" }); },
     alDetener(vm) { this.render({ ...vm, fase: "detenida" }); },
   };
+
+  // Guia por voz (HU-18 a HU-22): el interruptor cambia en vivo, sin reiniciar ni perder el conteo, y queda guardado en la ficha.
+  const interruptor = q("[data-accion=voz]");
+  const voz = new K.Voz({ activa: interruptor.checked });
+  const guia = new K.Guia({ frases: JSON.parse(raiz.dataset.frases), voz, vista });
+  const alCuadroVista = vista.alCuadro.bind(vista);
+  vista.alCuadro = (datos) => { alCuadroVista(datos); guia.alCuadro(datos); };
+  vista.alIniciarSerie = () => guia.reiniciar();
+  vista.alCerrarSerie = (resultado) => guia.alCerrarSerie(resultado);
+  const alDetenerVista = vista.alDetener.bind(vista);
+  vista.alDetener = (vm) => { guia.alCerrar(); alDetenerVista(vm); };
+  interruptor.addEventListener("change", async () => {
+    voz.activar(interruptor.checked);
+    try {
+      const r = await fetch(raiz.dataset.urlVoz, {
+        method: "POST", headers: { "Content-Type": "application/json", "X-CSRFToken": document.querySelector('meta[name="csrf-token"]').content },
+        body: JSON.stringify({ activa: interruptor.checked }),
+      });
+      if (!r.ok) throw new Error("voz");
+    } catch (e) {
+      vista.error("La voz cambió ahora, pero no pudimos guardar la preferencia.");
+    }
+  });
+  raiz.addEventListener("click", () => voz.desbloquear(), { once: true });
 
   const transporte = new K.Transporte({ video: document.getElementById("camaraLocal"), canvas: document.getElementById("canvasEntrada"), io: window.io });
   const ejecutor = new K.Ejecutor({

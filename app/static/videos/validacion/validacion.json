@@ -1,0 +1,120 @@
+{
+  "_nota": "HU-33. Cada video lleva lo que SE ESPERA de sus alertas. Los de ejecución correcta (controles) no deben disparar ninguna; los deliberadamente mal hechos deben disparar la suya. Los valores 'min' de los videos pendientes son un mínimo de partida (1): al grabarlos, súbelos al número de repeticiones mal hechas a propósito. Ver docs/validacion_alertas.md.",
+  "videos": [
+    {
+      "archivo": "squat2.mp4",
+      "ejercicio": "squat",
+      "descripcion": "CONTROL medido el 25/10/2026: 8 sentadillas correctas del repositorio; ninguna alerta dispara (asimetría máxima observada 7,1° contra el umbral de 15°).",
+      "esperado": {
+        "repeticiones": {
+          "min": 8,
+          "max": 8
+        },
+        "repeticiones_incompletas": {
+          "max": 0
+        },
+        "movimientos_bruscos": {
+          "max": 0
+        },
+        "alertas_asimetria": {
+          "max": 0
+        },
+        "errores_forma": {
+          "max": 0
+        }
+      },
+      "control": true
+    },
+    {
+      "archivo": "validacion/sit_to_stand_correcta.mp4",
+      "ejercicio": "sit_to_stand",
+      "descripcion": "[PENDIENTE: grabar] CONTROL: 8 «pararse y sentarse» bien hechos, a ritmo normal.",
+      "esperado": {
+        "repeticiones_incompletas": {
+          "max": 0
+        },
+        "movimientos_bruscos": {
+          "max": 0
+        },
+        "alertas_asimetria": {
+          "max": 0
+        }
+      },
+      "control": true
+    },
+    {
+      "archivo": "validacion/sit_to_stand_incompleta.mp4",
+      "ejercicio": "sit_to_stand",
+      "descripcion": "[PENDIENTE: grabar] Repeticiones que no completan el recorrido (se levanta a medias).",
+      "esperado": {
+        "repeticiones_incompletas": {
+          "min": 1
+        }
+      }
+    },
+    {
+      "archivo": "validacion/sit_to_stand_brusca.mp4",
+      "ejercicio": "sit_to_stand",
+      "descripcion": "[PENDIENTE: grabar] Repeticiones hechas de golpe, rápido.",
+      "esperado": {
+        "movimientos_bruscos": {
+          "min": 1
+        }
+      }
+    },
+    {
+      "archivo": "validacion/sit_to_stand_asimetrica.mp4",
+      "ejercicio": "sit_to_stand",
+      "descripcion": "[PENDIENTE: grabar] Repeticiones cargando el peso en una sola pierna.",
+      "esperado": {
+        "alertas_asimetria": {
+          "min": 1
+        }
+      }
+    },
+    {
+      "archivo": "validacion/knee_extension_correcta.mp4",
+      "ejercicio": "knee_extension",
+      "descripcion": "[PENDIENTE: grabar] CONTROL: 8 extensiones de rodilla sentado, completas y lentas.",
+      "esperado": {
+        "repeticiones_incompletas": {
+          "max": 0
+        },
+        "movimientos_bruscos": {
+          "max": 0
+        }
+      },
+      "control": true
+    },
+    {
+      "archivo": "validacion/knee_extension_incompleta.mp4",
+      "ejercicio": "knee_extension",
+      "descripcion": "[PENDIENTE: grabar] Extensiones que no llegan a estirar la rodilla.",
+      "esperado": {
+        "repeticiones_incompletas": {
+          "min": 1
+        }
+      }
+    },
+    {
+      "archivo": "validacion/knee_extension_brusca.mp4",
+      "ejercicio": "knee_extension",
+      "descripcion": "[PENDIENTE: grabar] Extensiones de golpe.",
+      "esperado": {
+        "movimientos_bruscos": {
+          "min": 1
+        }
+      }
+    },
+    {
+      "archivo": "validacion/squat_tronco_inclinado.mp4",
+      "ejercicio": "squat",
+      "descripcion": "[PENDIENTE: grabar] Sentadillas inclinando el tronco hacia adelante.",
+      "esperado": {
+        "errores_forma": {
+          "min": 1
+        }
+      }
+    }
+  ]
+}

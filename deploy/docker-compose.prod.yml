@@ -1,0 +1,40 @@
+# Despliegue con certificado (HU-31):  docker compose -f deploy/docker-compose.prod.yml --env-file .env up -d --build
+# Requisitos: ver docs/despliegue.md (dominio apuntando a este servidor, puertos 80 y 443 abiertos, .env de producción).
+services:
+  kinemira:
+    build: ..
+    env_file:
+      - ../.env
+    environment:
+      # Detrás del proxy: HTTPS forzado, cookies Secure, HSTS y la IP real del cliente (un proxy delante).
+      FORZAR_HTTPS: "true"
+      PROXIES_CONFIABLES: "1"
+      URL_PUBLICA: "https://${DOMINIO:?define DOMINIO en el .env}"
+    expose:
+      - "5000"              # solo lo alcanza el proxy: no se publica al exterior
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:5000/login"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2.10-alpine
+    depends_on:
+      kinemira:
+        condition: service_healthy
+    ports:
+      - "80:80"             # el desafío del certificado y la redirección a https
+      - "443:443"
+    environment:
+      DOMINIO: "${DOMINIO:?define DOMINIO en el .env}"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data     # certificados y su cuenta: sin este volumen se pediría uno nuevo en cada arranque
+      - caddy_config:/config
+    restart: unless-stopped
+
+volumes:
+  caddy_data:
+  caddy_config:

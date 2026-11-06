@@ -9,6 +9,7 @@ from datetime import date, timedelta
 import pytest
 from axe_playwright_python.sync_playwright import Axe
 
+from app.auth import hash_password
 from app.services import acceso_paciente
 
 AXE = {"runOnly": {"type": "tag", "values": ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]},
@@ -49,7 +50,7 @@ def persona(repo, evaluacion, servidor):
     asignacion = t("AsignacionesCapsula").insert({"fk_id_capsula": capsula, "fk_id_paciente": evaluacion["paciente"],
                                                   "fecha_inicio": (hoy - timedelta(days=1)).isoformat(),
                                                   "fecha_termino": (hoy + timedelta(days=30)).isoformat(), "frecuencia_semanal": 3}).execute().data[0]["id"]
-    usuario = t("Usuarios").insert({"username": f"paciente-{evaluacion['paciente']}", "password": "x", "rol": "Paciente",
+    usuario = t("Usuarios").insert({"username": f"paciente-{evaluacion['paciente']}", "password": hash_password("no-se-usa-12345"), "rol": "Paciente",
                                     "nombre_completo": "Persona E2E", "fk_id_paciente": evaluacion["paciente"]}).execute().data[0]["id"]
     codigo = acceso_paciente.generar_codigo()
     from dotenv import dotenv_values
@@ -75,12 +76,25 @@ def esperar_texto(pagina, selector, texto, segundos=30):
     raise AssertionError(f"no apareció {texto!r} en {selector}: {pagina.inner_text('main')[:300]}")
 
 
+# Voz falsa: el navegador de pruebas no habla; esto registra cada frase y cuenta las veces que se empezo a decir una encima de otra.
+VOZ_FALSA = """
+window.__dichas = []; window.__encimadas = 0; window.__hablando = false;
+window.SpeechSynthesisUtterance = function (t) { this.text = t; };
+Object.defineProperty(window, "speechSynthesis", { configurable: true, value: {
+  speak(f) { if (!f.text) return; if (window.__hablando) window.__encimadas++; window.__hablando = true; window.__dichas.push(f.text);
+             setTimeout(() => { window.__hablando = false; f.onend && f.onend(); }, 200); },
+  cancel() { window.__hablando = false; }, getVoices() { return []; }, addEventListener() {},
+} });
+"""
+
+
 def test_la_persona_mayor_hace_su_capsula_sola_de_principio_a_fin(chrome, servidor, persona, repo):
     contexto = chrome.new_context()                      # sin la sesión del kinesiólogo: es otro navegador
     pagina = contexto.new_page()
     consola = []
     pagina.on("console", lambda m: consola.append((m.type, m.text)))
     pagina.on("pageerror", lambda e: consola.append(("pageerror", str(e))))
+    pagina.add_init_script(VOZ_FALSA)                   # anota lo que la pantalla diria en voz alta
     try:
         # ---- HU-12: el enlace saluda y tiene UN botón; recién al pulsarlo entra
         pagina.goto(persona["enlace"])
@@ -137,6 +151,19 @@ def test_la_persona_mayor_hace_su_capsula_sola_de_principio_a_fin(chrome, servid
         assert acciones_visibles(pagina) == 1
         sin_violaciones(pagina, "final")
 
+        # ---- HU-18/HU-19: la voz dijo el numero de cada repeticion (la unica que cuenta el motor), sin encimarse
+        dichas = pagina.evaluate("window.__dichas")
+        assert "1" in dichas and "2" in dichas and dichas.index("1") < dichas.index("2"), dichas
+        assert pagina.evaluate("window.__encimadas") == 0
+
+        # ---- HU-21: el resumen, comprensible para un tercero y con una sola accion
+        with pagina.expect_navigation():
+            pagina.click("a:has-text('Ver cómo me fue')")
+        resumen = pagina.inner_text("main")
+        assert "Muy bien" in resumen and "Hiciste todos tus ejercicios" in resumen and "Sentadilla E2E" in resumen
+        assert acciones_visibles(pagina) == 1
+        sin_violaciones(pagina, "resumen")
+
         # ---- lo guardado: dos series con cámara, una de tiempo por lado y una declarada, todas «autoguiado»
         filas = repo._tabla("Registros").select("*").eq("fk_id_paciente", persona["paciente"]).execute().data
         assert {f["modo"] for f in filas} == {"autoguiado"}
@@ -148,7 +175,7 @@ def test_la_persona_mayor_hace_su_capsula_sola_de_principio_a_fin(chrome, servid
         # ---- volver al inicio: ya terminó por hoy
         with pagina.expect_navigation():
             pagina.click("a:has-text('Volver al inicio')")
-        assert "terminaste por hoy" in pagina.inner_text("main") and acciones_visibles(pagina) == 1
+        assert "terminaste por hoy" in pagina.inner_text("main") and acciones_visibles(pagina) == 2     # «Ver cómo me fue» y «Salir»
         violaciones = [t for k, t in consola if "Content Security Policy" in t or k == "pageerror"]
         assert not violaciones, violaciones
     finally:
@@ -224,5 +251,16 @@ def test_el_kinesiologo_conduce_la_misma_capsula_en_sesion_supervisada(sesion_ki
         filas = repo._tabla("Registros").select("*").eq("fk_id_paciente", persona["paciente"]).execute().data
         assert [(f["modo"], f["medicion"]) for f in filas] == [("supervisado", "declarada")]      # lo saltado no se guarda
         assert not consola, consola
+
+        # ---- HU-22: el interruptor cambia en vivo y queda guardado en la ficha del paciente
+        def voz_guardada():
+            return repo._tabla("Pacientes").select("guia_por_voz").eq("id_paciente", persona["paciente"]).execute().data[0]["guia_por_voz"]
+        assert voz_guardada() is True and pagina.is_checked("#interruptor-voz")
+        pagina.uncheck("#interruptor-voz")
+        pagina.wait_for_timeout(800)
+        assert voz_guardada() is False
+        pagina.check("#interruptor-voz")
+        pagina.wait_for_timeout(800)
+        assert voz_guardada() is True
     finally:
         pagina.close()

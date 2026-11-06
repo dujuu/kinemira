@@ -376,38 +376,26 @@
   }
 
   /* ------------------------------------------------------------------
-   * GUÍA POR VOZ (requisito N1 del informe de estado: instrucciones
-   * habladas). Usa la API SpeechSynthesis del navegador, sin dependencias
-   * ni servicios externos. Se limita a una frase cada VOZ_PAUSA_MS para no
-   * encimar mensajes ni hablar sin parar.
+   * GUÍA POR VOZ (HU-18 a HU-22). Comparte los módulos de la persona mayor: nucleo/voz.js (cola con prioridad que no encima
+   * ni acumula mensajes), guia/interprete.js (qué vale la pena decir) y guia/guia.js. Aquí solo se conectan al panel del
+   * profesional, cuyas alertas ya se ven en las insignias. La preferencia se recuerda en este navegador (el box).
    * ------------------------------------------------------------------ */
-  const VOZ_PAUSA_MS = 2500;
-  let ultimaVozMs = 0;
-  let ultimoMensajeVoz = "";
+  const CLAVE_VOZ = "kinemira.guia_por_voz";
+  const voz = new Kinemira.Voz({ activa: false });
+  const guia = new Kinemira.Guia({
+    frases: JSON.parse((checkboxVoz && checkboxVoz.dataset.frases) || "{}"), voz,
+    vista: { mostrarCorreccion() {}, mostrarRefuerzo() {} },
+  });
+  let ultimoAvisoEstado = "";
 
-  function hablar(texto, prioritario) {
-    if (!checkboxVoz || !checkboxVoz.checked) return;
-    if (!("speechSynthesis" in window)) return;
-    const ahora = performance.now();
-    // El conteo de repeticiones es prioritario: interrumpe lo que se esté
-    // diciendo, porque llegar tarde con el número lo vuelve confuso.
-    if (!prioritario) {
-      if (ahora - ultimaVozMs < VOZ_PAUSA_MS) return;
-      if (texto === ultimoMensajeVoz) return;
-    }
-    ultimaVozMs = ahora;
-    ultimoMensajeVoz = texto;
-    if (prioritario) window.speechSynthesis.cancel();
-    const frase = new SpeechSynthesisUtterance(texto);
-    frase.lang = "es-ES";
-    frase.rate = 1.05;
-    window.speechSynthesis.speak(frase);
-  }
+  try {
+    if (checkboxVoz && localStorage.getItem(CLAVE_VOZ) === "1") checkboxVoz.checked = true;
+  } catch (e) { /* sin almacenamiento: la voz queda apagada, como antes */ }
+  voz.activar(Boolean(checkboxVoz && checkboxVoz.checked));
 
   function detenerVoz() {
-    if ("speechSynthesis" in window) window.speechSynthesis.cancel();
-    ultimaVozMs = 0;
-    ultimoMensajeVoz = "";
+    guia.alCerrar();
+    ultimoAvisoEstado = "";
   }
 
   // Lista las cámaras disponibles (webcam integrada, Obsbot USB, etc.) en
@@ -462,6 +450,8 @@
     // reinicia su propio estado en cerrarConexion).
     marcasTiempoFrames = [];
     ultimoCount = 0;
+    guia.reiniciar();
+    voz.desbloquear();      // este clic de «Iniciar» es el gesto que el navegador exige para poder hablar
     limpiarOverlay();
 
     // El modo se fija al arrancar (no se puede conmutar en caliente porque cambia lo que el backend devuelve
@@ -542,7 +532,10 @@
         ciclo_ms: Math.round(meta.cicloMs * 10) / 10,
         backend_ms: data.tiempo_backend_ms ?? null,
         camara: `${canvasEntrada.width}x${canvasEntrada.height}`,
+        calidad: transporte.calidadJpeg,
+        en_vuelo: transporte.enVueloMax,
       });
+      window.__calidadJpeg = transporte.calidadJpeg;
     }
     if (diagnosticoCamaraTexto) {
       const fps = fpsMedido();
@@ -624,16 +617,16 @@
     contadorTexto.textContent = count;
     if (count > ultimoCount) {
       // Refuerzo positivo al completar una repetición: pulso del marcador,
-      // destello verde y el número dicho en voz alta.
+      // destello verde (el número lo dice la guía).
       marcador.classList.remove("pulso");
       void marcador.offsetWidth; // fuerza reflow para poder repetir la animación
       marcador.classList.add("pulso");
       flashRep.classList.remove("on");
       void flashRep.offsetWidth;
       flashRep.classList.add("on");
-      hablar(String(count), true);
     }
     ultimoCount = count;
+    guia.alCuadro(data);
 
     const angulo = data.angulo_cadera ?? data.angulo_codo ?? data.angulo_rodilla;
     if (data.detectado && typeof angulo === "number") {
@@ -654,13 +647,12 @@
     if (estadoTexto.textContent !== textoEstado) estadoTexto.textContent = textoEstado;
     semaforoEstado.className = "semaforo " + claseSemaforo(data);
 
-    // Voz: los errores de forma (seguridad del adulto mayor) tienen
-    // prioridad sobre el mensaje de estado de la sesión.
-    const errorActivo = (data.errores_forma || []).find((e) => e.alerta);
-    if (errorActivo) {
-      hablar(errorActivo.mensaje, false);
-    } else if (!data.detectado && data.mensaje) {
-      hablar(data.mensaje, false);
+    // Sin persona en cuadro la guía no interpreta nada: el aviso de estado se dice una vez por cambio.
+    if (!data.detectado && data.mensaje && data.mensaje !== ultimoAvisoEstado) {
+      ultimoAvisoEstado = data.mensaje;
+      voz.decir(data.mensaje, { clase: "CORRECCION" });
+    } else if (data.detectado) {
+      ultimoAvisoEstado = "";
     }
   }
 
@@ -771,6 +763,8 @@
   // diciendo; si no, el navegador termina de leerla igual.
   if (checkboxVoz) {
     checkboxVoz.addEventListener("change", () => {
+      voz.activar(checkboxVoz.checked);       // en vivo: no reinicia la sesión ni pierde el contador
+      try { localStorage.setItem(CLAVE_VOZ, checkboxVoz.checked ? "1" : "0"); } catch (e) { /* no se recuerda */ }
       if (!checkboxVoz.checked) detenerVoz();
     });
   }

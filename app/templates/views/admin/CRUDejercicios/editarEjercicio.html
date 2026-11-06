@@ -15,5 +15,30 @@
       {% include "views/admin/CRUDejercicios/_formEjercicio.html" %}
     {% endwith %}
   </div>
+
+  {# HU-11: lo que se marca aquí lo define el cliente (el kinesiólogo); al incluir este ejercicio para un paciente con esa
+     limitación, el sistema le avisa pero no le impide guardar. #}
+  <div class="gt-card mt-4" aria-labelledby="titulo-incompatibilidades">
+    <h2 class="h5" id="titulo-incompatibilidades">No apto para…</h2>
+    <p class="gt-text-muted">Marca las limitaciones para las que este ejercicio <strong>no es apto</strong>. Esta definición es clínica: debe venir del kinesiólogo del programa. Al incluirlo para un paciente con esa limitación, el sistema avisará, sin impedir guardar.</p>
+    {% if limitaciones %}
+    <form method="post" action="{{ url_for('ejercicios.incompatibilidades', id_ejercicio=ejercicio.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      {% for lim in limitaciones %}
+      <div class="mb-3">
+        <div class="form-check">
+          <input class="form-check-input" type="checkbox" name="lim_{{ lim.id }}" id="lim_{{ lim.id }}" value="1"{% if lim.id in marcadas %} checked{% endif %}>
+          <label class="form-check-label" for="lim_{{ lim.id }}">{{ lim.nombre }}</label>
+        </div>
+        <label class="form-label gt-text-muted mt-1" for="motivo_{{ lim.id }}">Motivo (opcional) para {{ lim.nombre }}</label>
+        <input class="form-control" type="text" id="motivo_{{ lim.id }}" name="motivo_{{ lim.id }}" maxlength="200" value="{{ marcadas.get(lim.id, '') }}" autocomplete="off">
+      </div>
+      {% endfor %}
+      <button type="submit" class="btn btn-primary" data-loading-text="Guardando...">Guardar</button>
+    </form>
+    {% else %}
+    <p class="mb-0">No hay limitaciones en el catálogo.</p>
+    {% endif %}
+  </div>
 </div>
 {% endblock %}

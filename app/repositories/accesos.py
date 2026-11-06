@@ -11,13 +11,13 @@ class AccesosMixin:
     """La cuenta de la persona mayor y sus codigos de acceso (de cada uno solo se guarda la huella)."""
 
     def get_usuario_de_paciente(self, id_paciente):
-        return _primera(self._tabla("Usuarios").select("*").eq("fk_id_paciente", id_paciente).limit(1).execute())
+        return _primera(self.como_servicio()._tabla("Usuarios").select("*").eq("fk_id_paciente", id_paciente).limit(1).execute())
 
     def crear_usuario_de_paciente(self, id_paciente, username, password_hash, nombre_completo):
         """Cuenta con rol Paciente vinculada a la ficha. La contrasena es un valor que nadie conoce."""
         fila = {"username": username, "password": password_hash, "rol": _ROL_PACIENTE,
                 "nombre_completo": nombre_completo, "fk_id_paciente": id_paciente}
-        return _primera(self._tabla("Usuarios").insert(fila).execute())
+        return _primera(self.como_servicio()._tabla("Usuarios").insert(fila).execute())
 
     def get_acceso_por_huella(self, huella):
         return _primera(self._tabla("AccesosPaciente").select("*").eq("huella", huella).limit(1).execute())

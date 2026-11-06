@@ -11,7 +11,7 @@ from flask import current_app, jsonify, request, url_for
 from flask_login import current_user
 
 from app.repositories import get_repo
-from app.services import plan_paciente, recorrido, sesion_capsula
+from app.services import frases_guia, plan_paciente, progreso, recorrido, sesion_capsula
 from app.utils import formato
 
 log = logging.getLogger(__name__)
@@ -63,7 +63,7 @@ def responder_paso(modo):
     datos = _json()
     token = datos.get("token")
     try:
-        fila, creado = sesion_capsula.registrar_sin_camara(get_repo(), current_app.secret_key, token, current_user.get_id())
+        fila, creado = sesion_capsula.registrar_sin_camara(get_repo().como_servicio(), current_app.secret_key, token, current_user.get_id())
     except Exception:
         log.exception("Error al guardar una serie sin camara")
         return jsonify({"mensaje": "No pudimos guardar este ejercicio."}), 500
@@ -73,4 +73,9 @@ def responder_paso(modo):
         return jsonify({"mensaje": mensajes.get(creado, "No se pudo guardar.")}), 400
     if fila.get("modo") != modo:
         return jsonify({"mensaje": "Esta sesión no corresponde."}), 400
-    return jsonify({"guardado": True, "nuevo": bool(creado)})
+    logro = None
+    try:
+        logro = progreso.logro_de(get_repo().como_servicio(), frases_guia.cargar(), fila, plan_paciente.inicio_de_hoy())
+    except Exception:
+        log.exception("No se pudo comparar la serie con la anterior")
+    return jsonify({"guardado": True, "nuevo": bool(creado), "logro": logro})

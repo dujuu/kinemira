@@ -1,0 +1,23 @@
+# Proxy inverso con HTTPS automático (HU-31): Caddy pide el certificado (Let's Encrypt), lo renueva solo y lo guarda en el volumen
+# caddy_data. Solo necesita que DOMINIO apunte (registro A/AAAA) a este servidor y que lleguen los puertos 80 y 443.
+# WebSocket (el canal de la cámara) pasa por el mismo dominio sin configuración extra.
+{$DOMINIO} {
+	encode zstd gzip
+
+	# Un cuadro de cámara pesa ~35 KB; el servidor descarta lo que pase de 2 MiB. Aquí se corta antes de que llegue.
+	request_body {
+		max_size 3MB
+	}
+
+	reverse_proxy kinemira:5000 {
+		# Sin esto un cuadro quedaría detenido en el búfer del proxy esperando juntarse con otros.
+		flush_interval -1
+		health_uri /login
+		health_interval 30s
+	}
+
+	header {
+		# La app ya envía HSTS y la política de seguridad; esto evita que el proxy anuncie su versión.
+		-Server
+	}
+}

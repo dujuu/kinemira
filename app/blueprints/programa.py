@@ -3,7 +3,7 @@
 import logging
 from datetime import datetime, timezone
 
-from flask import Blueprint, abort, current_app, flash, redirect, render_template, request, url_for
+from flask import Blueprint, abort, current_app, flash, jsonify, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 
 from app import forms
@@ -13,8 +13,8 @@ from app.constants import FRECUENCIA_OTAGO, MSG_GUARDADO_ERROR, MSG_REVISA
 from app.forms.capsulas import AsignacionForm
 from app.repositories import get_repo
 from app.auth import hash_password
-from app.blueprints import _recorrido
-from app.services import acceso_paciente
+from app.blueprints import _advertencias, _recorrido
+from app.services import acceso_paciente, frases_guia
 from app.services import asignaciones as reglas
 from app.settings import get_settings
 from app.utils import formato
@@ -76,6 +76,9 @@ def asignar(id_paciente):
         flash(MSG_GUARDADO_ERROR, "danger")
         return _volver_con_error(id_paciente, paciente, valores, {}, status=500)
     flash(f"Cápsula «{capsula['nombre']}» asignada.", "success")
+    aviso = _advertencias.para(paciente, [i["fk_id_ejercicio"] for i in repo.listar_items_de_capsula(capsula["id"])])
+    if aviso:
+        flash(aviso, "warning")          # HU-11: informa pero ya se guardo; la decision es del kinesiologo
     return redirect(url_ficha(id_paciente, "programa"))
 
 
@@ -180,6 +183,30 @@ def revocar_acceso(id_paciente):
     return redirect(url_ficha(id_paciente, "programa"))
 
 
+@bp.route("/paciente/<int:id_paciente>/voz", methods=["POST"])
+@login_required
+@roles_required("Kinesiologo")
+@owns_paciente
+def voz(id_paciente):
+    """HU-22: activa o desactiva la guia por voz del paciente. Responde JSON si lo pide el script de la sesion supervisada
+    (cambia en vivo, sin recargar) y redirige a la ficha si viene del formulario."""
+    activa = (request.get_json(silent=True) or {}).get("activa") if request.is_json else request.form.get("activa") == "1"
+    if not isinstance(activa, bool):
+        return jsonify({"mensaje": "Valor no válido."}), 400
+    try:
+        get_repo().set_guia_por_voz(id_paciente, activa)
+    except Exception:
+        log.exception("Error al cambiar la guia por voz del paciente %s", id_paciente)
+        if request.is_json:
+            return jsonify({"mensaje": MSG_GUARDADO_ERROR}), 500
+        flash(MSG_GUARDADO_ERROR, "danger")
+        return redirect(url_ficha(id_paciente, "programa"))
+    if request.is_json:
+        return jsonify({"activa": activa})
+    flash("La voz quedó " + ("activada." if activa else "desactivada."), "success")
+    return redirect(url_ficha(id_paciente, "programa"))
+
+
 # ------------------------------------------------------ sesion supervisada (HU-17)
 @bp.route("/paciente/<int:id_paciente>/supervisada", methods=["GET"])
 @login_required
@@ -193,7 +220,8 @@ def supervisada(id_paciente):
         flash("El paciente no tiene una cápsula vigente con ejercicios para conducir.", "warning")
         return redirect(url_ficha(id_paciente, "programa"))
     return render_template("views/kine/CRUDcapsulas/sesionSupervisada.html", paciente=paciente, capsula=plan["capsula"],
-                           plan=_recorrido.plan_cliente(plan, permite_saltar=True), url_programa=url_ficha(id_paciente, "programa"))
+                           plan=_recorrido.plan_cliente(plan, permite_saltar=True), url_programa=url_ficha(id_paciente, "programa"),
+                           frases=frases_guia.para_el_navegador(), voz=paciente.get("guia_por_voz", True) is not False)
 
 
 @bp.route("/paciente/<int:id_paciente>/supervisada/token", methods=["POST"])

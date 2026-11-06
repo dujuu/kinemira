@@ -188,3 +188,11 @@
   display: block;
   color: var(--gt-text-muted);
 }
+
+/* Evolución (HU-23): gráfico de puntos del servidor. Los colores salen de los tokens; el contraste del trazo supera 3:1 (WCAG 1.4.11). */
+.gt-serie { display: block; max-width: 100%; height: auto; margin: 0.5rem 0; }
+.gt-serie__eje { stroke: var(--gt-p-ink-400); stroke-width: 1; }
+.gt-serie__linea { fill: none; stroke: var(--gt-p-blue-300); stroke-width: 2; }
+.gt-serie__punto { fill: var(--gt-primary); stroke: var(--gt-p-white); stroke-width: 2; }
+.gt-lista-observaciones { list-style: none; padding: 0; margin: 0; }
+.gt-lista-observaciones li { padding: 0.75rem 0; border-top: 1px solid var(--gt-p-ink-200); }

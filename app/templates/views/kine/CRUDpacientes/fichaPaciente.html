@@ -30,7 +30,7 @@
   {%- endif -%}
 {%- endmacro %}
 
-{% block title %}{{ paciente.nombre_completo }}: {{ {'sesiones': 'Sesiones', 'rutinas': 'Rutinas', 'programa': 'Programa', 'historial': 'Historial'}.get(pestana, 'Datos') }}{% endblock %}
+{% block title %}{{ paciente.nombre_completo }}: {{ {'sesiones': 'Sesiones', 'rutinas': 'Rutinas', 'programa': 'Programa', 'historial': 'Historial', 'evolucion': 'Evolución'}.get(pestana, 'Datos') }}{% endblock %}
 
 {% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/paciente.css') }}">{% endblock %}
 
@@ -60,7 +60,7 @@
 
   <nav aria-label="Secciones de la ficha de {{ nombre }}">
     <ul class="gt-tabs">
-      {% for clave, etiqueta, cantidad in [('datos', 'Datos', none), ('sesiones', 'Sesiones', sesiones|length), ('rutinas', 'Rutinas', rutinas|length), ('programa', 'Programa', none), ('historial', 'Historial', none)] %}
+      {% for clave, etiqueta, cantidad in [('datos', 'Datos', none), ('sesiones', 'Sesiones', sesiones|length), ('rutinas', 'Rutinas', rutinas|length), ('programa', 'Programa', none), ('evolucion', 'Evolución', none), ('historial', 'Historial', none)] %}
       <li class="gt-tabs__item">
         <a class="gt-tabs__link" href="{{ url_for('pacientes.ficha', id_paciente=id_p, pestana=clave) }}"{% if pestana == clave %} aria-current="page"{% endif %}>{{ etiqueta }}{% if cantidad is not none and not error_carga %} ({{ cantidad }}){% endif %}</a>
       </li>
@@ -121,6 +121,19 @@
       </div>
       <p class="gt-text-muted mt-2 mb-0">El código se muestra una sola vez. Un código nuevo deja sin efecto el anterior.</p>
     </div>
+
+    <div class="gt-card mb-4" aria-labelledby="titulo-voz">
+      <h3 class="h5" id="titulo-voz">Guía por voz</h3>
+      {% set voz_activa = paciente.guia_por_voz is not false %}
+      <p class="mb-2">La pantalla de {{ nombre }} <strong>{{ 'habla' if voz_activa else 'no habla' }}</strong> durante el ejercicio: dice el número de cada repetición, corrige la postura y la felicita. Todo lo que dice también aparece escrito.</p>
+      <form method="post" action="{{ url_for('programa.voz', id_paciente=id_p) }}" class="d-inline">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="activa" value="{{ '0' if voz_activa else '1' }}">
+        <button type="submit" class="btn btn-outline-primary">{{ 'Desactivar la voz' if voz_activa else 'Activar la voz' }}</button>
+      </form>
+    </div>
+
+    {% if programa.advertencia %}<p class="alert alert-warning" role="status">{{ programa.advertencia }}</p>{% endif %}
 
     {% set v = programa.vigente %}
     <div class="gt-card mb-4" aria-labelledby="titulo-vigente">
@@ -201,6 +214,9 @@
     {{ paginacion(historial.pagina, historial.paginas_total, urls_historial.anterior, urls_historial.siguiente, 'Paginación del historial') }}
     {% endif %}
   </section>
+
+  {% elif pestana == 'evolucion' %}
+  {% include "views/kine/CRUDpacientes/_evolucion.html" %}
 
   {% elif pestana == 'sesiones' %}
   <section aria-labelledby="titulo-pestana">
@@ -298,6 +314,10 @@
                  confirmar_etiqueta='Terminar hoy', confirmar_estilo='danger') }}
 {{ confirm_modal(id='confirmar-quitar-programa', titulo='¿Quitar la asignación?', cuerpo='Aún no empieza: no hay datos que perder.',
                  confirmar_etiqueta='Quitar', confirmar_estilo='danger') }}
+{% endif %}
+{% if pestana == 'evolucion' %}
+{{ confirm_modal(id='confirmar-ajustar-plan', titulo='¿Ajustar el plan?', cuerpo='Se crea una copia de la cápsula vigente para que la edites y rige desde mañana. La cápsula actual termina hoy y queda en el historial con todo lo que el paciente hizo.',
+                 confirmar_etiqueta='Crear la copia y editarla', confirmar_estilo='primary') }}
 {% endif %}
 {% if pestana == 'sesiones' %}
 {{ confirm_modal(id='confirmar-eliminar-sesion', titulo='¿Eliminar la sesión?', cuerpo='Esta acción no se puede deshacer.',

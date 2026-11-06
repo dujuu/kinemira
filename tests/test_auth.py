@@ -24,13 +24,9 @@ def test_check_password_nunca_acepta_texto_plano_ni_tipos_raros():
     assert auth.check_password(auth.hash_password("x1"), None) is False
 
 
-def test_verify_and_upgrade_legado_correcta():
-    ok, nuevo = auth.verify_and_upgrade("legado123", "legado123")
-    assert ok is True and auth.is_hashed(nuevo) and auth.check_password(nuevo, "legado123")
-
-
-def test_verify_and_upgrade_legado_incorrecta():
-    assert auth.verify_and_upgrade("legado123", "mala") == (False, None)
+def test_verify_and_upgrade_ya_no_acepta_texto_plano():
+    # HU-29: la clave heredada en texto plano se migra con el comando; el ingreso ya no la acepta ni siquiera si coincide.
+    assert auth.verify_and_upgrade("legado123", "legado123") == (False, None)
 
 
 def test_verify_and_upgrade_ya_hash_no_rehace():
@@ -42,7 +38,7 @@ def test_verify_and_upgrade_ya_hash_no_rehace():
 def test_verify_and_upgrade_vacios():
     assert auth.verify_and_upgrade("", "x") == (False, None)
     assert auth.verify_and_upgrade(None, "x") == (False, None)
-    assert auth.verify_and_upgrade("legado123", None) == (False, None)
+    assert auth.verify_and_upgrade(auth.hash_password("abc12345"), None) == (False, None)
 
 
 def test_verify_and_upgrade_hash_de_metodo_anterior_se_rehace():
@@ -126,18 +122,19 @@ def test_login_con_sesion_iniciada_redirige_a_home(kine_a):
     assert r.status_code == 302 and r.headers["Location"].endswith("/kinesiologo_main")
 
 
-def test_cuenta_legada_queda_hasheada_tras_login(client, fake_db):
-    assert fake_db.usuario("legado")["password"] == "legado123"
+def test_cuenta_con_texto_plano_no_ingresa_y_no_se_modifica(client, fake_db):
     r = login(client, "legado", "legado123")
-    assert r.status_code == 302
-    guardado = fake_db.usuario("legado")["password"]
-    assert auth.is_hashed(guardado) and auth.check_password(guardado, "legado123")
-
-
-def test_cuenta_legada_con_clave_mala_no_se_modifica(client, fake_db):
-    r = login(client, "legado", "mala")
     assert r.status_code == 200 and MSG in texto(r)
     assert fake_db.usuario("legado")["password"] == "legado123"
+
+
+def test_cuenta_con_texto_plano_ingresa_tras_migrarla(app, fake_db):
+    from app.repositories import get_repo
+    from app.services import migracion_contrasenas
+    migracion_contrasenas.migrar(get_repo())
+    c = app.test_client()
+    r = login(c, "legado", "legado123")
+    assert r.status_code == 302 and r.headers["Location"].endswith("/perfil")   # obligada a cambiarla
 
 
 def test_credenciales_incorrectas_mismo_mensaje_usuario_inexistente_o_clave_mala(app, fake_db):
@@ -221,15 +218,6 @@ def test_debe_cambiar_password_permite_logout(app, fake_db):
     login(c, "temporal", "temp12345")
     r = c.post("/logout")
     assert r.headers["Location"].endswith("/login")
-
-
-def test_legado_con_debe_cambiar_conserva_la_marca(app, fake_db):
-    crear_usuario(fake_db, "leg2", "leg212345", legado=True, debe_cambiar_password=True)
-    c = app.test_client()
-    r = login(c, "leg2", "leg212345")
-    assert r.headers["Location"].endswith("/perfil")
-    fila = fake_db.usuario("leg2")
-    assert auth.is_hashed(fila["password"]) and fila["debe_cambiar_password"] is True
 
 
 def test_load_user(app):

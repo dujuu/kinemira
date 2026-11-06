@@ -22,12 +22,17 @@ lugar y participantes; los define el equipo con el cliente.]**
 | 6 | «Descanse hasta que le avise y necesita más tiempo, pídalo» | usa «Más tiempo» | |
 | 7 | «Pare un momento porque se cansó» | pulsa «Detener» y entiende que se guardó | |
 | 8 | «Vuelva a empezar y termine todo» | llega a «¡Muy bien, terminaste!» | |
+| 9 | «Mire cómo le fue hoy» (pulsa «Ver cómo me fue») | cuenta con sus palabras qué hizo; un familiar presente lo entiende sin explicación | |
+| 10 | Durante el ejercicio con cámara, sin avisarle: «¿oyó algo? ¿qué le dijo?» | repite lo que oyó (el número, una corrección o una felicitación) | |
 
 ## Qué observar y anotar
 - **Tiempo** de cada tarea y **dudas en voz alta** («¿y ahora qué hago?»). Anotar la frase textual.
 - **Errores**: toca donde no debía, no ve un botón, no entiende un mensaje, se asusta.
 - **Lectura**: ¿alcanza a leer desde su distancia habitual? ¿cambió de distancia? ¿pidió letra más grande?
 - **Cámara**: ¿entendió dónde pararse? ¿le molestó verse? ¿le inquietó que la grabaran?
+- **Voz** (HU-18 a HU-22): ¿la oyó bien? ¿iba al ritmo del movimiento o llegaba tarde? ¿entendió la corrección? ¿le molestó que hablara
+  o se repitiera? ¿habría preferido sin voz? Probar con el parlante del equipo que usará en casa y confirmar que tiene una voz en
+  español instalada (si no, la pantalla funciona igual, escrita).
 - **Cierre** (preguntas abiertas): «¿Qué fue lo más fácil?», «¿Qué fue lo más difícil o confuso?», «¿Lo usaría sola en su casa?»,
   «¿Qué cambiaría?».
 

@@ -13,6 +13,7 @@ from app.auth import roles_required
 from app.constants import ROL_PACIENTE
 from app.blueprints import _recorrido
 from app.repositories import get_repo
+from app.services import frases_guia, plan_paciente, resumen_dia
 
 log = logging.getLogger(__name__)
 bp = Blueprint("mi", __name__, url_prefix="/mi")
@@ -53,7 +54,26 @@ def sesion():
         flash("Hoy no tienes ejercicios por hacer.", "success" if plan else "info")
         return redirect(url_for("mi.inicio"))
     return render_template("views/paciente/sesion.html", nombre=_primer_nombre(paciente),
-                           plan=_recorrido.plan_cliente(plan), capsula=plan["capsula"])
+                           plan=_recorrido.plan_cliente(plan), capsula=plan["capsula"],
+                           frases=frases_guia.para_el_navegador(), voz=paciente.get("guia_por_voz", True) is not False)
+
+
+@bp.route("/resumen", methods=["GET"])
+@login_required
+@roles_required(ROL_PACIENTE)
+def resumen():
+    """Como le fue hoy (HU-21): ejercicios hechos, cuanto de cada uno y una comparacion simple con la vez anterior.
+    Es una pagina completa del servidor, sin script: la entiende tambien un familiar que la mire."""
+    paciente = paciente_en_sesion()
+    plan = _recorrido.cargar_plan(paciente["id_paciente"])
+    if plan is None or not plan["pasos"]:
+        return redirect(url_for("mi.inicio"))
+    repo = get_repo()
+    previos = repo.listar_registros_previos(paciente["id_paciente"], {p["id_ejercicio"] for p in plan["pasos"]},
+                                            plan_paciente.inicio_de_hoy())
+    datos = resumen_dia.armar(frases_guia.cargar(), _primer_nombre(paciente), plan["pasos"], plan["resumen"],
+                              plan["registros"], previos)
+    return render_template("views/paciente/resumen.html", resumen=datos, plan=plan)
 
 
 @bp.route("/sesion/token", methods=["POST"])

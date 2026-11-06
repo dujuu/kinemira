@@ -42,6 +42,16 @@ def _contexto_form(valores, errores):
             + [{"valor": k, "etiqueta": v} for k, v in EJERCICIOS_CAMARA]}
 
 
+def _contexto_incompatibilidades(repo, id_ejercicio):
+    """Limitaciones del catalogo y las que este ejercicio tiene marcadas como no aptas (HU-11)."""
+    try:
+        marcadas = {i["fk_id_limitacion"]: i.get("motivo") or "" for i in repo.listar_incompatibilidades_de_ejercicio(id_ejercicio)}
+        return {"limitaciones": repo.listar_limitaciones(), "marcadas": marcadas}
+    except Exception:
+        log.exception("Error al cargar las incompatibilidades del ejercicio %s", id_ejercicio)
+        return {"limitaciones": [], "marcadas": {}}
+
+
 def _render_listado(valores=None, errores=None, status=200):
     q = (request.args.get("q") or "").strip()[:100]
     categoria = request.args.get("categoria") or ""
@@ -114,7 +124,7 @@ def editar(id_ejercicio):
 
     def pagina(valores, errores, status=200):
         return render_template("views/admin/CRUDejercicios/editarEjercicio.html", ejercicio=ejercicio,
-                               **_contexto_form(valores, errores)), status
+                               **_contexto_incompatibilidades(repo, id_ejercicio), **_contexto_form(valores, errores)), status
 
     if request.method == "GET":
         return pagina(_valores_de(ejercicio), {})
@@ -132,3 +142,27 @@ def editar(id_ejercicio):
         return pagina(forms.valores(form), {}, status=500)
     flash(f"Ejercicio «{form.nombre.data}» actualizado.", "success")
     return redirect(url_for("ejercicios.listar"))
+
+
+@bp.route("/editar_ejercicio/<int:id_ejercicio>/incompatibilidades", methods=["POST"])
+@login_required
+@roles_required("Administrador")
+def incompatibilidades(id_ejercicio):
+    """HU-11: define para que limitaciones NO es apto este ejercicio. Lo que se marca lo dicta el cliente, no el equipo:
+    el sistema solo lo guarda y avisa al kinesiologo (sin bloquear) cuando lo incluye para un paciente con esa limitacion."""
+    repo = get_repo()
+    if repo.get_ejercicio(id_ejercicio) is None:
+        abort(404)
+    items = []
+    for limitacion in repo.listar_limitaciones():             # solo ids del catalogo: nada que llegue del navegador se guarda
+        if request.form.get(f"lim_{limitacion['id']}") == "1":
+            motivo = (request.form.get(f"motivo_{limitacion['id']}") or "").strip()[:200]
+            items.append({"fk_id_limitacion": limitacion["id"], "motivo": motivo or None})
+    try:
+        repo.definir_incompatibilidades(id_ejercicio, items, current_user.id)
+    except Exception:
+        log.exception("Error al guardar las incompatibilidades del ejercicio %s", id_ejercicio)
+        flash(MSG_GUARDADO_ERROR, "danger")
+    else:
+        flash("Quedó guardado para qué limitaciones no es apto este ejercicio." if items else "Este ejercicio ya no figura como no apto para ninguna limitación.", "success")
+    return redirect(url_for("ejercicios.editar", id_ejercicio=id_ejercicio))

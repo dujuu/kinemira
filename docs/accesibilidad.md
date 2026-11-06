@@ -36,6 +36,11 @@ propios colores en `tokens.css` (`--px-*`); no son la del profesional con otros 
    y pasa axe-core con las reglas WCAG 2.0, 2.1 y 2.2 AA **más** `color-contrast-enhanced` (7:1) en cada pantalla.
    La prueba falla ante cualquier violación y también si una pantalla tiene más de dos acciones visibles.
 
+**Guía por voz y resumen (Sprint 4).** La voz es una ayuda, nunca la única vía: todo lo que se dice (la corrección y el
+refuerzo) también aparece escrito, en regiones `role="status"`, y si el navegador no tiene voz en español la pantalla funciona
+igual. La voz es lenta (0,9), sin servicio externo, y la fija el kinesiólogo por paciente. El resumen de `/mi/resumen` es una
+página del servidor sin script, con una sola acción y revisada con axe-core como las demás pantallas.
+
 Hallazgo de la verificación: axe encontró un contraste insuficiente (texto atenuado sobre el fondo azul del ejercicio
 actual) que los cálculos por tokens no veían; se corrigió y quedó cubierto.
 
@@ -44,5 +49,7 @@ actual) que los cálculos por tokens no veían; se corrigió y quedó cubierto.
 - **Prueba con una persona mayor real** (HU-16 la exige): `docs/pauta_prueba_persona_mayor.md`. Ninguna herramienta dice si
   la persona entiende qué hacer. **[PENDIENTE: realizarla; la organiza el equipo con el cliente]**.
 - Lector de pantalla: axe revisa los atributos, pero no se escuchó la lectura real (NVDA, VoiceOver, TalkBack).
+- La voz real: las pruebas usan una voz falsa que anota lo dicho; no se escuchó con el parlante ni la voz en español de un equipo
+  real de una casa. **[PENDIENTE: probarla en el equipo de la persona mayor.]**
 - Los videos de demostración no tienen subtítulos ni descripción: hoy se muestran sin sonido y con una etiqueta. Cuando el
   cliente entregue los videos reales, pedirlos con subtítulos (WCAG 1.2.2).
