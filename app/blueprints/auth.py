@@ -83,7 +83,7 @@ def login():
         flash(MSG_CREDENCIALES, "danger")
         return _render_login(siguiente, username, foco_password=True)
 
-    repo = get_repo()
+    repo = get_repo().como_servicio()      # aun no hay identidad: el ingreso es del servidor
     try:
         fila, nuevo_hash = _credenciales_validas(repo, username, password)
         if fila is None:

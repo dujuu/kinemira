@@ -23,13 +23,15 @@ import cv2 as cv
 import numpy as np
 from flask import current_app, request
 from flask_login import current_user
-from flask_socketio import emit
+from flask_socketio import ConnectionRefusedError, emit
 
 from app.extensions import socketio
 from app.functions import EjercicioSession, EJERCICIOS_VALIDOS
 from app.repositories import get_repo
-from app.services import evaluacion, registros
+from app.services import evaluacion, frases_guia, plan_paciente, progreso, registros
 from app.services.resumen_sesion import ResumenSesion
+from app.services.tope_cuadros import TopeCuadros
+from app.settings import get_settings
 
 log = logging.getLogger("evaluacion")
 
@@ -43,6 +45,34 @@ _resumenes: dict[str, ResumenSesion] = {}
 _candado_guardado = threading.Lock()
 # sid -> caudal acumulado de la conexion (HT-27): solo contadores, nunca contenido.
 _caudal: dict[str, dict] = {}
+
+# HU-28: el navegador puede mandar varios cuadros sin esperar la respuesta del anterior. Cada conexion tiene UN motor, que no
+# admite dos cuadros a la vez ni que se cierre mientras procesa: los cuadros, el inicio y el cierre de una conexion se
+# serializan con un candado propio (sid -> RLock) y se descartan los que se acumulan mas alla de lo razonable.
+_candados: dict[str, threading.RLock] = {}
+_cola_cuadros: dict[str, int] = {}
+_MAX_COLA_CUADROS = 4
+_candado_tablas = threading.Lock()
+
+
+def _candado_de(sid):
+    with _candado_tablas:
+        return _candados.setdefault(sid, threading.RLock())
+
+
+# HT-09: tope de cuadros por segundo de cada conexion (el navegador legitimo manda ~20).
+_tope_cuadros = TopeCuadros(get_settings().limite_cuadros)
+_MAX_BYTES_CUADRO = get_settings().socket_max_bytes
+# sid de las conexiones a las que ya se les aviso el exceso (para registrar una sola vez).
+_avisadas: set[str] = set()
+
+
+@socketio.on("connect")
+def on_connect(auth=None):
+    """HT-09: el canal solo lo abre quien tiene sesion; un visitante anonimo ni siquiera llega a conectarse."""
+    if not current_user.is_authenticated:
+        raise ConnectionRefusedError("no autenticado")
+
 
 # OPTIMIZACIÓN DE FLUIDEZ: distintas cámaras (webcam integrada, Obsbot USB,
 # etc.) negocian con el navegador resoluciones muy distintas — el selector de
@@ -122,6 +152,17 @@ def _registrar_timing(decode_ms, procesar_ms, encode_ms):
     _timings.clear()
 
 
+def _logro(fila, contexto):
+    """Frase para felicitar al terminar la serie de una capsula, comparada con la vez anterior (HU-19); nunca falla el guardado."""
+    if not contexto.get("capsula"):
+        return None
+    try:
+        return progreso.logro_de(get_repo().como_servicio(), frases_guia.cargar(), fila, plan_paciente.inicio_de_hoy())
+    except Exception:
+        log.exception("No se pudo comparar la serie con la anterior")
+        return None
+
+
 def _guardar_sesion(sid, motivo):
     """Guarda el resultado de la sesion de ``sid`` si es de una rutina y hubo actividad.
 
@@ -135,7 +176,7 @@ def _guardar_sesion(sid, motivo):
         if contexto.get("guardada"):
             return True, resumen.repeticiones
         try:
-            fila, creado = registros.guardar(get_repo(), contexto, resumen, motivo)
+            fila, creado = registros.guardar(get_repo().como_servicio(), contexto, resumen, motivo)   # el token firmado ya dijo de quien es
         except Exception:
             log.exception("No se pudo guardar el resultado de la evaluacion (sesion %s)",
                           contexto.get("sesion_camara"))
@@ -143,9 +184,10 @@ def _guardar_sesion(sid, motivo):
         if fila is None:
             return False, resumen.repeticiones   # sin actividad: no hay nada que guardar
         contexto["guardada"] = True
+        contexto["logro"] = _logro(fila, contexto)
         if creado:
             try:
-                repo = get_repo()
+                repo = get_repo().como_servicio()
                 repo.registrar_auditoria({
                     "usuario_id": contexto["usuario"], "username": contexto.get("username"),
                     "rol": contexto.get("rol"), "accion": "evaluacion.guardada", "metodo": "WS",
@@ -182,6 +224,11 @@ def _olvidar_sesion(sid):
 
 @socketio.on("iniciar_sesion")
 def on_iniciar_sesion(payload):
+    with _candado_de(request.sid):
+        return _iniciar_sesion(payload)
+
+
+def _iniciar_sesion(payload):
     if not current_user.is_authenticated:
         emit("error_sesion", {"mensaje": "No autenticado"})
         return
@@ -234,6 +281,11 @@ def on_iniciar_sesion(payload):
 
 @socketio.on("toggle_filtro")
 def on_toggle_filtro(payload):
+    with _candado_de(request.sid):
+        return _toggle_filtro(payload)
+
+
+def _toggle_filtro(payload):
     """Activa/desactiva el filtro OneEuro en vivo, sin reiniciar la sesión
     ni perder el contador — permite comparar con/sin suavizado sobre el
     mismo ejercicio (estudio de ablación, ver app/vision_filters.py)."""
@@ -245,6 +297,21 @@ def on_toggle_filtro(payload):
 
 @socketio.on("frame")
 def on_frame(datos_jpeg):
+    sid = request.sid
+    with _candado_tablas:
+        if _cola_cuadros.get(sid, 0) >= _MAX_COLA_CUADROS:      # el motor no da abasto: se descarta en vez de acumular
+            emit("error_frame", {"mensaje": "Demasiados cuadros pendientes, se descarta."})
+            return
+        _cola_cuadros[sid] = _cola_cuadros.get(sid, 0) + 1
+    try:
+        with _candado_de(sid):
+            _procesar_cuadro(datos_jpeg)
+    finally:
+        with _candado_tablas:
+            _cola_cuadros[sid] = max(0, _cola_cuadros.get(sid, 1) - 1)
+
+
+def _procesar_cuadro(datos_jpeg):
     """`datos_jpeg` llega como `bytes` — Flask-SocketIO decodifica solo el
     adjunto binario que manda `camara.js` (`socket.emit("frame", blob)`),
     ya no un dict con un data URL en base64."""
@@ -252,6 +319,16 @@ def on_frame(datos_jpeg):
     sesion = _sesiones.get(sid)
     if sesion is None:
         emit("error_sesion", {"mensaje": "Sesión no inicializada. Envía 'iniciar_sesion' primero."})
+        return
+    # HT-09: solo bytes y de tamano razonable, y no mas cuadros por segundo de los que manda un navegador de verdad.
+    if not isinstance(datos_jpeg, (bytes, bytearray)) or not datos_jpeg or len(datos_jpeg) > _MAX_BYTES_CUADRO:
+        emit("error_frame", {"mensaje": "Cuadro inválido, se descarta."})
+        return
+    if not _tope_cuadros.permitir(sid):
+        if sid not in _avisadas:
+            _avisadas.add(sid)
+            log.warning("Conexion %s sobrepasa el tope de cuadros por segundo; se descartan los excedentes", sid)
+        emit("error_frame", {"mensaje": "Demasiados cuadros por segundo, se descarta."})
         return
 
     t0 = time.perf_counter()
@@ -306,6 +383,11 @@ def on_frame(datos_jpeg):
 
 @socketio.on("finalizar_sesion")
 def on_finalizar_sesion():
+    with _candado_de(request.sid):
+        return _finalizar_sesion()
+
+
+def _finalizar_sesion():
     """Cierre normal desde el boton Detener; responde por acuse para que el navegador
     sepa si el resultado quedo guardado antes de soltar la conexion."""
     guardado, repeticiones = _guardar_sesion(request.sid, "finalizada")
@@ -316,11 +398,22 @@ def on_finalizar_sesion():
                    else "Sin actividad registrada: no se guardó nada.")
     else:
         mensaje = ""   # modo libre: no se guarda
-    return {"guardado": guardado, "repeticiones": repeticiones, "mensaje": mensaje}
+    return {"guardado": guardado, "repeticiones": repeticiones, "mensaje": mensaje,
+            "logro": (_contextos.get(request.sid) or {}).get("logro") if guardado else None}
 
 
 @socketio.on("disconnect")
 def on_disconnect():
+    with _candado_de(request.sid):       # espera a que termine el cuadro que se esté procesando
+        _desconectar()
+    with _candado_tablas:
+        _candados.pop(request.sid, None)
+        _cola_cuadros.pop(request.sid, None)
+
+
+def _desconectar():
+    _tope_cuadros.olvidar(request.sid)
+    _avisadas.discard(request.sid)
     _guardar_sesion(request.sid, "desconexion")
     _olvidar_sesion(request.sid)
     _resumir_caudal(request.sid)

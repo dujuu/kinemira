@@ -7,13 +7,14 @@ from flask_login import current_user, login_required
 
 from app import forms
 from app.auth import owns_paciente, roles_required
+from app.blueprints import _advertencias
 from app.blueprints._ficha import opciones, render_ficha, rutina_autorizada, url_ficha, valores_de_rutina
 from app.constants import (CATEGORIAS_EJERCICIO, EJERCICIOS_CAMARA, MSG_CARGA_ERROR, MSG_GUARDADO_ERROR, MSG_REVISA,
                            OBJETIVOS_RUTINA)
 from app.forms.pacientes import RutinaForm
 from app.forms.rutinas import AgregarEjercicioForm, MoverEjercicioForm
 from app.repositories import get_repo
-from app.services import evaluacion
+from app.services import evaluacion, frases_guia
 from app.services.ejercicios import consulta_de_biblioteca
 from app.services.rutinas import plan_mover
 
@@ -123,7 +124,7 @@ def _volver(id_rutina):
 @login_required
 @roles_required("Kinesiologo")
 def agregar_ejercicio(id_rutina):
-    rutina_autorizada(id_rutina)
+    rutina = rutina_autorizada(id_rutina)
     form = AgregarEjercicioForm(request.form)
     if not form.validate():
         flash(forms.errores(form)["fkIdEjercicio"], "danger")
@@ -140,6 +141,9 @@ def agregar_ejercicio(id_rutina):
         flash(MSG_GUARDADO_ERROR, "danger")
         return _volver(id_rutina)
     flash(f"«{ejercicio.get('nombre')}» agregado a la rutina.", "success")
+    aviso = _advertencias.para(repo.get_paciente(rutina.get("fk_id_paciente")), [ejercicio["id"]])
+    if aviso:
+        flash(aviso, "warning")          # HU-11: informa pero ya se guardo; la decision es del kinesiologo
     return _volver(id_rutina)
 
 
@@ -216,4 +220,4 @@ def evaluar(id_rutina, id_item):
     contexto = {"paciente": paciente, "rutina": rutina, "ejercicio": ejercicio, "tipo": tipo,
                 "tipo_nombre": dict(EJERCICIOS_CAMARA)[tipo],
                 "url_rutina": url_for("rutinas.seleccionar_ejercicio", id_rutina=id_rutina)}
-    return render_template("views/kine/cam.html", contexto=contexto, token=token)
+    return render_template("views/kine/cam.html", contexto=contexto, token=token, frases=frases_guia.para_el_navegador())

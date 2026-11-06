@@ -10,7 +10,7 @@ from app.auditoria import marcar_paciente
 from app.auth import puede_acceder_rutina, puede_acceder_sesion
 from app.constants import EVALUACIONES, GENEROS, MSG_CARGA_ERROR, OBJETIVOS_CAPSULA, OBJETIVOS_RUTINA
 from app.repositories import get_repo
-from app.services import acceso_paciente, asignaciones
+from app.services import acceso_paciente, asignaciones, evolucion
 from app.services.historial import pagina_de_historial
 from app.utils import formato
 from app.utils.formato import numero_texto
@@ -84,6 +84,14 @@ def programa_valores_vacios():
     return valores_vacios()
 
 
+def _advertencia_del_plan(repo, paciente, vigente):
+    """HU-11: ejercicios de la capsula vigente que figuran como no aptos para la limitacion del paciente (texto, o vacio)."""
+    if not vigente:
+        return ""
+    from app.blueprints import _advertencias
+    return _advertencias.para(paciente, [i["fk_id_ejercicio"] for i in repo.listar_items_de_capsula(vigente["fk_id_capsula"])])
+
+
 def _programa_de(repo, id_paciente):
     """Lo que muestra la pestaña Programa: la capsula vigente, el resto del historial y las capsulas asignables."""
     hoy = formato.hoy()
@@ -93,6 +101,15 @@ def _programa_de(repo, id_paciente):
             "otras": [a for a in con_estado if a["estado"] != "vigente"],
             "capsulas": [{"valor": str(c["id"]), "etiqueta": c["nombre"]} for c in repo.listar_capsulas_de(current_user.id)],
             "estados": asignaciones.ESTADOS, "acceso": _acceso_de(repo, id_paciente)}
+
+
+def _evolucion_de(repo, id_paciente):
+    """Lo que muestra la pestaña Evolución (HU-23, HU-25): series por ejercicio, observaciones y el plan vigente."""
+    hoy = formato.hoy()
+    vigente = repo.get_asignacion_vigente(id_paciente, hoy.isoformat())
+    return {**evolucion.por_ejercicio(repo.listar_registros_para_evolucion(id_paciente)),
+            "observaciones": repo.listar_observaciones_de(id_paciente), "vigente": vigente,
+            "con_estado": asignaciones.estado(vigente, hoy) if vigente else None}
 
 
 def _acceso_de(repo, id_paciente):
@@ -105,12 +122,13 @@ def _acceso_de(repo, id_paciente):
 
 def render_ficha(paciente, pestana="datos", edicion=False, status=200, val_paciente=None, err_paciente=None,
                  val_sesion=None, err_sesion=None, val_rutina=None, err_rutina=None, pagina=1,
-                 val_asignacion=None, err_asignacion=None, acceso_nuevo=None):
+                 val_asignacion=None, err_asignacion=None, acceso_nuevo=None, val_observacion=None, err_observacion=None):
     repo = get_repo()
     sesiones, rutinas, error_carga = [], [], False
     ejercicios_por_rutina = {}
     historial = None
     programa = None
+    seguimiento = None
     try:
         sesiones = repo.listar_sesiones_de(paciente["id_paciente"])
         rutinas = repo.listar_rutinas_de(paciente["id_paciente"])
@@ -119,6 +137,9 @@ def render_ficha(paciente, pestana="datos", edicion=False, status=200, val_pacie
             historial = pagina_de_historial(repo, paciente["id_paciente"], pagina)
         if pestana == "programa" and not edicion:
             programa = _programa_de(repo, paciente["id_paciente"])
+            programa["advertencia"] = _advertencia_del_plan(repo, paciente, programa["vigente"])
+        if pestana == "evolucion" and not edicion:
+            seguimiento = _evolucion_de(repo, paciente["id_paciente"])
     except Exception:
         log.exception("Error al cargar sesiones/rutinas del paciente %s", paciente.get("id_paciente"))
         flash(MSG_CARGA_ERROR, "danger")
@@ -137,7 +158,8 @@ def render_ficha(paciente, pestana="datos", edicion=False, status=200, val_pacie
         "views/kine/CRUDpacientes/fichaPaciente.html", paciente=paciente,
         pestana="datos" if edicion else pestana, edicion=edicion, sesiones=sesiones, rutinas=rutinas,
         ejercicios_por_rutina=ejercicios_por_rutina,
-        historial=historial, urls_historial=urls_historial, programa=programa,
+        historial=historial, urls_historial=urls_historial, programa=programa, seguimiento=seguimiento,
+        val_observacion=val_observacion if val_observacion is not None else {"texto": ""}, err_observacion=err_observacion or {},
         val_asignacion=val_asignacion if val_asignacion is not None else programa_valores_vacios(),
         err_asignacion=err_asignacion or {}, acceso_nuevo=acceso_nuevo,
         error_carga=error_carga, hoy=hoy, generos=opciones(GENEROS), evaluaciones=opciones_evaluacion(),

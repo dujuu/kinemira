@@ -98,3 +98,45 @@ Entre las tres alternativas del backlog:
 **Orden propuesto para HU-28:** (a) cuadros en vuelo + calidad adaptativa con piso de 10 fps;
 (b) medir en 2–3 domicilios reales; (c) pasar a video comprimido solo si (b) lo exige.
 La decisión final queda sujeta a esa medición en domicilio `[PENDIENTE]`.
+
+---
+
+# HU-28 — Lo implementado y su resultado
+
+**Implementado (opción 2 de la recomendación, sin tocar el motor):** hasta 3 cuadros en vuelo a la vez en lugar de esperar cada
+respuesta, y calidad adaptativa que reacciona al `ciclo_ms` medido en vivo (`app/static/js/nucleo/adaptacion.js`, integrada en
+`nucleo/transporte.js`). Lo que decide, en orden:
+
+1. Si el límite es el servidor (el motor es ≥ 70 % del ciclo): **un solo** cuadro en vuelo (encolar solo agrega retraso).
+2. Si el límite es la red: primero **más cuadros en vuelo** (cuesta latencia, no calidad); luego **menos calidad JPEG**
+   (0,7 → 0,3 de a 0,1); luego **imagen más chica** (640 → 480 → 320 de ancho; el motor igual reduce todo a 640).
+3. **Nunca** se reducen los cuadros por segundo a propósito (el motor arma la sesión por número de cuadros). Si aun así quedan
+   bajo 10 por segundo, la pantalla de la persona mayor avisa en simple («Tu conexión está lenta…») y sigue.
+4. Se devuelve el tamaño y la calidad solo tras 6 s seguidos de conexión buena (para no oscilar).
+
+En el servidor, como ahora pueden llegar cuadros sin esperar al anterior, los cuadros, el inicio y el cierre de cada conexión se
+serializan con un candado por conexión (el motor no admite dos cuadros a la vez) y se descartan los que se acumulen más allá de 4.
+
+**Resultado** (misma emulación con Toxiproxy y misma cámara falsa; 30 s por perfil; «antes» está en `docs/caudal/antes_hu28/`):
+
+| Perfil emulado | fps antes | fps después (últimos 10 s) | Imagen final | Repeticiones contadas en 30 s (video de 14) |
+|---|---|---|---|---|
+| Sin límite | 19,3 | 19,6 | 640×480, calidad 0,7 | 14 |
+| Fibra 100 Mbps | 13,9 | 19,7 | 640×480, 0,7 | 14 |
+| Cable 20 Mbps | 8,3 | 17,0 | 640×480, 0,7 | 14 |
+| ADSL 3 Mbps | 4,3 | 16,5 | 480×360, 0,3 | **6** |
+| Rural 1 Mbps | 2,0 | 11,5 | 320×240, 0,3 | **0** |
+
+**Lectura honesta.**
+
+- La conexión ya **se sostiene sin cortes** hasta el perfil rural y los cuadros por segundo suben entre 2 y 5 veces.
+- **El conteo es correcto hasta cable (14 de 14).** En ADSL y rural **no lo es** en este video, aunque los cuadros por segundo
+  sean altos. La causa es la ya anotada arriba: el motor exige 8 cuadros seguidos en la postura inicial para (re)armar la
+  sesión, y con menos de ~20 cuadros por segundo, o con una imagen muy chica que a ratos pierde a la persona, vuelve a necesitar
+  re-armarse y deja pasar repeticiones. El video de prueba (sentadillas seguidas) es el caso más exigente: una persona mayor que
+  hace «sentarse y pararse» con pausa arriba re-arma con más calma. **[PENDIENTE: confirmarlo con una persona real y con
+  medición en domicilio.]**
+- **Decisión que queda abierta (no se tomó, porque toca el motor):** pasar el re-armado de «8 cuadros» a «0,3 segundos». Es la
+  única forma de que el conteo no dependa de la conexión. Alternativa: el plan B (video comprimido, ~0,6–1,2 Mbit/s).
+- Criterios de HU-28: alternativa implementada y justificada ✅ · se sostiene sin cortes ✅ (en la emulación) · conteo correcto en
+  esas condiciones 🟡 (hasta cable) · motor sin modificar ✅.

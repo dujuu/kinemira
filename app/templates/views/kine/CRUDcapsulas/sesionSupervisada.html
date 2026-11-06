@@ -15,7 +15,8 @@
                         {'etiqueta': paciente.nombre_completo, 'url': url_programa}, {'etiqueta': 'Sesión supervisada'}]) }}
 
   <div id="supervision" data-plan="{{ plan|tojson|forceescape }}" data-url-token="{{ url_for('programa.supervisada_token', id_paciente=paciente.id_paciente) }}"
-       data-url-paso="{{ url_for('programa.supervisada_paso', id_paciente=paciente.id_paciente) }}">
+       data-url-paso="{{ url_for('programa.supervisada_paso', id_paciente=paciente.id_paciente) }}"
+       data-url-voz="{{ url_for('programa.voz', id_paciente=paciente.id_paciente) }}" data-frases="{{ frases|tojson|forceescape }}">
     <p class="gt-text-muted">Tú conduces la cápsula: el recorrido, los tiempos y el guardado son los mismos que cuando la persona la hace sola, y el resultado
       queda marcado como «supervisado». Los datos técnicos son solo para ti.</p>
     <p class="alert alert-danger" role="alert" data-campo="error" hidden></p>
@@ -51,7 +52,14 @@
           <dt>Detección</dt><dd data-campo="estado-deteccion">—</dd>
           <dt>Ángulo principal</dt><dd data-campo="angulo">—</dd>
           <dt>Alertas</dt><dd data-campo="alertas">—</dd>
+          <dt>Corrección que ve la persona</dt><dd data-campo="correccion">—</dd>
+          <dt>Último refuerzo</dt><dd data-campo="refuerzo">—</dd>
         </dl>
+        <div class="form-check form-switch mb-3">
+          <input class="form-check-input" type="checkbox" role="switch" id="interruptor-voz" data-accion="voz"{% if voz %} checked{% endif %}>
+          <label class="form-check-label" for="interruptor-voz">Guía por voz</label>
+          <div class="form-text">Cambia en vivo y queda guardado para {{ paciente.nombre_completo.split(' ')[0] }}.</div>
+        </div>
         <h3 class="h6">Secuencia</h3>
         <ol class="mb-0">{% for p in plan.pasos %}<li>{{ p.nombre }} <span class="gt-text-muted">· {{ p.dosis_texto }}</span></li>{% endfor %}</ol>
       </section>
@@ -62,7 +70,11 @@
 
 {% block scripts %}
 <script src="{{ url_for('static', filename='js/socket.io.min.js') }}"></script>
+<script src="{{ url_for('static', filename='js/nucleo/adaptacion.js') }}"></script>
 <script src="{{ url_for('static', filename='js/nucleo/transporte.js') }}"></script>
+<script src="{{ url_for('static', filename='js/nucleo/voz.js') }}"></script>
+<script src="{{ url_for('static', filename='js/guia/interprete.js') }}"></script>
+<script src="{{ url_for('static', filename='js/guia/guia.js') }}"></script>
 <script src="{{ url_for('static', filename='js/capsula/maquina.js') }}"></script>
 <script src="{{ url_for('static', filename='js/capsula/ejecutor.js') }}"></script>
 <script src="{{ url_for('static', filename='js/capsula/supervision.js') }}"></script>

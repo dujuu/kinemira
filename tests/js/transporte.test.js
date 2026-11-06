@@ -25,7 +25,7 @@ function armar(opciones = {}) {
   };
   const video = { srcObject: null, videoWidth: 640, videoHeight: 480, play: async () => {} };
   const t = new Transporte({
-    video, canvas, io: () => socket, payloadIniciar: () => ({ token: "t1" }), fpsMax: 1000,
+    video, canvas, io: () => socket, payloadIniciar: () => ({ token: "t1" }), fpsMax: 1000, adaptar: false,
     hooks: new Proxy({}, { get: (_, nombre) => (...args) => avisos.push([nombre, ...args]) }), ...opciones,
   });
   return { t, socket, avisos, video, canvas };
@@ -160,4 +160,73 @@ test("abrirCamara pide la resolución ideal, reutiliza el stream y avisa si la c
   assert.equal(pedidos.length, 1);                            // ya hay stream: no pide otra vez
   oyente();
   assert.ok(avisos.some((a) => a[0] === "onCamaraPerdida"));
+});
+
+// ---- HU-28: varios cuadros en vuelo y calidad que se adapta a la conexion medida
+test("con adaptacion hay hasta dos cuadros en vuelo sin esperar la respuesta del primero", async () => {
+  const { t, socket } = armar({ adaptar: true });
+  t.conectar();
+  socket.recibir("sesion_lista", {});
+  await esperar(40);
+  assert.equal(socket.enviados("frame").length, 2);                 // dos en vuelo, no tres: el tope inicial es 2
+  socket.recibir("frame_procesado", { count: 0, tiempo_backend_ms: 30 });
+  await esperar(20);
+  assert.equal(socket.enviados("frame").length, 3);                 // al llegar una respuesta, sale otro
+});
+
+test("las respuestas de la serie anterior que llegan tarde no cuentan ni se toman por las de la nueva", async () => {
+  const { t, socket, avisos } = armar({ adaptar: true });
+  t.conectar();
+  socket.recibir("sesion_lista", {});
+  await esperar(40);
+  t.iniciarSesion();                                                // quedaron 2 cuadros en vuelo de la serie anterior
+  socket.recibir("frame_procesado", { count: 9 });                  // tarde: se ignora
+  socket.recibir("frame_procesado", { count: 9 });
+  assert.equal(avisos.filter((a) => a[0] === "onFrame").length, 0);
+  socket.recibir("sesion_lista", {});
+  await esperar(40);
+  socket.recibir("frame_procesado", { count: 1 });                  // este si es de la serie nueva
+  assert.equal(avisos.filter((a) => a[0] === "onFrame").length, 1);
+});
+
+test("con una conexion lenta baja la calidad del JPEG y avisa si ya no hay mas que hacer", async () => {
+  const calidades = [];
+  const { t, socket, avisos, canvas } = armar({ adaptar: true, adaptacion: { cadaMs: 0, minMuestras: 2 } });
+  canvas.toBlob = (cb, _tipo, calidad) => { calidades.push(calidad); cb({ size: 1000 }); };
+  t.conectar();
+  socket.recibir("sesion_lista", {});
+  await esperar(20);
+  const reloj = performance.now;
+  let ahora = 1000;
+  performance.now = () => (ahora += 150);                           // ~6 respuestas por segundo
+  try {
+    for (let i = 0; i < 40; i++) { socket.recibir("frame_procesado", { count: 0, tiempo_backend_ms: 30 }); await esperar(2); }
+  } finally { performance.now = reloj; }
+  assert.ok(Math.min(...calidades) <= 0.5, `la calidad no bajo: ${calidades}`);
+  assert.equal(avisos.some((a) => a[0] === "onConexionLenta" && a[1] === true), true);
+  assert.ok(t.calidadJpeg >= 0.3);                                  // nunca por debajo del piso
+});
+
+test("al cerrar la conexion la adaptacion vuelve a sus valores de partida", async () => {
+  const { t, socket } = armar({ adaptar: true });
+  t.conectar();
+  t.calidadJpeg = 0.3;
+  t.cerrarConexion();
+  assert.equal(t.calidadJpeg, 0.7);
+  assert.equal(t._vuelo.length, 0);
+});
+
+test("al achicar la imagen por la conexion, el cuadro que sale es mas chico", async () => {
+  const { t, socket, canvas } = armar({ adaptar: true, adaptacion: { cadaMs: 0, minMuestras: 2, escalas: [1, 0.5] } });
+  t.video.videoWidth = 640; t.video.videoHeight = 480;
+  t.conectar();
+  socket.recibir("sesion_lista", {});
+  await esperar(20);
+  const reloj = performance.now;
+  let ahora = 1000;
+  performance.now = () => (ahora += 150);
+  try {
+    for (let i = 0; i < 80; i++) { socket.recibir("frame_procesado", { count: 0, tiempo_backend_ms: 30 }); await esperar(1); }
+  } finally { performance.now = reloj; }
+  assert.deepEqual([canvas.width, canvas.height], [320, 240]);
 });

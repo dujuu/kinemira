@@ -38,6 +38,9 @@ def create_app() -> Flask:
     from app.blueprints import register_blueprints
     register_blueprints(aplicacion)
 
+    from app.cli import registrar_comandos
+    registrar_comandos(aplicacion)
+
     from app import models  # noqa: F401  (registra user_loader)
     from app import socket_events  # noqa: F401  (manejadores de WebSocket)
     return aplicacion

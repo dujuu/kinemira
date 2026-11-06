@@ -75,7 +75,7 @@ def _errores_cambio_password(fila, actual, nueva, repite):
 @limiter.limit(lambda: current_app.config["LIMITE_CAMBIO_PASSWORD"])
 def cambiar_password():
     repo = get_repo()
-    fila = repo.get_usuario(current_user.id)
+    fila = repo.get_usuario_con_clave(current_user.id)      # hay que verificar la contrasena actual
     if fila is None:
         logout_user()
         return redirect(url_for("auth.login"))

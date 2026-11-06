@@ -34,5 +34,12 @@ class AsignacionesMixin:
         """Acorta la vigencia (termina en ``fecha_termino``); la asignacion queda en el historial."""
         return _primera(self._tabla("AsignacionesCapsula").update({"fecha_termino": fecha_termino}).eq("id", id).execute())
 
+    def ajustar_plan(self, id_asignacion, id_usuario, nombre, hoy):
+        """HU-25, atomico: copia la capsula vigente, cierra la asignacion vieja hoy y asigna la copia desde manana.
+        Devuelve ``{id_capsula, id_asignacion}``; el historial del plan anterior queda intacto."""
+        respuesta = self.cliente.rpc("ajustar_plan", {"p_asignacion": id_asignacion, "p_usuario": id_usuario,
+                                                      "p_nombre": nombre, "p_hoy": hoy.isoformat()}).execute()
+        return _primera(respuesta)
+
     def eliminar_asignacion(self, id):
         self._tabla("AsignacionesCapsula").delete().eq("id", id).execute()

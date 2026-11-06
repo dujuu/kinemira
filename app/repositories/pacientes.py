@@ -38,6 +38,10 @@ class PacientesMixin:
             return self.get_paciente(id)
         return _primera(self._tabla("Pacientes").update(cambios).eq("id_paciente", id).execute())
 
+    def set_guia_por_voz(self, id_paciente, activa):
+        """HU-22: la voz se activa o desactiva por paciente."""
+        return _primera(self._tabla("Pacientes").update({"guia_por_voz": bool(activa)}).eq("id_paciente", id_paciente).execute())
+
     def inactivar_paciente(self, id, id_usuario):
         """Borrado logico: la ficha deja de listarse pero su historial clinico se conserva."""
         cambios = {"activo": False, "inactivado_en": datetime.now(timezone.utc).isoformat(),
