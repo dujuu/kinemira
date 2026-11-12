@@ -250,7 +250,8 @@ _LANDMARKS_REQUERIDOS = {
 # Los perfiles de Otago (app/vision_perfiles.py) se registran en las mismas tablas.
 for _p in VP.PERFILES.values():
     _ANGULO_PRINCIPAL_KEY[_p.clave] = "angulo_principal"
-    _POSTURA_VALIDA_FN[_p.clave] = _p.en_reposo
+    # Los que se arman con solo verse (posturas sostenidas, vueltas, caminata libre) no exigen partir de un reposo.
+    _POSTURA_VALIDA_FN[_p.clave] = _p.en_reposo if _p.armado == "reposo" else (lambda _valor: True)
     _LANDMARKS_REQUERIDOS[_p.clave] = _p.puntos_requeridos
 # Mensajes para la UI según el estado de sesión (se muestran al kinesiólogo).
 _MENSAJES_UI = {
@@ -1122,16 +1123,24 @@ def _crear_procesador_perfil(perfil):
     `extendida` = llegada alcanzada) que `_procesar_knee_extension`, así que `EjercicioSession._reset_transiente` la reinicia igual.
 
     Es UNILATERAL por diseño (se sigue el lado que corresponde a `perfil.agregacion`) y no calcula asimetría ni errores de forma:
-    ningún ejercicio de esta tabla los define todavía."""
+    ningún ejercicio de esta tabla los define todavía.
+
+    Además de las repeticiones (`perfil.modo == "repeticion"`) hay tres modos en que `count` significa otra cosa (`perfil.cuenta`):
+    segundos en una postura (`sostenida`), pasos o vueltas por cambios de lado del valor (`alternancia`) y minutos con pasos
+    (`actividad`). En todos `count` solo sube y sobrevive a perder a la persona, igual que las repeticiones."""
     def procesar(frame, landmarks, width, height, estado, timestamp_ms, contar=True):
-        puntos = [VP.puntos_visibles_de_lado(perfil, landmarks, i, width, height) for i in (0, 1)]
-        valor, por_lado = VP.evaluar(perfil, puntos)
+        valor, por_lado = VP.medir(perfil, landmarks, width, height)
         if valor is None:      # no se ve ningún lado: no hay nada que medir ni contar en este cuadro
             return {"angulo_principal": None, perfil.clave_info: None, "count": estado["count"], "direccion_sugerida": None,
                     "repeticion_incompleta": estado.get("_ultima_repeticion_incompleta", False), "movimiento_brusco": False}
 
         velocidad_angular = _actualizar_calidad(estado, valor, timestamp_ms)
-        movimiento_brusco = abs(velocidad_angular) > VELOCIDAD_ANGULAR_MAXIMA_GRADOS_SEG
+        # El umbral de «brusco» es una velocidad angular: solo tiene sentido en repeticiones medidas en grados.
+        movimiento_brusco = (perfil.modo == "repeticion" and perfil.unidad == "°"
+                             and abs(velocidad_angular) > VELOCIDAD_ANGULAR_MAXIMA_GRADOS_SEG)
+
+        if perfil.modo != "repeticion":
+            return _procesar_modo_continuo(perfil, frame, landmarks, width, height, estado, timestamp_ms, contar, valor)
 
         for a, b in perfil.segmentos():     # los segmentos del ejercicio, solo donde se ven los dos extremos
             if landmarks[a].visibility >= VISIBILIDAD_MINIMA and landmarks[b].visibility >= VISIBILIDAD_MINIMA:
@@ -1164,9 +1173,70 @@ def _crear_procesador_perfil(perfil):
             "repeticion_incompleta": estado.get("_ultima_repeticion_incompleta", False),
             "direccion_sugerida": direccion_sugerida,
             "calibrado": perfil.calibrado,
+            "unidad_cuenta": perfil.cuenta,
             "count": estado["count"],
         }
     return procesar
+
+
+def _dibujar_segmentos(perfil, frame, landmarks, width, height):
+    for a, b in perfil.segmentos():     # los segmentos del ejercicio, solo donde se ven los dos extremos
+        if landmarks[a].visibility >= VISIBILIDAD_MINIMA and landmarks[b].visibility >= VISIBILIDAD_MINIMA:
+            cv.line(frame, (int(landmarks[a].x * width), int(landmarks[a].y * height)),
+                    (int(landmarks[b].x * width), int(landmarks[b].y * height)), (255, 0, 0), 5)
+
+
+def _procesar_modo_continuo(perfil, frame, landmarks, width, height, estado, timestamp_ms, contar, valor):
+    """Modos `sostenida`, `alternancia` y `actividad` de un perfil (ver `_crear_procesador_perfil`).
+
+    Estado propio (prefijo `_p_`): los acumulados (`_p_ms`, `_p_cambios`) sobreviven a un corte de seguimiento, como `count`; lo
+    transitorio (`_p_sosteniendo`, `_p_lado`, `_p_t_prev`, `_p_t_cambio`) lo reinicia `EjercicioSession._reset_transiente`."""
+    _dibujar_segmentos(perfil, frame, landmarks, width, height)
+    direccion = None
+    if contar:
+        previo = estado.get("_p_t_prev")
+        paso_ms = 0 if previo is None else min(max(timestamp_ms - previo, 0), VP.SALTO_MAXIMO_MS)
+        estado["_p_t_prev"] = timestamp_ms
+        if perfil.modo == "sostenida":
+            if perfil.en_llegada(valor):
+                estado["_p_sosteniendo"] = True
+            elif perfil.en_reposo(valor):
+                estado["_p_sosteniendo"] = False
+            if estado.get("_p_sosteniendo"):
+                estado["_p_ms"] = estado.get("_p_ms", 0) + paso_ms
+            estado["count"] = max(estado["count"], int(estado.get("_p_ms", 0) // 1000) // perfil.por_cuenta)
+            direccion = perfil.cue_reposo if estado.get("_p_sosteniendo") else perfil.cue_llegada
+        else:
+            lado = perfil.lado_de(valor)
+            if lado is not None and lado != estado.get("_p_lado"):
+                # Partiendo quieto (armado «reposo») el primer paso ya cuenta; si no se sabe desde dónde partió, el primer lado
+                # visto solo fija la referencia.
+                if estado.get("_p_lado") is not None or perfil.armado == "reposo":
+                    estado["_p_cambios"] = estado.get("_p_cambios", 0) + 1
+                    estado["_p_t_cambio"] = timestamp_ms
+                estado["_p_lado"] = lado
+            if perfil.modo == "alternancia":
+                estado["count"] = max(estado["count"], estado.get("_p_cambios", 0) // perfil.por_cuenta)
+            else:   # actividad: tiempo con pasos recientes
+                ultimo = estado.get("_p_t_cambio")
+                if ultimo is not None and timestamp_ms - ultimo <= VP.VENTANA_ACTIVIDAD_MS:
+                    estado["_p_ms"] = estado.get("_p_ms", 0) + paso_ms
+                estado["count"] = max(estado["count"], int(estado.get("_p_ms", 0) // 1000) // perfil.por_cuenta)
+    return {
+        "angulo_principal": round(valor, 1),
+        perfil.clave_info: round(valor, 1),
+        "valor_lado_a": None, "valor_lado_b": None,
+        "velocidad_angular": 0.0,
+        "movimiento_brusco": False,
+        "rango_movimiento": 0.0,
+        "repeticion_incompleta": False,
+        "direccion_sugerida": direccion,
+        "calibrado": perfil.calibrado,
+        "unidad_cuenta": perfil.cuenta,
+        "segundos_medidos": round(estado.get("_p_ms", 0) / 1000.0, 1),
+        "sosteniendo": bool(estado.get("_p_sosteniendo")),
+        "count": estado["count"],
+    }
 
 
 _PROCESADORES = {
@@ -1239,6 +1309,10 @@ class EjercicioSession:
         self.estado["flexionada"] = False
         self.estado["extendida"] = False
         for k in ("_calidad_min", "_calidad_max", "_calidad_tiempo_ms", "_calidad_angulo_prev"):
+            self.estado[k] = None
+        # Modos continuos de los perfiles (ver _procesar_modo_continuo): se olvida la postura o el paso a medias, no lo acumulado.
+        self.estado["_p_sosteniendo"] = False
+        for k in ("_p_lado", "_p_t_prev", "_p_t_cambio"):
             self.estado[k] = None
         if self.smoother is not None:
             self.smoother.reset()

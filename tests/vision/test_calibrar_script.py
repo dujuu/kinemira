@@ -45,9 +45,23 @@ def test_el_analisis_sugiere_umbrales_con_lo_observado(corrida, clave):
     assert set(s) == {"reposo", "llegada", "recorrido_observado", "rango_minimo"} and s["recorrido_observado"] > 0
 
 
-def test_sin_cuadros_armados_no_inventa_una_distribucion():
+def test_sin_cuadros_armados_muestra_lo_que_se_vio_pero_no_sugiere_umbrales():
+    """Si la sesión nunca se armó, el valor observado sirve para corregir a mano el umbral de reposo; una sugerencia no tendría base."""
     r = C.analizar("knee_bend", [{"valor": 170.0, "estado": "validando_postura", "cuenta": 0, "rango": None}] * 10, esperadas=3)
-    assert r["distribucion"] is None and r["sugerencia"] is None and r["cuadro_de_armado"] is None and r["coincide"] is False
+    assert r["distribucion"]["p50"] == 170.0 and r["con_todos_los_cuadros"] is True
+    assert r["sugerencia"] is None and r["cuadro_de_armado"] is None and r["coincide"] is False
+
+
+def test_sin_ver_a_nadie_no_hay_distribucion():
+    r = C.analizar("knee_bend", [{"valor": None, "estado": "sin_persona", "cuenta": 0, "rango": None}] * 10)
+    assert r["distribucion"] is None and r["sugerencia"] is None and r["con_todos_los_cuadros"] is False
+
+
+def test_los_pasos_se_analizan_por_el_tamano_del_valor_y_en_su_unidad():
+    cuadros = [{"valor": v, "estado": "contando", "cuenta": i // 10, "rango": 0.0} for i, v in enumerate([-30.0, 0.0, 30.0, 0.0] * 10)]
+    r = C.analizar("walk_backward", cuadros, esperadas=3)
+    assert r["unidad"] == "pasos" and r["unidad_valor"] == "%" and r["distribucion"]["min"] == 0.0 and r["distribucion"]["max"] == 30.0
+    assert r["coincide"] is True and 0 < r["sugerencia"]["reposo"] < r["sugerencia"]["llegada"] < 30
 
 
 def test_los_ejercicios_con_procesador_propio_se_analizan_pero_no_reciben_sugerencia():

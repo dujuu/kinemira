@@ -78,7 +78,10 @@ def por_ejercicio(registros):
             declaradas.setdefault(r["fk_id_ejercicio"], {"nombre": nombre, "dias": set()})["dias"].add(dia)
             continue
         clave = (r["fk_id_ejercicio"], medicion)
-        g = grupos.setdefault(clave, {"nombre": nombre, "medicion": medicion, "dias": {}})
+        g = grupos.setdefault(clave, {"nombre": nombre, "medicion": medicion, "dias": {},
+                                      # La camara cuenta en la unidad del ejercicio (repeticiones, pasos, vueltas, segundos...).
+                                      "unidad": ((r.get("Ejercicios") or {}).get("unidad_dosis") or UNIDAD[medicion])
+                                      if medicion == "camara" else UNIDAD[medicion]})
         d = g["dias"].setdefault(dia, {"valor": 0.0, "repeticiones": 0, "alertas": 0, "series": 0})
         d["series"] += 1
         if medicion == "camara":
@@ -100,7 +103,7 @@ def por_ejercicio(registros):
         t_valor = tendencia(valores, UMBRAL_VALOR, relativo=True)
         t_calidad = tendencia(con_calidad, UMBRAL_CALIDAD, relativo=False) if len(con_calidad) == len(puntos) else None
         series.append({
-            "id_ejercicio": id_ejercicio, "nombre": g["nombre"], "medicion": medicion, "unidad": UNIDAD[medicion],
+            "id_ejercicio": id_ejercicio, "nombre": g["nombre"], "medicion": medicion, "unidad": g["unidad"],
             "puntos": puntos, "sesiones": len(puntos), "tiene_calidad": bool(con_calidad),
             "tendencia_valor": t_valor, "tendencia_calidad": t_calidad,
             "texto_valor": TENDENCIA.get(t_valor), "texto_calidad": TENDENCIA.get(t_calidad),

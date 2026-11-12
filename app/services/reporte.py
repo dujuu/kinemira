@@ -29,7 +29,12 @@ def por_dia(registros):
             d["ejercicios"].append(nombre)
         medicion = r.get("medicion") or "camara"
         if medicion == "camara":
-            d["repeticiones"] += r.get("repeticiones") or 0
+            # La camara cuenta en la unidad del ejercicio: lo medido en tiempo va a la columna de segundos, no a la de repeticiones.
+            unidad = (r.get("Ejercicios") or {}).get("unidad_dosis") or "repeticiones"
+            if unidad in ("segundos", "minutos"):
+                d["segundos"] += (r.get("repeticiones") or 0) * (60 if unidad == "minutos" else 1)
+            else:
+                d["repeticiones"] += r.get("repeticiones") or 0
             d["alertas"] += evolucion.episodios_de_alerta(r)
         elif medicion == "tiempo":
             d["segundos"] += round(float(r.get("duracion") or 0))

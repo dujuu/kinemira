@@ -3,13 +3,16 @@
 Convierte los ejercicios de una capsula en PASOS que la pantalla puede conducir, y calcula en cual va la persona
 segun lo que ya hizo hoy. Hay tres tipos de paso, porque el motor de vision solo cuenta algunos ejercicios:
 
-* ``camara``    el motor cuenta las repeticiones y el paso termina al llegar al objetivo;
-* ``tiempo``    una cuenta regresiva (ejercicios que se miden en segundos o minutos);
+* ``camara``    el motor cuenta (repeticiones, pasos, vueltas, o los segundos o minutos que la persona pasa haciendo el
+                ejercicio) y el paso termina al llegar al objetivo;
+* ``tiempo``    una cuenta regresiva (ejercicios en segundos o minutos que el motor no mide);
 * ``declarado`` la persona pulsa «Terminé» (pasos, vueltas, repeticiones que el motor no cuenta).
 
 El resultado de cada tipo se guarda distinguido (``medicion``): lo que midio el sistema nunca se mezcla con lo que
 dijo la persona. Toda la redaccion es en lenguaje corriente.
 """
+
+from app import vision_perfiles
 
 MEDICION_POR_TIPO = {"camara": "camara", "tiempo": "tiempo", "declarado": "declarada"}
 
@@ -23,10 +26,10 @@ MAX_EXTENSIONES = 3             # veces que se puede pedir (decision de Juan, 23
 
 
 def tipo_de_paso(ejercicio):
-    """``camara`` si el motor sabe contarlo y se mide en repeticiones; ``tiempo`` si se mide en segundos o minutos;
-    ``declarado`` en cualquier otro caso."""
+    """``camara`` si el motor sabe contarlo **en la unidad en que se dosifica** (un movimiento que cuenta repeticiones no sirve
+    para un ejercicio en segundos); ``tiempo`` si se mide en segundos o minutos; ``declarado`` en cualquier otro caso."""
     unidad = ejercicio.get("unidad_dosis") or "repeticiones"
-    if ejercicio.get("tipo_evaluacion") and unidad == "repeticiones":
+    if ejercicio.get("tipo_evaluacion") and vision_perfiles.cuenta_de(ejercicio["tipo_evaluacion"]) == unidad:
         return "camara"
     if unidad in ("segundos", "minutos"):
         return "tiempo"
@@ -85,7 +88,8 @@ def armar(items, catalogo, niveles, existe_video=lambda ruta: False):
             "indice": len(pasos), "id_item": item.get("id"), "id_ejercicio": ejercicio["id"],
             "nombre": ejercicio["nombre"], "tipo": tipo, "medicion": MEDICION_POR_TIPO[tipo],
             "unidad": ejercicio.get("unidad_dosis") or "repeticiones", "cantidad": cantidad, "lados": lados,
-            # Con camara el motor cuenta el movimiento sin saber de que lado es: el objetivo es el total de ambos lados.
+            # Con camara el motor cuenta el movimiento sin saber de que lado es: el objetivo es el total de ambos lados
+            # (en la unidad del ejercicio: repeticiones, pasos, vueltas, segundos o minutos).
             "objetivo_camara": cantidad * lados if tipo == "camara" else None,
             "series": max(_entero(item.get("series"), 1), 1), "descanso_seg": _entero(item.get("descanso_seg"), 0),
             "nivel": (item.get("nivel") or "").strip() or None, "apoyo": item.get("apoyo") or None,

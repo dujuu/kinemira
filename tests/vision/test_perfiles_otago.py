@@ -56,9 +56,7 @@ def test_las_poses_sinteticas_reproducen_el_valor_que_miden_los_perfiles(clave):
     """Comprueba el propio generador de poses: si esto falla, las demás pruebas no dicen nada."""
     perfil = VP.PERFILES[clave]
     for valor in O.CICLO[clave]:
-        lm = O.pose_perfil(clave, valor)
-        puntos = [VP.puntos_visibles_de_lado(perfil, lm, i, S.ANCHO, S.ALTO) for i in (0, 1)]
-        medido, _ = VP.evaluar(perfil, puntos)
+        medido, _ = VP.medir(perfil, O.pose_perfil(clave, valor), S.ANCHO, S.ALTO)
         assert medido == pytest.approx(valor, abs=0.5), (clave, valor)
 
 
@@ -106,7 +104,7 @@ def test_no_se_cuenta_nada_antes_de_validar_la_postura_inicial(motor, clave):
     assert r.cuenta == 0
 
 
-@pytest.mark.parametrize("clave", O.PERFILES)
+@pytest.mark.parametrize("clave", O.CON_UN_LADO)
 def test_cuenta_con_un_solo_lado_a_la_vista(motor, clave):
     """En vista de perfil el lado lejano se tapa: no debe impedir armar ni contar."""
     r = motor(clave, lado_b_visible=False)
@@ -157,7 +155,11 @@ def test_los_perfiles_estan_registrados_en_el_motor_y_en_el_catalogo():
     assert set(VP.PERFILES) <= set(F.EJERCICIOS_VALIDOS)
     assert set(VP.PERFILES) <= {k for k, _ in EJERCICIOS_CAMARA}
     for clave, perfil in VP.PERFILES.items():
-        assert perfil.clave == clave and perfil.metrica in VP.METRICAS and perfil.agregacion in ("max", "min", "media")
+        assert perfil.clave == clave and perfil.agregacion in ("max", "min", "media")
+        assert (perfil.metrica in VP.METRICAS) != (perfil.metrica in VP.METRICAS_CUERPO)        # en una de las dos tablas
+        assert perfil.modo in VP.MODOS and perfil.cuenta in VP.CUENTAS and perfil.unidad in ("°", "%")
+        assert perfil.por_cuenta >= 1 and perfil.armado in ("reposo", "visible")
+        assert perfil.metrica in VP.LECTURA_METRICA and perfil.segmentos() and perfil.puntos_requeridos
         assert perfil.sentido in ("sube", "baja") and perfil.vista in ("perfil", "frente")
         # reposo y llegada deben quedar en el orden del sentido, o el ciclo no puede completarse
         assert (perfil.reposo < perfil.llegada) if perfil.sentido == "sube" else (perfil.reposo > perfil.llegada)
@@ -183,12 +185,23 @@ def test_cada_ejercicio_de_otago_esta_medido_por_camara_o_dice_por_que_no():
     assert all(motivo.strip() for motivo in VP.SIN_MEDICION_POR_CAMARA.values())
 
 
-def test_la_migracion_asocia_cada_perfil_con_su_ejercicio():
-    sql = open(f"{RAIZ}/supabase/migrations/20261029100000_otago_camara.sql", encoding="utf-8").read()
-    asociados = dict((n, c) for n, c in re.findall(r"\('([^']+)',\s+'([a-z_]+)'\)", sql))
+def test_las_migraciones_asocian_cada_perfil_con_su_ejercicio():
+    """Los seis primeros llegaron en una migración y los quince restantes en otra, que además rehace la restricción con todos."""
+    primera = open(f"{RAIZ}/supabase/migrations/20261029100000_otago_camara.sql", encoding="utf-8").read()
+    segunda = open(f"{RAIZ}/supabase/migrations/20261112100000_otago_camara_completo.sql", encoding="utf-8").read()
+    asociados = dict((n, c) for n, c in re.findall(r"\('([^']+)',\s+'([a-z_]+)'\)", primera + segunda))
     assert asociados == {p.nombre: p.clave for p in VP.PERFILES.values()}
     for clave in VP.PERFILES:
-        assert f"'{clave}'" in sql.split("check (")[1]             # y la restricción de la columna los admite
+        assert f"'{clave}'" in segunda.split("check (")[1]         # y la restricción vigente de la columna los admite
+
+
+def test_el_motor_cuenta_cada_ejercicio_en_la_unidad_en_que_la_biblioteca_lo_dosifica():
+    """Si no coinciden, el recorrido de la persona mayor no usa la cámara en ese ejercicio (services/recorrido.tipo_de_paso)."""
+    sql = open(f"{RAIZ}/supabase/migrations/20261023120000_catalogo_otago.sql", encoding="utf-8").read()
+    for perfil in VP.PERFILES.values():
+        fila = next(linea for linea in sql.splitlines() if linea.startswith(f" ('{perfil.nombre}',"))
+        assert f"'{perfil.cuenta}'" in fila, (perfil.clave, perfil.cuenta, fila[:120])
+    assert VP.cuenta_de("sit_to_stand") == VP.cuenta_de("squat") == "repeticiones" and VP.cuenta_de("no_existe") is None
 
 
 def test_la_tabla_del_documento_de_calibracion_es_la_de_los_perfiles():

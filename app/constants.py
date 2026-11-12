@@ -29,6 +29,22 @@ EJERCICIOS_CAMARA = (
     ("toe_raise", "Levantar las puntillas (apoyado en los talones)"),
     ("knee_bend", "Flexión de rodillas (a medio camino)"),
     ("hip_abduction", "Elevación lateral de la pierna (cadera)"),
+    # Agregados el 12/11/2026 (los 15 que faltaban): cuentan repeticiones, segundos, pasos, vueltas o minutos según el perfil.
+    ("head_turn", "Giro de cabeza (a cada lado)"),
+    ("neck_retraction", "Barbilla hacia atrás (cuello)"),
+    ("back_extension", "Extensión de la espalda (de pie)"),
+    ("trunk_rotation", "Giro del tronco (a cada lado)"),
+    ("tandem_stand", "Postura de talón a punta (sostenida)"),
+    ("one_leg_stand", "Apoyo en una pierna (sostenido)"),
+    ("side_walk", "Pasos hacia el lado"),
+    ("walk_backward", "Pasos hacia atrás"),
+    ("tandem_walk", "Pasos de talón a punta"),
+    ("tandem_walk_backward", "Pasos de talón a punta hacia atrás"),
+    ("heel_walk", "Pasos sobre los talones"),
+    ("toe_walk", "Pasos sobre las puntas"),
+    ("figure_eight", "Caminar en ocho (vueltas)"),
+    ("stair_step", "Subir y bajar escalones"),
+    ("walking_plan", "Caminata (minutos caminando)"),
 )
 # Objetivos de una capsula (los de la rutina mas el equilibrio, que es el fin del Programa Otago).
 OBJETIVOS_CAPSULA = OBJETIVOS_RUTINA + (("equilibrio", "Mejorar el equilibrio y prevenir caídas"),)

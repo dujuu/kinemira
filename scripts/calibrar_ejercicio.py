@@ -8,6 +8,11 @@ la distribución del valor del ejercicio y los umbrales sugeridos. **La sugerenc
     python scripts/calibrar_ejercicio.py p1.mp4 p2.mp4 p3.mp4 --tipo heel_raise --esperadas 10 10 10 --csv salida.csv
     python scripts/calibrar_ejercicio.py --tabla                 # tabla de parámetros vigentes
 
+La cuenta va en la unidad del ejercicio (repeticiones, segundos en la postura, pasos, vueltas o minutos caminando): ``--esperadas``
+se anota en esa misma unidad. Si la sesión nunca se arma (el umbral de reposo no calza con la persona), la distribución
+se muestra con todos los cuadros en que se vio a la persona (y se avisa), para corregir a mano el umbral de reposo; en ese caso
+no se sugieren umbrales.
+
 Sale con 0 si el conteo del motor coincide con el anotado en todos los videos (o si no se anotó ninguno), y con 1 si alguno no coincide.
 """
 
@@ -31,7 +36,15 @@ def analizar(tipo, cuadros, esperadas=None):
     Es una función pura (no abre videos ni usa el motor) para poder probarla."""
     armados = [c for c in cuadros if c["estado"] == "contando" and c["valor"] is not None]
     valores = [c["valor"] for c in armados]
+    perfil = VP.PERFILES.get(tipo)
+    sin_armar = not valores
+    if sin_armar and perfil is not None:      # nunca se armó: se mira todo lo que se vio, para poder corregir el umbral de reposo
+        valores = [c["valor"] for c in cuadros if c["valor"] is not None]
+    if perfil is not None and perfil.con_signo:
+        valores = [abs(v) for v in valores]   # el valor oscila alrededor de cero: interesa su tamaño
     resultado = {"tipo": tipo, "cuadros": len(cuadros), "cuadros_armados": len(armados),
+                 "unidad": perfil.cuenta if perfil else "repeticiones", "unidad_valor": perfil.unidad if perfil else "°",
+                 "con_todos_los_cuadros": bool(sin_armar and valores),
                  "cuadro_de_armado": next((i for i, c in enumerate(cuadros) if c["estado"] == "contando"), None),
                  "contadas": cuadros[-1]["cuenta"] if cuadros else 0, "esperadas": esperadas, "rangos": [], "distribucion": None,
                  "sugerencia": None, "coincide": None}
@@ -46,8 +59,8 @@ def analizar(tipo, cuadros, esperadas=None):
         resultado["distribucion"] = {"min": round(min(valores), 1), "p10": round(VP.percentil(valores, 10), 1),
                                      "p50": round(VP.percentil(valores, 50), 1), "p90": round(VP.percentil(valores, 90), 1),
                                      "max": round(max(valores), 1)}
-        if tipo in VP.PERFILES:
-            rangos = [r for r in resultado["rangos"] if r is not None]
+        if tipo in VP.PERFILES and not sin_armar:      # sin sesión armada no se sugiere nada: no se sabe qué cuadros son del ejercicio
+            rangos = [r for r in resultado["rangos"] if r]      # los modos sin recorrido (segundos, pasos) informan 0
             resultado["sugerencia"] = VP.sugerir_umbrales(VP.PERFILES[tipo], valores, rangos)
     return resultado
 
@@ -84,12 +97,14 @@ def imprimir(ruta, r):
     print(f"\n== {ruta}  ({r['tipo']})")
     print(f"   cuadros: {r['cuadros']}  armados: {r['cuadros_armados']}  sesión armada en el cuadro: {r['cuadro_de_armado']}")
     estado = {True: "COINCIDE", False: "NO COINCIDE", None: "(sin conteo anotado)"}[r["coincide"]]
-    print(f"   repeticiones contadas: {r['contadas']}   anotadas a mano: {r['esperadas']}   → {estado}")
-    if r["rangos"]:
-        print(f"   recorrido de cada repetición (grados): {r['rangos']}")
+    print(f"   {r.get('unidad', 'repeticiones')} contadas: {r['contadas']}   anotadas a mano: {r['esperadas']}   → {estado}")
+    if any(x for x in r["rangos"] if x):
+        print(f"   recorrido de cada repetición ({r.get('unidad_valor', '°')}): {r['rangos']}")
     if r["distribucion"]:
         d = r["distribucion"]
-        print(f"   valor del ejercicio: mín {d['min']}  p10 {d['p10']}  mediana {d['p50']}  p90 {d['p90']}  máx {d['max']}")
+        donde = " (TODOS los cuadros con la persona a la vista: la sesión no se armó)" if r.get("con_todos_los_cuadros") else ""
+        print(f"   valor del ejercicio en {r.get('unidad_valor', '°')}{donde}: mín {d['min']}  p10 {d['p10']}  mediana {d['p50']}  "
+              f"p90 {d['p90']}  máx {d['max']}")
     if r["sugerencia"]:
         print(f"   sugerencia (a revisar por una persona): {r['sugerencia']}")
     if r["cuadro_de_armado"] is None:
@@ -100,7 +115,8 @@ def principal(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("videos", nargs="*", help="uno o más videos del mismo ejercicio")
     ap.add_argument("--tipo", help="clave del ejercicio (tipo_evaluacion), p. ej. knee_bend")
-    ap.add_argument("--esperadas", type=int, nargs="*", help="repeticiones contadas a mano, una por video")
+    ap.add_argument("--esperadas", type=int, nargs="*",
+                    help="lo contado a mano, uno por video, en la unidad del ejercicio (repeticiones, segundos, pasos, vueltas, minutos)")
     ap.add_argument("--csv", help="deja el valor de cada cuadro en este archivo (para graficarlo)")
     ap.add_argument("--tabla", action="store_true", help="imprime la tabla de parámetros vigentes y termina")
     args = ap.parse_args(argv)
@@ -127,7 +143,7 @@ def principal(argv=None):
     if len(args.videos) > 1 and args.tipo in VP.PERFILES:
         # Sugerencia sobre el conjunto: los valores de todos los cuadros armados y los recorridos de todas las repeticiones.
         valores = [c["valor"] for c in todos if c["estado"] == "contando" and c["valor"] is not None]
-        rangos = [x for r in resultados for x in r["rangos"] if x is not None]
+        rangos = [x for r in resultados for x in r["rangos"] if x]
         if valores:
             print("\n== Todos los videos juntos")
             print(f"   sugerencia sobre el conjunto (a revisar por una persona): {VP.sugerir_umbrales(VP.PERFILES[args.tipo], valores, rangos)}")

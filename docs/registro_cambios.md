@@ -1175,3 +1175,24 @@ el cliente. Ahora la evaluación nace de un ejercicio de la rutina y el servidor
   navegador con el del servidor. La prueba de caudal (`CAUDAL=1`) pasa con la pantalla nueva.
 - **No se probó:** cámara y voz con una persona real en un navegador de uso diario (solo la cámara falsa del CI); lectores de pantalla reales (solo axe-core).
 
+
+## [2026-11-12] Los 23 ejercicios de Otago con medición por cámara (15 perfiles nuevos, sin calibrar)
+- **Qué:** se agregaron los 15 ejercicios que no tenían cámara (movimientos de cabeza, cuello, espalda y tronco; las dos posturas que se sostienen; las
+  caminatas, el ocho, los escalones y el plan de caminata). Con los 6 perfiles anteriores y los 2 procesadores propios, los 23 de la biblioteca tienen `tipo_evaluacion`
+  (migración `20261112100000_otago_camara_completo.sql`).
+- **Cómo:** `app/vision_perfiles.py` suma ocho medidas de cuerpo entero (en grados o en % del ancho de hombros, del tronco o de la pierna) y tres modos además de las
+  repeticiones: `sostenida` (segundos en la postura), `alternancia` (pasos; dos cambios de orientación = una vuelta) y `actividad` (minutos con pasos). El procesador genérico
+  de `app/functions.py` los cuenta; los cuatro procesadores propios no se tocaron (las 16 pruebas con video real dan lo mismo). La cuenta sale en la unidad en que la biblioteca
+  dosifica el ejercicio, y el recorrido de la persona mayor usa la cámara solo si esa unidad coincide (`services/recorrido.tipo_de_paso`).
+- **Pantallas:** el selector y el contador de la evaluación del kinesiólogo (muestra seg, pasos, vueltas o min), el dibujo del esqueleto, la sesión supervisada, la evolución
+  y el reporte PDF (lo medido en segundos va a la columna de segundos); 14 frases nuevas de la guía, **pendientes de validar** como las demás.
+- **Calibración:** `scripts/calibrar_ejercicio.py` informa en la unidad del ejercicio y, si la sesión no se arma, muestra el valor observado en todos los cuadros.
+  `docs/calibracion_otago.md` trae la tabla de parámetros, el supuesto de cada número y la lista de videos por pedir.
+- **Hallazgo con video real:** de perfil el tobillo del lado lejano tiene visibilidad 0,3-0,45 (bajo el mínimo de 0,5): los perfiles de pasos solo medían 14 de 395
+  cuadros de `squat2.mp4`. Se acepta ese tobillo desde 0,2 si el otro se ve bien (395 de 395). El mismo video, que no tiene pasos, da 0 pasos y 0 segundos de postura de
+  talón a punta; en cambio daba 14 s de «apoyo en una pierna» (es un video de perfil y ese perfil es de frente): se subió su umbral de 8 % a 12 %.
+- **Pruebas:** poses sintéticas para cada perfil nuevo (`tests/vision/test_perfiles_continuos.py` y las de `test_perfiles_otago.py` ampliadas). La cápsula de las pruebas de
+  navegador quita el movimiento a dos ejercicios mientras dura, para seguir cubriendo los pasos declarados y por tiempo.
+- **No se probó:** **ningún perfil nuevo con un video real de su ejercicio** (no existen todavía); todos los umbrales son heurísticos y `calibrado=False`. Las caminatas cuentan
+  pasos sin comprobar su forma ni su sentido; `walking_plan` mide minutos frente a la cámara, no la caminata al aire libre del manual. Limitaciones completas en la sección 5 de
+  `docs/calibracion_otago.md`. Los manuales (`docs/manual/`) y sus capturas aún describen esos ejercicios como declarados o por tiempo.

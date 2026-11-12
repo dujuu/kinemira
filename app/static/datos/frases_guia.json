@@ -13,7 +13,21 @@
     "doblar": "Dobla la rodilla.",
     "estirar": "Estira la pierna.",
     "apuntar": "Apunta el pie hacia abajo.",
-    "volver": "Vuelve el pie a su sitio."
+    "volver": "Vuelve el pie a su sitio.",
+    "girar_cabeza": "Gira la cabeza hacia un lado.",
+    "al_frente": "Vuelve a mirar al frente.",
+    "barbilla_atras": "Lleva la barbilla hacia atrás.",
+    "soltar": "Suelta y descansa.",
+    "arquear": "Arquea la espalda hacia atrás, con cuidado.",
+    "enderezar": "Vuelve a enderezarte.",
+    "girar_tronco": "Gira el tronco hacia un lado.",
+    "pie_delante": "Pon un pie justo delante del otro.",
+    "levantar_pie": "Levanta un pie del suelo.",
+    "mantener": "Mantén la postura.",
+    "paso_al_lado": "Da un paso hacia el lado.",
+    "juntar": "Junta los pies.",
+    "paso": "Da otro paso.",
+    "seguir": "Sigue caminando."
   },
   "refuerzo": [
     "¡Muy bien!",
