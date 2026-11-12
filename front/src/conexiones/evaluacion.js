@@ -248,6 +248,7 @@ export function conectarEvaluacion({ ui, tokenEvaluacion, frases }) {
   function actualizarPanel(data) {
     const count = typeof data.count === "number" ? data.count : 0;
     ui.contador = count;
+    ui.unidadCuenta = data.unidad_cuenta || "repeticiones";
     if (count > ultimoCount) {
       // Refuerzo positivo al completar una repetición: pulso del marcador y destello verde (el número lo dice la guía).
       repetirAnimacion(marcador, "pulso");

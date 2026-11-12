@@ -21,7 +21,7 @@ const ui = reactive({
   tipo: props.contexto ? props.contexto.tipo : "squat",
   enVivo: false,
   estadoTexto: "Presiona «Iniciar» y permite el acceso a la cámara.",
-  contador: 0, angulo: "-", gauge: 0, semaforo: "gris", alertas: [], diagnostico: "",
+  contador: 0, unidadCuenta: "repeticiones", angulo: "-", gauge: 0, semaforo: "gris", alertas: [], diagnostico: "",
   activa: false, iniciarDeshabilitado: false, modoOverlay: true,
   camaras: [], camaraElegida: "", filtro: true, overlay: true, voz: false,
 });

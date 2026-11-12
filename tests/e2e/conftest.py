@@ -172,8 +172,13 @@ def persona(repo, evaluacion, servidor):
     """La capsula de la persona (declarado, tiempo y camara), su asignacion y un enlace de acceso."""
     t = repo._tabla
     kine = t("Pacientes").select("fk_id_kinesiologo").eq("id_paciente", evaluacion["paciente"]).execute().data[0]["fk_id_kinesiologo"]
-    por_nombre = {e["nombre"]: e["id"] for e in t("Ejercicios").select("id,nombre").in_("nombre", [
-        "Caminar con el talón", "Pararse de talón a puntas de los pies"]).execute().data}
+    otago = t("Ejercicios").select("id,nombre,tipo_evaluacion").in_("nombre", [
+        "Caminar con el talón", "Pararse de talón a puntas de los pies"]).execute().data
+    por_nombre = {e["nombre"]: e["id"] for e in otago}
+    # Desde el 12/11/2026 estos dos también se miden con la cámara. Este recorrido prueba los TRES tipos de paso (declarado, por
+    # tiempo y con cámara), así que mientras dura se les quita el movimiento; al terminar se les devuelve el que tenían.
+    for e in otago:
+        t("Ejercicios").update({"tipo_evaluacion": None}).eq("id", e["id"]).execute()
     sentadilla = t("Ejercicios").insert({"nombre": "Sentadilla E2E", "tipo": "fortalecimiento", "unidad_dosis": "repeticiones",
                                          "tipo_evaluacion": "squat", "descripcion": "Dobla las rodillas.\nVuelve a subir."}).execute().data[0]["id"]
     # Video de ejemplo del repositorio para el primer ejercicio (HU-14); los demás no tienen.
@@ -204,3 +209,5 @@ def persona(repo, evaluacion, servidor):
     t("Capsulas").delete().eq("id", capsula).execute()
     t("Ejercicios").delete().eq("id", sentadilla).execute()
     t("Ejercicios").update({"link_video": None}).eq("id", por_nombre["Caminar con el talón"]).execute()
+    for e in otago:
+        t("Ejercicios").update({"tipo_evaluacion": e["tipo_evaluacion"]}).eq("id", e["id"]).execute()

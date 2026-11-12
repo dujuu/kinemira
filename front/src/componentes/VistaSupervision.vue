@@ -43,7 +43,7 @@ const serie = computed(() => (paso.value && paso.value.series > 1 ? `Serie ${vm.
 const medida = computed(() => {
   const v = vm.value;
   if (v.fase === "ejecutando") {
-    if (tipo.value === "camara") return `${v.conteo} de ${v.objetivo} repeticiones`;
+    if (tipo.value === "camara") return `${v.conteo} de ${v.objetivo} ${(paso.value && paso.value.unidad) || "repeticiones"}`;
     if (tipo.value === "tiempo") return `${v.segundosTiempo ?? 0} s restantes`;
     return "Esperando que la persona termine";
   }

@@ -29,10 +29,29 @@ const NOMBRES_EJERCICIO = {
   toe_raise: "Levantar las puntillas (apoyado en los talones)",
   knee_bend: "Flexión de rodillas (a medio camino)",
   hip_abduction: "Elevación lateral de la pierna (cadera)",
+  head_turn: "Giro de cabeza (a cada lado)",
+  neck_retraction: "Barbilla hacia atrás (cuello)",
+  back_extension: "Extensión de la espalda (de pie)",
+  trunk_rotation: "Giro del tronco (a cada lado)",
+  tandem_stand: "Postura de talón a punta (sostenida)",
+  one_leg_stand: "Apoyo en una pierna (sostenido)",
+  side_walk: "Pasos hacia el lado",
+  walk_backward: "Pasos hacia atrás",
+  tandem_walk: "Pasos de talón a punta",
+  tandem_walk_backward: "Pasos de talón a punta hacia atrás",
+  heel_walk: "Pasos sobre los talones",
+  toe_walk: "Pasos sobre las puntas",
+  figure_eight: "Caminar en ocho (vueltas)",
+  stair_step: "Subir y bajar escalones",
+  walking_plan: "Caminata (minutos caminando)",
   dibujar_articulaciones: "Solo articulaciones (depuración)",
 };
+// El motor cuenta cada ejercicio en su unidad (lo informa en `unidad_cuenta`): segundos en las posturas, pasos en las caminatas...
+const UNIDAD_CORTA = { repeticiones: "reps", segundos: "seg", pasos: "pasos", vueltas: "vueltas", minutos: "min" };
+const UNIDAD_LARGA = { repeticiones: "Repeticiones", segundos: "Segundos", pasos: "Pasos", vueltas: "Vueltas", minutos: "Minutos" };
 const PRINCIPALES = ["squat", "pushup", "sit_to_stand", "knee_extension"];
-const OTAGO = ["ankle_pump", "knee_flexion", "heel_raise", "toe_raise", "knee_bend", "hip_abduction"];
+const OTAGO = ["ankle_pump", "knee_flexion", "heel_raise", "toe_raise", "knee_bend", "hip_abduction",
+  "head_turn", "neck_retraction", "back_extension", "trunk_rotation", "tandem_stand", "one_leg_stand", "side_walk", "walk_backward", "tandem_walk", "tandem_walk_backward", "heel_walk", "toe_walk", "figure_eight", "stair_step", "walking_plan"];
 
 const tituloEjercicio = computed(() => NOMBRES_EJERCICIO[props.ui.tipo] || "");
 // sit_to_stand y los de Otago no tienen video propio: se avisa en vez de mostrar uno equivocado o roto.
@@ -118,9 +137,9 @@ const anchoGauge = computed(() => `${props.ui.gauge}%`);
       <img id="imagenProcesada" class="escenario-capa" alt="Imagen de la cámara con el esqueleto dibujado" :hidden="ui.modoOverlay">
 
       <div class="hud hud-arriba">
-        <div class="marcador" id="marcador" role="group" aria-label="Repeticiones">
+        <div class="marcador" id="marcador" role="group" :aria-label="UNIDAD_LARGA[ui.unidadCuenta] || 'Repeticiones'">
           <span class="marcador-num" id="contadorTexto">{{ ui.contador }}</span>
-          <span class="marcador-lbl">reps</span>
+          <span class="marcador-lbl">{{ UNIDAD_CORTA[ui.unidadCuenta] || "reps" }}</span>
         </div>
         <!-- Semáforo de la máquina de estados: gris detenido, rojo sin persona, amarillo validando postura, verde contando. -->
         <div class="estado-pill">

@@ -34,6 +34,22 @@ const JOINTS_DESTACADOS = {
   toe_raise: [27, 28, 29, 30, 31, 32],
   knee_bend: [23, 24, 25, 26, 27, 28],
   hip_abduction: [23, 24, 27, 28],
+  // Los 15 agregados el 12/11/2026 (misma tabla que perfil.segmentos() en app/vision_perfiles.py).
+  head_turn: [0, 7, 8, 11, 12],
+  neck_retraction: [7, 8, 11, 12, 23, 24],
+  back_extension: [11, 12, 23, 24, 25, 26],
+  trunk_rotation: [11, 12, 23, 24],
+  tandem_stand: [23, 24, 25, 26, 27, 28],
+  one_leg_stand: [23, 24, 25, 26, 27, 28],
+  side_walk: [23, 24, 25, 26, 27, 28],
+  walk_backward: [23, 24, 25, 26, 27, 28],
+  tandem_walk: [23, 24, 25, 26, 27, 28],
+  tandem_walk_backward: [23, 24, 25, 26, 27, 28],
+  heel_walk: [23, 24, 25, 26, 27, 28],
+  toe_walk: [23, 24, 25, 26, 27, 28],
+  figure_eight: [0, 7, 8, 11, 12, 23, 24],
+  stair_step: [23, 24, 25, 26, 27, 28],
+  walking_plan: [23, 24, 25, 26, 27, 28],
   dibujar_articulaciones: [],
 };
 // Segmentos gruesos por ejercicio (los que el backend pintaba con grosor 20).
@@ -48,6 +64,21 @@ const SEGMENTOS_PRINCIPALES = {
   toe_raise: [[27, 29], [28, 30], [29, 31], [30, 32]],
   knee_bend: [[23, 25], [24, 26], [25, 27], [26, 28]],
   hip_abduction: [[23, 27], [24, 28]],
+  head_turn: [[11, 12], [7, 0], [8, 0]],
+  neck_retraction: [[7, 11], [8, 12], [11, 23], [12, 24]],
+  back_extension: [[11, 23], [12, 24], [23, 25], [24, 26]],
+  trunk_rotation: [[11, 12], [11, 23], [12, 24], [23, 24]],
+  tandem_stand: [[23, 25], [25, 27], [24, 26], [26, 28], [23, 24]],
+  one_leg_stand: [[23, 25], [25, 27], [24, 26], [26, 28], [23, 24]],
+  side_walk: [[23, 25], [25, 27], [24, 26], [26, 28], [23, 24]],
+  walk_backward: [[23, 25], [25, 27], [24, 26], [26, 28], [23, 24]],
+  tandem_walk: [[23, 25], [25, 27], [24, 26], [26, 28], [23, 24]],
+  tandem_walk_backward: [[23, 25], [25, 27], [24, 26], [26, 28], [23, 24]],
+  heel_walk: [[23, 25], [25, 27], [24, 26], [26, 28], [23, 24]],
+  toe_walk: [[23, 25], [25, 27], [24, 26], [26, 28], [23, 24]],
+  figure_eight: [[11, 12], [11, 23], [12, 24], [23, 24], [7, 0], [8, 0]],
+  stair_step: [[23, 25], [25, 27], [24, 26], [26, 28]],
+  walking_plan: [[23, 25], [25, 27], [24, 26], [26, 28], [23, 24]],
   dibujar_articulaciones: [],
 };
 // Articulación donde se dibuja el arco del ángulo principal (reemplaza las
@@ -62,6 +93,8 @@ const ARCOS_ANGULO = {
   ankle_pump: [[27, 25, 31], [28, 26, 32]],
   knee_flexion: [[25, 23, 27], [26, 24, 28]],
   knee_bend: [[25, 23, 27], [26, 24, 28]],
+  stair_step: [[25, 23, 27], [26, 24, 28]],
+  // Los demás agregados el 12/11/2026 miden desvíos, separaciones o tiempos, no un ángulo entre dos segmentos: sin arco.
   // heel_raise, toe_raise y hip_abduction miden una inclinación respecto del suelo o la vertical, no un ángulo entre dos segmentos: sin arco.
   dibujar_articulaciones: [],
 };
