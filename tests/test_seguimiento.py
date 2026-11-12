@@ -29,7 +29,10 @@ def test_con_dos_sesiones_muestra_los_datos_sin_sugerir_tendencia(kine_a, fake_d
     t = texto(kine_a.get(URL))
     assert "<svg" in t and "sin tendencia" in t and "Con tres sesiones o más" in t
     assert "Mejoró" not in t and "Bajó" not in t
-    assert t.count("<circle") == 2 and "<polyline" in t
+    # Solo los puntos del gráfico de evolución (la barra de navegación trae su propio logo con círculos)
+    grafico = t[t.index('class="gt-serie"'):]
+    grafico = grafico[:grafico.index("</svg>")]
+    assert grafico.count("<circle") == 2 and "<polyline" in grafico
 
 
 def test_desde_tres_sesiones_dice_si_mejoro_o_bajo(kine_a, fake_db):

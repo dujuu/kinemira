@@ -21,11 +21,13 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='css/paciente-app.css') }}">
     {% else %}
     <link rel="stylesheet" href="{{ url_for('static', filename='css/components.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/diseno.css') }}">
     {% endif %}
     {% for archivo in css %}<link rel="stylesheet" href="{{ url_for('static', filename=archivo) }}">{% endfor %}
 </head>
 <body class="{{ 'px' if layout == 'paciente' else '' }}">
     <div id="app" data-componente="{{ componente }}">
+        {% if layout != 'paciente' %}<span class="gt-cargando" aria-hidden="true"></span>{% endif %}
         <noscript>
             <main id="contenido"><p>Esta aplicación necesita JavaScript para funcionar. Actívalo en tu navegador y vuelve a cargar la página.</p></main>
         </noscript>
@@ -34,6 +36,7 @@
     {% if layout != 'paciente' %}
     <script src="{{ url_for('static', filename='vendor/bootstrap/bootstrap.bundle.min.js') }}"></script>
     <script src="{{ url_for('static', filename='js/ui.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/efectos.js') }}"></script>
     {% endif %}
     {% for archivo in scripts %}<script src="{{ url_for('static', filename=archivo) }}"></script>{% endfor %}
     <script type="module" src="{{ url_for('static', filename='dist/app.js') }}"></script>

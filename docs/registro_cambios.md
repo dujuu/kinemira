@@ -1196,3 +1196,17 @@ el cliente. Ahora la evaluación nace de un ejercicio de la rutina y el servidor
 - **No se probó:** **ningún perfil nuevo con un video real de su ejercicio** (no existen todavía); todos los umbrales son heurísticos y `calibrado=False`. Las caminatas cuentan
   pasos sin comprobar su forma ni su sentido; `walking_plan` mide minutos frente a la cámara, no la caminata al aire libre del manual. Limitaciones completas en la sección 5 de
   `docs/calibracion_otago.md`. Los manuales (`docs/manual/`) y sus capturas aún describen esos ejercicios como declarados o por tiempo.
+
+## [2026-11-12] Rediseño visual del profesional y movimiento sobrio en la pantalla de la persona mayor
+- **Qué:** identidad «mocap» y «encuadre de cámara» sobre Bootstrap (se descartó Tailwind: obligaba a reescribir las 25 pantallas): escenario oscuro con cuadrícula en la barra, los
+  encabezados, el inicio y el pie; mesa clara de papel de gráfico; figura de esqueleto animada en el inicio (`FiguraPose.vue`); títulos en Bricolage Grotesque (fuente alojada en el
+  repo, licencia OFL); carga orquestada, esquinas de visor en las tarjetas, estados vacíos con llamada a la acción, aviso con barra de tiempo, campo inválido que se sacude. Estilos en
+  `diseno.css` y la sección de efectos de `tokens.css`; comportamiento en `efectos.js`; el inicio de kinesiólogo y administrador y el acceso se rediseñaron.
+- **Persona mayor:** solo un bloque de movimiento en `paciente-app.css` (desplazamiento y escala, nunca opacidad, un solo gesto lento y corto, nada en bucle); sus tokens `--px-*`,
+  tamaños y contraste no se tocaron.
+- **Reglas que lo mantienen accesible:** todo movimiento bajo `prefers-reduced-motion: no-preference`; el fondo que sostiene texto va en `background-color` real del elemento (axe no ve
+  pseudo-elementos); sin `backdrop-filter` ni capas enmascaradas a pantalla completa (bajaban los fps y el modal ignoraba el Cancelar). Los recorridos de navegador esperan a que
+  terminen las animaciones antes de medir con axe (`tests/e2e/ayudas.py`).
+- **Pruebas:** 29 de navegador (cada pantalla de cada rol con axe-core) y las del servidor pasan; `test_seguimiento` cuenta los círculos solo dentro del gráfico (el logo de la barra
+  trae círculos).
+- **No se probó:** nada de esto con una persona real ni con un lector de pantalla real; el rendimiento solo se midió en el equipo de desarrollo.

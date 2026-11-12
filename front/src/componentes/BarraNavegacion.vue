@@ -23,7 +23,14 @@ const inicioUrl = computed(() => (pagina.nav.length ? pagina.nav[0].url : "/"));
     <div class="container-fluid gt-navbar__inner">
       <a class="gt-navbar__brand" :href="inicioUrl" :aria-label="`${pagina.brand.nombre}: ir al inicio`">
         <img v-if="pagina.brand.logo" class="gt-navbar__logo" :src="`/static/${pagina.brand.logo}`" alt="">
-        <span :class="pagina.brand.logo ? 'd-none d-lg-inline' : undefined">{{ pagina.brand.nombre }}</span>
+        <svg v-else class="gt-marca" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+          <path class="gt-marca__hueso" d="M9 24 16 15l8-9M16 15v10" />
+          <circle class="gt-marca__art" cx="24" cy="6" r="3.2" />
+          <circle class="gt-marca__art gt-marca__art--calida" cx="16" cy="15" r="3.6" />
+          <circle class="gt-marca__art" cx="9" cy="24" r="3.2" />
+          <circle class="gt-marca__art" cx="16" cy="26" r="2.6" />
+        </svg>
+        <span class="gt-navbar__nombre" :class="pagina.brand.logo ? 'd-none d-lg-inline' : undefined">{{ pagina.brand.nombre }}</span>
       </a>
 
       <span class="d-md-none ms-auto"><Avatar :nombre="nombre" :tamano="36" /></span>

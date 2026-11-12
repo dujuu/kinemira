@@ -1,0 +1,1709 @@
+/*
+ * diseno.css - Identidad visual y movimiento de las pantallas del profesional y del administrador.
+ *
+ * Idea: Kinemira «mira» el movimiento y su salida es un esqueleto (huesos y articulaciones). El diseño sale de ahí:
+ *   - ESCENARIO oscuro (barra, encabezados, inicio, pie, inicio de sesión): huesos menta, articulaciones naranja.
+ *   - MESA DE TRABAJO clara de papel de gráfico: tablas, formularios y tarjetas, con una esquina de visor.
+ *   - Un esqueleto animado (FiguraPose.vue) como pieza memorable; el resto se mantiene sobrio.
+ *
+ * Va DESPUÉS de components.css. No cambia tamaños de objetivo táctil ni la estructura.
+ * Reglas:
+ *  - Colores solo desde tokens.css (--gt-*, --gt-fx-*). Sin #hex.
+ *  - Todo fondo que sostiene texto va en un `background-color` real del elemento (así las pruebas de contraste lo leen);
+ *    el degradado, la cuadrícula y los halos van en pseudo-elementos decorativos.
+ *  - TODO movimiento vive bajo (prefers-reduced-motion: no-preference): quien pidió menos movimiento ve las mismas
+ *    pantallas, quietas (la figura queda en pose), y axe mide siempre el estado final.
+ */
+
+/* ------------------------------------------------------------------
+ * Tipografía: títulos en Bricolage Grotesque (variable, libre OFL); el cuerpo sigue en Noto Sans
+ * ---------------------------------------------------------------- */
+@font-face {
+  font-family: "Bricolage Grotesque";
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+  src: url("../fonts/bricolage/bricolage-grotesque-latin-wght-normal.woff2") format("woff2");
+}
+
+h1,
+h2,
+h3,
+.h1,
+.h2,
+.h3 {
+  font-family: var(--gt-font-display);
+  letter-spacing: -0.015em;
+}
+
+::selection {
+  background: rgba(var(--gt-p-blue-600-rgb), 0.22);
+}
+
+/* ------------------------------------------------------------------
+ * Mesa de trabajo: papel de gráfico fijo, y una «lupa» que lo ilumina donde está el cursor (lo mueve efectos.js)
+ * ---------------------------------------------------------------- */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -2;
+  pointer-events: none;
+  background:
+    linear-gradient(rgba(var(--gt-p-sea-700-rgb), 0.09) 1px, transparent 1px) 0 0 / 120px 120px,
+    linear-gradient(90deg, rgba(var(--gt-p-sea-700-rgb), 0.09) 1px, transparent 1px) 0 0 / 120px 120px,
+    linear-gradient(rgba(var(--gt-p-sea-700-rgb), 0.05) 1px, transparent 1px) 0 0 / 24px 24px,
+    linear-gradient(90deg, rgba(var(--gt-p-sea-700-rgb), 0.05) 1px, transparent 1px) 0 0 / 24px 24px;
+}
+
+.gt-foco {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: -1;
+  width: 30rem;
+  height: 30rem;
+  margin: -15rem 0 0 -15rem;
+  pointer-events: none;
+  will-change: transform;
+  /* La cuadrícula se alinea con la del papel (--bx/--by compensan la posición del cursor); solo se repinta este cuadro, no la pantalla */
+  background:
+    linear-gradient(rgba(var(--gt-p-blue-600-rgb), 0.3) 1px, transparent 1px) var(--bx, 0) var(--by, 0) / 24px 24px,
+    linear-gradient(90deg, rgba(var(--gt-p-blue-600-rgb), 0.3) 1px, transparent 1px) var(--bx, 0) var(--by, 0) / 24px 24px,
+    radial-gradient(circle, rgba(var(--gt-p-blue-600-rgb), 0.07), transparent 70%);
+  -webkit-mask-image: radial-gradient(circle, #000 0%, transparent 70%);
+  mask-image: radial-gradient(circle, #000 0%, transparent 70%);
+}
+
+.gt-main {
+  overflow-x: clip;
+}
+
+/* Foco visible sobre el escenario: anillo blanco */
+.gt-navbar :focus-visible,
+.gt-page-header :focus-visible,
+.gt-escena :focus-visible,
+.gt-footer :focus-visible,
+.gt-login__escena :focus-visible {
+  outline-color: var(--gt-focus-color-on-dark) !important;
+}
+
+/* ------------------------------------------------------------------
+ * Marca: tres huesos y cuatro articulaciones (el mismo esqueleto que la figura, en pequeño)
+ * ---------------------------------------------------------------- */
+.gt-marca {
+  flex: none;
+  width: 2rem;
+  height: 2rem;
+}
+
+.gt-marca__hueso {
+  fill: none;
+  stroke: var(--gt-bone);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.gt-marca__art {
+  fill: var(--gt-stage);
+  stroke: var(--gt-bone);
+  stroke-width: 2;
+}
+
+.gt-marca__art--calida {
+  fill: var(--gt-joint);
+  stroke: var(--gt-joint);
+}
+
+/* ------------------------------------------------------------------
+ * Barra de navegación: escenario oscuro, pegada arriba
+ * ---------------------------------------------------------------- */
+.gt-navbar {
+  position: sticky;
+  top: 0;
+  color: var(--gt-on-stage);
+  background-color: var(--gt-stage);
+  border-bottom: var(--gt-border-width) solid var(--gt-stage-line);
+  box-shadow: 0 10px 24px -14px rgba(var(--gt-p-sea-900-rgb), 0.6);
+}
+
+.gt-navbar__brand,
+.gt-navbar__brand:hover {
+  color: var(--gt-on-stage);
+  font-family: var(--gt-font-display);
+  font-size: 1.35rem;
+  font-weight: var(--gt-font-weight-bold);
+  letter-spacing: -0.02em;
+}
+
+.gt-navbar__logo {
+  padding: var(--gt-space-1) var(--gt-space-2);
+  background-color: var(--gt-p-white);
+  border-radius: var(--gt-radius-md);
+}
+
+.gt-navbar__toggler {
+  color: var(--gt-on-stage);
+  background-color: var(--gt-stage-raised);
+  border-color: var(--gt-stage-line);
+}
+
+.gt-navbar__link {
+  position: relative;
+  color: var(--gt-on-stage-muted);
+  border-bottom: 0;
+  border-radius: var(--gt-radius-pill);
+  padding-inline: var(--gt-space-4);
+}
+
+.gt-navbar__link i {
+  color: var(--gt-on-stage-muted);
+}
+
+.gt-navbar__link:hover {
+  color: var(--gt-on-stage);
+  background-color: rgba(var(--gt-p-sea-700-rgb), 0.55);
+}
+
+.gt-navbar__link:hover i {
+  color: var(--gt-on-stage);
+}
+
+.gt-navbar__link.is-active {
+  color: var(--gt-on-stage);
+  background-color: var(--gt-stage-raised);
+  border-bottom: 0;
+}
+
+.gt-navbar__link.is-active i {
+  color: var(--gt-bone);
+}
+
+/* El ítem activo lleva una articulación naranja debajo, como un punto de seguimiento */
+.gt-navbar__link::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 3px;
+  width: 0.4rem;
+  height: 0.4rem;
+  margin-left: -0.2rem;
+  border-radius: var(--gt-radius-round);
+  background-color: var(--gt-joint);
+  transform: scale(0);
+}
+
+.gt-navbar__link.is-active::after {
+  transform: scale(1);
+}
+
+.gt-user-trigger {
+  color: var(--gt-on-stage);
+}
+
+.gt-user-trigger:hover,
+.gt-user-trigger[aria-expanded="true"] {
+  background-color: var(--gt-stage-raised);
+}
+
+.gt-user-trigger .gt-avatar {
+  box-shadow: 0 0 0 2px var(--gt-stage), 0 0 0 4px var(--gt-bone);
+}
+
+.gt-user-menu {
+  border: var(--gt-border-width) solid var(--gt-paper-line);
+  border-radius: var(--gt-radius-lg);
+  box-shadow: var(--gt-shadow-lg);
+}
+
+.gt-user-block {
+  border-top-color: var(--gt-stage-line);
+}
+
+.gt-user-block__item {
+  color: var(--gt-on-stage);
+}
+
+.gt-user-block__item:hover {
+  color: var(--gt-on-stage);
+  background-color: var(--gt-stage-raised);
+}
+
+@media (max-width: 767.98px) {
+  .gt-navbar__link::after {
+    display: none;
+  }
+  .gt-navbar__link {
+    border-radius: var(--gt-radius-md);
+    border-inline-start: 0;
+  }
+}
+
+/* ------------------------------------------------------------------
+ * Encabezado de página: banda de escenario a todo lo ancho, con la esquina inferior en diagonal.
+ * El fondo es del propio elemento: la sombra gigante lo extiende y clip-path lo recorta a lo ancho de la pantalla.
+ * ---------------------------------------------------------------- */
+.gt-page-header {
+  position: relative;
+  isolation: isolate;
+  margin: calc(-1 * var(--gt-space-5)) 0 var(--gt-space-5);
+  padding: var(--gt-space-6) 0 calc(var(--gt-space-7) + var(--gt-space-3));
+  color: var(--gt-on-stage);
+  background-color: var(--gt-stage);
+  box-shadow: 0 0 0 100vmax var(--gt-stage);
+  clip-path: polygon(calc(50% - 50vw) 0, calc(50% + 50vw) 0, calc(50% + 50vw) calc(100% - 1.25rem), calc(50% - 50vw) 100%);
+}
+
+/* Cuadrícula de medición y halo: decorativos, a todo lo ancho */
+.gt-page-header::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0 auto 0 50%;
+  width: 100vw;
+  margin-left: -50vw;
+  pointer-events: none;
+  background:
+    radial-gradient(34rem 18rem at 88% 0%, rgba(var(--gt-p-mint-300-rgb), 0.16), transparent 70%),
+    radial-gradient(26rem 14rem at 4% 100%, rgba(var(--gt-p-orange-500-rgb), 0.12), transparent 70%),
+    linear-gradient(rgba(var(--gt-p-sea-700-rgb), 0.5) 1px, transparent 1px) 0 0 / 24px 24px,
+    linear-gradient(90deg, rgba(var(--gt-p-sea-700-rgb), 0.5) 1px, transparent 1px) 0 0 / 24px 24px;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 34%, #000 100%);
+  mask-image: linear-gradient(90deg, transparent 0%, #000 34%, #000 100%);
+}
+
+.gt-page-header__title {
+  font-family: var(--gt-font-display);
+  font-size: clamp(1.9rem, 4.2vw, 2.9rem);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+  color: var(--gt-on-stage);
+}
+
+.gt-page-header__desc {
+  margin-top: var(--gt-space-2);
+  color: var(--gt-on-stage-muted);
+}
+
+.gt-page-header .gt-breadcrumb {
+  margin-bottom: var(--gt-space-3);
+}
+
+.gt-page-header .breadcrumb {
+  --bs-breadcrumb-divider-color: var(--gt-on-stage-muted);
+}
+
+.gt-page-header .breadcrumb-item a {
+  color: var(--gt-on-stage-muted);
+  text-decoration-color: var(--gt-stage-line);
+}
+
+.gt-page-header .breadcrumb-item a:hover {
+  color: var(--gt-on-stage);
+}
+
+.gt-page-header .breadcrumb-item.active {
+  color: var(--gt-on-stage);
+}
+
+/* Botones sobre el escenario: el principal es naranja, los demás de contorno claro */
+.gt-page-header .btn-primary,
+.gt-escena .btn-primary {
+  --bs-btn-color: var(--gt-on-cta);
+  --bs-btn-bg: var(--gt-cta);
+  --bs-btn-border-color: var(--gt-cta);
+  --bs-btn-hover-color: var(--gt-on-cta);
+  --bs-btn-hover-bg: var(--gt-cta-hover);
+  --bs-btn-hover-border-color: var(--gt-cta-hover);
+  --bs-btn-active-color: var(--gt-on-cta);
+  --bs-btn-active-bg: var(--gt-cta-hover);
+  --bs-btn-active-border-color: var(--gt-cta-hover);
+  --bs-btn-disabled-color: var(--gt-on-cta);
+  --bs-btn-disabled-bg: var(--gt-cta);
+  --bs-btn-disabled-border-color: var(--gt-cta);
+  font-weight: var(--gt-font-weight-bold);
+}
+
+.gt-page-header .btn:not(.btn-primary) {
+  --bs-btn-color: var(--gt-on-stage);
+  --bs-btn-bg: transparent;
+  --bs-btn-border-color: var(--gt-on-stage-muted);
+  --bs-btn-hover-color: var(--gt-on-stage);
+  --bs-btn-hover-bg: var(--gt-stage-raised);
+  --bs-btn-hover-border-color: var(--gt-on-stage);
+  --bs-btn-active-color: var(--gt-on-stage);
+  --bs-btn-active-bg: var(--gt-stage-raised);
+  --bs-btn-active-border-color: var(--gt-on-stage);
+  --bs-btn-disabled-color: var(--gt-on-stage-muted);
+  --bs-btn-disabled-bg: transparent;
+  --bs-btn-disabled-border-color: var(--gt-stage-line);
+}
+
+.gt-page-header .btn-outline-danger {
+  --bs-btn-color: var(--gt-danger-border);
+  --bs-btn-border-color: var(--gt-danger-border);
+  --bs-btn-hover-color: var(--gt-on-stage);
+  --bs-btn-hover-bg: var(--gt-danger-solid);
+  --bs-btn-hover-border-color: var(--gt-danger-solid);
+  --bs-btn-active-color: var(--gt-on-stage);
+  --bs-btn-active-bg: var(--gt-danger-solid-hover);
+  --bs-btn-active-border-color: var(--gt-danger-solid-hover);
+}
+
+/* Lo primero que sigue al encabezado (tarjeta o tabla) sube y monta sobre la banda */
+.gt-page-header + :is(.gt-card, .gt-table-wrap, .gt-tabs) {
+  position: relative;
+  z-index: 1;
+  margin-top: calc(-1 * (var(--gt-space-5) + var(--gt-space-6)));
+}
+
+/* ------------------------------------------------------------------
+ * Tarjetas: borde de papel, sombra de contacto y una esquina de visor
+ * ---------------------------------------------------------------- */
+.gt-card {
+  position: relative;
+  border-color: var(--gt-paper-line);
+  border-radius: calc(var(--gt-radius-lg) + 0.125rem);
+  box-shadow: 0 1px 0 var(--gt-paper-line), 0 14px 30px -22px rgba(var(--gt-p-sea-900-rgb), 0.5);
+}
+
+.gt-card :is(h2, h3, h4, .h2, .h3, .h4) {
+  font-weight: var(--gt-font-weight-bold);
+  letter-spacing: -0.01em;
+}
+
+.gt-card::before {
+  content: "";
+  position: absolute;
+  top: -1px;
+  left: -1px;
+  width: 1.5rem;
+  height: 1.5rem;
+  pointer-events: none;
+  border-top: 3px solid var(--gt-accent);
+  border-left: 3px solid var(--gt-accent);
+  border-top-left-radius: inherit;
+}
+
+/* ------------------------------------------------------------------
+ * Botones: más firmes
+ * ---------------------------------------------------------------- */
+.btn {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  border-radius: var(--gt-radius-md);
+  font-weight: var(--gt-font-weight-semibold);
+}
+
+.btn-primary {
+  box-shadow: 0 1px 0 rgba(var(--gt-p-white-rgb), 0.2) inset, 0 6px 14px -8px rgba(var(--gt-p-blue-700-rgb), 0.7);
+}
+
+/* Brillo que cruza el botón al pasar el cursor */
+.btn-primary::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(105deg, transparent 35%, rgba(var(--gt-p-white-rgb), 0.24) 50%, transparent 65%);
+  transform: translateX(-120%);
+}
+
+.btn-primary:hover:not(:disabled):not([aria-busy="true"])::after {
+  transform: translateX(120%);
+}
+
+/* ------------------------------------------------------------------
+ * Escena de inicio: el escenario con la figura. Los atajos suben y montan sobre ella.
+ * ---------------------------------------------------------------- */
+.gt-escena {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  gap: var(--gt-space-4);
+  margin: calc(-1 * var(--gt-space-5)) 0 0;
+  padding: var(--gt-space-6) 0 calc(var(--gt-space-8) + var(--gt-space-4));
+  color: var(--gt-on-stage);
+  background-color: var(--gt-stage);
+  box-shadow: 0 0 0 100vmax var(--gt-stage);
+  clip-path: polygon(calc(50% - 50vw) 0, calc(50% + 50vw) 0, calc(50% + 50vw) calc(100% - 1.75rem), calc(50% - 50vw) 100%);
+}
+
+.gt-escena::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0 auto 0 50%;
+  width: 100vw;
+  margin-left: -50vw;
+  pointer-events: none;
+  background:
+    radial-gradient(28rem circle at var(--mx, 78%) var(--my, 30%), rgba(var(--gt-p-mint-300-rgb), 0.18), transparent 65%),
+    radial-gradient(24rem 16rem at 0% 100%, rgba(var(--gt-p-orange-500-rgb), 0.16), transparent 70%),
+    linear-gradient(rgba(var(--gt-p-sea-700-rgb), 0.5) 1px, transparent 1px) 0 0 / 24px 24px,
+    linear-gradient(90deg, rgba(var(--gt-p-sea-700-rgb), 0.5) 1px, transparent 1px) 0 0 / 24px 24px;
+}
+
+@media (min-width: 900px) {
+  .gt-escena {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+    gap: var(--gt-space-6);
+  }
+}
+
+.gt-escena__titulo {
+  margin: 0;
+  max-width: 15ch;
+  font-size: clamp(2.5rem, 6vw, 4.2rem);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.035em;
+  overflow-wrap: break-word;
+}
+
+.gt-escena__bajada {
+  margin: var(--gt-space-4) 0 0;
+  max-width: 32ch;
+  font-size: var(--gt-font-size-lg);
+  color: var(--gt-on-stage-muted);
+}
+
+.gt-escena__figura {
+  justify-self: center;
+  width: min(100%, 17rem);
+}
+
+@media (min-width: 900px) {
+  .gt-escena__figura {
+    justify-self: end;
+    width: min(100%, 19rem);
+  }
+}
+
+.gt-escena + .row {
+  position: relative;
+  z-index: 1;
+  margin-top: calc(-1 * (var(--gt-space-7) + var(--gt-space-4)));
+}
+
+/* ------------------------------------------------------------------
+ * La figura de seguimiento (FiguraPose.vue). En reposo queda en pose (rodilla arriba, brazo contrario adelante).
+ * ---------------------------------------------------------------- */
+@property --gt-ang {
+  syntax: "<integer>";
+  inherits: false;
+  initial-value: 80;
+}
+
+.gt-fig {
+  margin: 0;
+}
+
+.gt-fig__svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.gt-fig__visor {
+  fill: none;
+  stroke: var(--gt-bone);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.9;
+}
+
+.gt-fig__suelo,
+.gt-fig__marcas {
+  fill: none;
+  stroke: var(--gt-stage-line);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.gt-fig__eje {
+  fill: none;
+  stroke: var(--gt-on-stage-muted);
+  stroke-width: 1.5;
+  stroke-dasharray: 3 6;
+  opacity: 0.6;
+}
+
+.gt-fig__arco {
+  fill: none;
+  stroke: var(--gt-joint);
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-dasharray: 89 100;
+}
+
+.gt-fig__hueso,
+.gt-fig__cabeza {
+  fill: none;
+  stroke: var(--gt-bone);
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.gt-fig__art {
+  fill: var(--gt-joint);
+  stroke: var(--gt-stage);
+  stroke-width: 3;
+}
+
+.gt-fig__lejos {
+  opacity: 0.42;
+}
+
+.gt-fig__barrido {
+  fill: var(--gt-bone);
+  opacity: 0;
+}
+
+.gt-fig__muslo,
+.gt-fig__pantorrilla,
+.gt-fig__brazo,
+.gt-fig__antebrazo {
+  transform-box: view-box;
+}
+
+.gt-fig__muslo { transform-origin: 160px 232px; }
+.gt-fig__pantorrilla { transform-origin: 160px 316px; }
+.gt-fig__brazo { transform-origin: 160px 108px; }
+.gt-fig__antebrazo { transform-origin: 160px 172px; }
+
+/* Pose en reposo: la pierna de adelante sube y el brazo de atrás se adelanta */
+.gt-fig__muslo--a { transform: rotate(-80deg); }
+.gt-fig__pantorrilla--a { transform: rotate(95deg); }
+.gt-fig__brazo--b { transform: rotate(-58deg); }
+.gt-fig__antebrazo--b { transform: rotate(-36deg); }
+
+.gt-fig__lectura {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--gt-space-3);
+  margin-top: var(--gt-space-3);
+  font-size: var(--gt-font-size-sm);
+  color: var(--gt-on-stage-muted);
+}
+
+.gt-fig__estado {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--gt-space-2);
+}
+
+.gt-fig__punto {
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: var(--gt-radius-round);
+  background-color: var(--gt-bone);
+}
+
+.gt-fig__medida {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--gt-space-2);
+}
+
+.gt-fig__angulo {
+  min-width: 3.4ch;
+  font-family: var(--gt-font-display);
+  font-size: 1.6rem;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--gt-on-stage);
+  counter-reset: gt-ang var(--gt-ang);
+}
+
+.gt-fig__angulo::after {
+  content: counter(gt-ang) "°";
+}
+
+/* ------------------------------------------------------------------
+ * Atajos: tarjeta-enlace que se «llena» de escenario al pasar el cursor
+ * ---------------------------------------------------------------- */
+.gt-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gt-space-2);
+  height: 100%;
+  padding: var(--gt-space-5) var(--gt-space-5) var(--gt-space-4);
+  color: var(--gt-text);
+  text-decoration: none;
+  background-color: var(--gt-surface);
+  border: var(--gt-border-width) solid var(--gt-paper-line);
+  border-radius: calc(var(--gt-radius-lg) + 0.25rem);
+  box-shadow: 0 1px 0 var(--gt-paper-line), 0 22px 36px -26px rgba(var(--gt-p-sea-900-rgb), 0.6);
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.gt-tile::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    radial-gradient(14rem circle at var(--mx, 80%) var(--my, 0%), rgba(var(--gt-p-mint-300-rgb), 0.22), transparent 65%),
+    var(--gt-stage);
+  transform: translateY(101%);
+}
+
+.gt-tile:hover,
+.gt-tile:focus-visible {
+  color: var(--gt-on-stage);
+  border-color: var(--gt-stage);
+}
+
+.gt-tile:hover::before,
+.gt-tile:focus-visible::before {
+  transform: translateY(0);
+}
+
+.gt-tile:focus-visible {
+  outline-color: var(--gt-focus-color) !important;
+}
+
+.gt-tile__icon {
+  display: grid;
+  place-items: center;
+  width: 3.5rem;
+  height: 3.5rem;
+  margin-bottom: var(--gt-space-3);
+  border-radius: var(--gt-radius-lg);
+  font-size: 1.4rem;
+  color: var(--gt-bone);
+  background-color: var(--gt-stage);
+  box-shadow: 0 10px 18px -10px rgba(var(--gt-p-sea-900-rgb), 0.8);
+}
+
+.gt-tile:hover .gt-tile__icon,
+.gt-tile:focus-visible .gt-tile__icon {
+  color: var(--gt-on-cta);
+  background-color: var(--gt-cta);
+}
+
+.gt-tile__title {
+  margin: 0;
+  font-size: 1.75rem;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+}
+
+.gt-tile__text {
+  margin: 0;
+  max-width: 36ch;
+  color: var(--gt-text-muted);
+}
+
+.gt-tile:hover .gt-tile__text,
+.gt-tile:focus-visible .gt-tile__text {
+  color: var(--gt-on-stage-muted);
+}
+
+.gt-tile__go {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--gt-space-2);
+  margin-top: auto;
+  padding-top: var(--gt-space-4);
+  font-weight: var(--gt-font-weight-bold);
+  color: var(--gt-primary);
+}
+
+.gt-tile:hover .gt-tile__go,
+.gt-tile:focus-visible .gt-tile__go {
+  color: var(--gt-bone);
+}
+
+/* ------------------------------------------------------------------
+ * Tablas: encabezado con regla de escenario, filas que responden
+ * ---------------------------------------------------------------- */
+.gt-table-wrap {
+  overflow-y: hidden;
+  border-color: var(--gt-paper-line);
+  border-radius: calc(var(--gt-radius-lg) + 0.125rem);
+  box-shadow: 0 1px 0 var(--gt-paper-line), 0 14px 30px -22px rgba(var(--gt-p-sea-900-rgb), 0.5);
+}
+
+.gt-table th {
+  color: var(--gt-text);
+  font-weight: var(--gt-font-weight-bold);
+  letter-spacing: 0.01em;
+  background-color: var(--gt-surface);
+  border-bottom: var(--gt-border-width-strong) solid var(--gt-stage);
+}
+
+.gt-table td {
+  border-color: var(--gt-paper-line);
+}
+
+/* Un chip largo (p. ej. «Evaluable por cámara · sin calibrar») se parte en dos líneas en vez de salirse de la tabla */
+.gt-table td .gt-chip {
+  height: auto;
+  padding-block: var(--gt-space-1);
+  line-height: 1.25;
+  white-space: normal;
+}
+
+.gt-table tbody tr {
+  position: relative;
+}
+
+.gt-table tbody tr:hover > td {
+  background-color: var(--gt-tint);
+}
+
+.gt-table tbody tr:hover > td:first-child {
+  box-shadow: inset 4px 0 0 var(--gt-joint);
+}
+
+.gt-table .gt-avatar {
+  box-shadow: 0 0 0 2px var(--gt-surface), 0 0 0 3px var(--gt-paper-line);
+}
+
+/* ------------------------------------------------------------------
+ * Formularios
+ * ---------------------------------------------------------------- */
+.gt-field .form-control,
+.gt-field .form-select {
+  border-radius: var(--gt-radius-md);
+}
+
+.gt-field .form-control:focus,
+.gt-field .form-select:focus {
+  border-color: var(--gt-accent);
+  box-shadow: var(--gt-fx-ring);
+}
+
+.gt-field:focus-within .gt-field__label {
+  color: var(--gt-primary);
+}
+
+/* ------------------------------------------------------------------
+ * Avisos, estados vacíos y modales
+ * ---------------------------------------------------------------- */
+.gt-alert {
+  border-radius: var(--gt-radius-lg);
+  box-shadow: var(--gt-shadow-md);
+}
+
+.gt-empty__icon {
+  box-shadow: 0 0 0 8px rgba(var(--gt-p-blue-600-rgb), 0.08), 0 0 0 18px rgba(var(--gt-p-blue-600-rgb), 0.04);
+}
+
+.gt-modal .modal-content {
+  border: 0;
+  border-radius: var(--gt-radius-lg);
+  box-shadow: var(--gt-shadow-lg);
+}
+
+/* ------------------------------------------------------------------
+ * Pie de página: escenario, con una línea de tres colores arriba
+ * ---------------------------------------------------------------- */
+.gt-footer {
+  position: relative;
+  background-color: var(--gt-stage);
+}
+
+@media (min-width: 768px) {
+  .gt-footer {
+    padding-inline: var(--gt-space-5);
+  }
+}
+
+.gt-footer::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 3px;
+  background: linear-gradient(90deg, var(--gt-joint), var(--gt-bone), var(--gt-accent));
+}
+
+/* ------------------------------------------------------------------
+ * Páginas de error: el código en grande sobre la tarjeta, con la articulación naranja como punto final
+ * ---------------------------------------------------------------- */
+.gt-error {
+  padding-top: var(--gt-space-7);
+}
+
+.gt-error__codigo {
+  display: block;
+  margin: 0 0 var(--gt-space-3);
+  text-align: center;
+  font-family: var(--gt-font-display);
+  font-size: clamp(4.5rem, 14vw, 7rem);
+  font-weight: 800;
+  line-height: 0.9;
+  letter-spacing: -0.05em;
+  color: var(--gt-stage);
+}
+
+.gt-error__codigo::after {
+  content: "";
+  display: inline-block;
+  width: 0.16em;
+  height: 0.16em;
+  margin-left: 0.06em;
+  border-radius: var(--gt-radius-round);
+  background-color: var(--gt-joint);
+}
+
+/* ------------------------------------------------------------------
+ * Inicio de sesión: a la izquierda el escenario con la figura, a la derecha el formulario
+ * ---------------------------------------------------------------- */
+.gt-login {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 100vh;
+}
+
+@media (min-width: 900px) {
+  .gt-login {
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  }
+}
+
+.gt-login__escena {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--gt-space-5);
+  padding: var(--gt-space-5) var(--gt-space-5) var(--gt-space-6);
+  color: var(--gt-on-stage);
+  background-color: var(--gt-stage);
+  overflow: hidden;
+}
+
+.gt-login__escena::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(30rem circle at 70% 38%, rgba(var(--gt-p-mint-300-rgb), 0.16), transparent 65%),
+    radial-gradient(24rem 18rem at 0% 100%, rgba(var(--gt-p-orange-500-rgb), 0.18), transparent 70%),
+    linear-gradient(rgba(var(--gt-p-sea-700-rgb), 0.5) 1px, transparent 1px) 0 0 / 24px 24px,
+    linear-gradient(90deg, rgba(var(--gt-p-sea-700-rgb), 0.5) 1px, transparent 1px) 0 0 / 24px 24px;
+}
+
+.gt-login__marca {
+  display: flex;
+  align-items: center;
+  gap: var(--gt-space-3);
+  margin: 0;
+  font-family: var(--gt-font-display);
+  font-size: 1.6rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.gt-login__figura {
+  display: none;
+  width: min(100%, 21rem);
+  margin-inline: auto;
+}
+
+.gt-login__lema {
+  margin: 0;
+  max-width: 18ch;
+  font-family: var(--gt-font-display);
+  font-size: clamp(1.5rem, 3.4vw, 2.5rem);
+  font-weight: 700;
+  line-height: 1.08;
+  letter-spacing: -0.025em;
+}
+
+@media (min-width: 900px) {
+  .gt-login__escena {
+    padding: var(--gt-space-6);
+  }
+  .gt-login__figura {
+    display: block;
+  }
+}
+
+.gt-login__panel {
+  display: grid;
+  place-items: center;
+  padding: var(--gt-space-6) var(--gt-space-4);
+}
+
+.gt-login__card {
+  width: 100%;
+  max-width: 26rem;
+  padding: var(--gt-space-6) var(--gt-space-5);
+  background-color: var(--gt-surface);
+  border: var(--gt-border-width) solid var(--gt-paper-line);
+  border-radius: calc(var(--gt-radius-lg) + 0.5rem);
+  box-shadow: 0 1px 0 var(--gt-paper-line), 0 30px 50px -34px rgba(var(--gt-p-sea-900-rgb), 0.7);
+}
+
+.gt-login__logo {
+  display: block;
+  max-width: 12rem;
+  height: auto;
+}
+
+.gt-login__titulo {
+  margin: 0 0 var(--gt-space-1);
+  font-size: 2.1rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+
+.gt-login__bajada {
+  margin: 0 0 var(--gt-space-5);
+}
+
+.gt-login__ayuda {
+  margin: var(--gt-space-5) 0 0;
+  font-size: var(--gt-font-size-sm);
+}
+
+/* ==================================================================
+ * MOVIMIENTO (solo si la persona no pidió reducirlo)
+ * ================================================================ */
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes gt-rise {
+    from { opacity: 0; transform: translateY(14px); }
+    to { opacity: 1; transform: none; }
+  }
+
+  @keyframes gt-slide-in {
+    from { opacity: 0; transform: translateX(-10px); }
+    to { opacity: 1; transform: none; }
+  }
+
+  @keyframes gt-pop {
+    0% { opacity: 0; transform: scale(0.9) translateY(12px); }
+    100% { opacity: 1; transform: none; }
+  }
+
+  @keyframes gt-float {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-6px); }
+  }
+
+  @keyframes gt-fig-muslo {
+    0% { transform: rotate(0deg); }
+    20% { transform: rotate(-80deg); }
+    46%, 100% { transform: rotate(0deg); }
+  }
+
+  @keyframes gt-fig-pantorrilla {
+    0% { transform: rotate(0deg); }
+    20% { transform: rotate(95deg); }
+    46%, 100% { transform: rotate(0deg); }
+  }
+
+  @keyframes gt-fig-brazo {
+    0% { transform: rotate(0deg); }
+    20% { transform: rotate(-58deg); }
+    46%, 100% { transform: rotate(0deg); }
+  }
+
+  @keyframes gt-fig-antebrazo {
+    0% { transform: rotate(0deg); }
+    20% { transform: rotate(-36deg); }
+    46%, 100% { transform: rotate(0deg); }
+  }
+
+  @keyframes gt-fig-arco {
+    0% { stroke-dasharray: 6 100; }
+    20% { stroke-dasharray: 89 100; }
+    46%, 100% { stroke-dasharray: 6 100; }
+  }
+
+  @keyframes gt-fig-ang {
+    0% { --gt-ang: 6; }
+    20% { --gt-ang: 80; }
+    46%, 100% { --gt-ang: 6; }
+  }
+
+  @keyframes gt-fig-barrido {
+    0% { transform: translateY(0); opacity: 0; }
+    8% { opacity: 0.55; }
+    92% { opacity: 0.55; }
+    100% { transform: translateY(400px); opacity: 0; }
+  }
+
+  @keyframes gt-pulso {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(var(--gt-p-mint-300-rgb), 0.55); }
+    70% { box-shadow: 0 0 0 0.5rem rgba(var(--gt-p-mint-300-rgb), 0); }
+  }
+
+  /* La figura marcha en el lugar: una pierna y el brazo contrario suben, luego la otra pareja. Ciclo de 4 s. */
+  .gt-fig__muslo,
+  .gt-fig__pantorrilla,
+  .gt-fig__brazo,
+  .gt-fig__antebrazo {
+    animation-duration: 4s;
+    animation-iteration-count: infinite;
+    animation-timing-function: cubic-bezier(0.45, 0, 0.3, 1);
+  }
+
+  .gt-fig__muslo--a { animation-name: gt-fig-muslo; }
+  .gt-fig__pantorrilla--a { animation-name: gt-fig-pantorrilla; }
+  .gt-fig__brazo--b { animation-name: gt-fig-brazo; }
+  .gt-fig__antebrazo--b { animation-name: gt-fig-antebrazo; }
+
+  .gt-fig__muslo--b { animation-name: gt-fig-muslo; animation-delay: -2s; }
+  .gt-fig__pantorrilla--b { animation-name: gt-fig-pantorrilla; animation-delay: -2s; }
+  .gt-fig__brazo--a { animation-name: gt-fig-brazo; animation-delay: -2s; }
+  .gt-fig__antebrazo--a { animation-name: gt-fig-antebrazo; animation-delay: -2s; }
+
+  .gt-fig__arco {
+    animation: gt-fig-arco 4s cubic-bezier(0.45, 0, 0.3, 1) infinite;
+  }
+
+  .gt-fig__angulo {
+    animation: gt-fig-ang 4s cubic-bezier(0.45, 0, 0.3, 1) infinite;
+  }
+
+  .gt-fig__barrido {
+    animation: gt-fig-barrido 5s linear infinite;
+  }
+
+  .gt-fig__punto {
+    animation: gt-pulso 2s ease-out infinite;
+  }
+
+  /* Entrada de la pantalla: cada bloque sube en cascada (el encabezado y la escena traen la suya) */
+  .gt-main .gt-container > :not(.gt-page-header):not(.gt-escena),
+  .gt-login__card {
+    animation: gt-rise var(--gt-fx-dur-3) var(--gt-fx-ease) backwards;
+    animation-delay: calc(var(--i, 0) * var(--gt-fx-stagger));
+  }
+
+  .gt-main .gt-container > :nth-child(1) { --i: 0; }
+  .gt-main .gt-container > :nth-child(2) { --i: 1; }
+  .gt-main .gt-container > :nth-child(3) { --i: 2; }
+  .gt-main .gt-container > :nth-child(4) { --i: 3; }
+  .gt-main .gt-container > :nth-child(5) { --i: 4; }
+  .gt-main .gt-container > :nth-child(n+6) { --i: 5; }
+
+  .gt-page-header__text > *,
+  .gt-page-header__actions,
+  .gt-escena__texto > * {
+    animation: gt-rise var(--gt-fx-dur-3) var(--gt-fx-ease) backwards;
+  }
+
+  .gt-page-header__text > :nth-child(2),
+  .gt-escena__texto > :nth-child(2) { animation-delay: 70ms; }
+  .gt-page-header__text > :nth-child(3),
+  .gt-page-header__actions { animation-delay: 140ms; }
+
+  /* Las tarjetas de una rejilla entran una tras otra */
+  .gt-main .row > [class*="col"] {
+    animation: gt-rise var(--gt-fx-dur-3) var(--gt-fx-ease) backwards;
+    animation-delay: calc(160ms + var(--j, 0) * var(--gt-fx-stagger));
+  }
+
+  .gt-main .row > :nth-child(1) { --j: 0; }
+  .gt-main .row > :nth-child(2) { --j: 1; }
+  .gt-main .row > :nth-child(3) { --j: 2; }
+  .gt-main .row > :nth-child(4) { --j: 3; }
+  .gt-main .row > :nth-child(5) { --j: 4; }
+  .gt-main .row > :nth-child(n+6) { --j: 5; }
+
+  /* El contenedor ya subió: no repetir el gesto en las filas internas de `.row`, salvo en sus columnas */
+  .gt-main .gt-container > .row {
+    animation: none;
+  }
+
+  /* Filas de tabla: aparecen en escalera */
+  .gt-table tbody tr {
+    animation: gt-slide-in var(--gt-fx-dur-3) var(--gt-fx-ease) backwards;
+    animation-delay: calc(160ms + var(--k, 0) * 40ms);
+  }
+
+  .gt-table tbody tr:nth-child(1) { --k: 0; }
+  .gt-table tbody tr:nth-child(2) { --k: 1; }
+  .gt-table tbody tr:nth-child(3) { --k: 2; }
+  .gt-table tbody tr:nth-child(4) { --k: 3; }
+  .gt-table tbody tr:nth-child(5) { --k: 4; }
+  .gt-table tbody tr:nth-child(6) { --k: 5; }
+  .gt-table tbody tr:nth-child(7) { --k: 6; }
+  .gt-table tbody tr:nth-child(8) { --k: 7; }
+  .gt-table tbody tr:nth-child(n+9) { --k: 8; }
+
+  .gt-alert {
+    animation: gt-pop var(--gt-fx-dur-2) var(--gt-fx-spring) backwards;
+  }
+
+  .gt-empty__icon {
+    animation: gt-float 4s ease-in-out infinite;
+  }
+
+  /* Estados al pasar el cursor, al enfocar y al presionar */
+  .gt-navbar__link,
+  .gt-navbar__link i,
+  .gt-user-trigger {
+    transition: color var(--gt-fx-dur-1) ease, background-color var(--gt-fx-dur-1) ease;
+  }
+
+  .gt-navbar__link::after {
+    transition: transform var(--gt-fx-dur-2) var(--gt-fx-spring);
+  }
+
+  .gt-user-menu.show {
+    animation: gt-pop var(--gt-fx-dur-2) var(--gt-fx-ease) backwards;
+    transform-origin: top right;
+  }
+
+  .btn {
+    transition: transform var(--gt-fx-dur-1) var(--gt-fx-ease), box-shadow var(--gt-fx-dur-2) var(--gt-fx-ease),
+      background-color var(--gt-fx-dur-1) ease, border-color var(--gt-fx-dur-1) ease, color var(--gt-fx-dur-1) ease;
+  }
+
+  .btn:hover:not(:disabled):not([aria-busy="true"]) {
+    transform: translateY(-1px);
+  }
+
+  .btn:active:not(:disabled) {
+    transform: translateY(1px) scale(0.985);
+    box-shadow: none;
+  }
+
+  .btn-primary::after {
+    transition: transform 700ms var(--gt-fx-ease);
+  }
+
+  .gt-tile {
+    transition: transform var(--gt-fx-dur-2) var(--gt-fx-ease), box-shadow var(--gt-fx-dur-2) var(--gt-fx-ease);
+  }
+
+  .gt-tile:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 30px 44px -26px rgba(var(--gt-p-sea-900-rgb), 0.75);
+  }
+
+  .gt-tile::before {
+    transition: transform var(--gt-fx-dur-3) var(--gt-fx-ease);
+  }
+
+  .gt-tile__icon {
+    transition: transform var(--gt-fx-dur-2) var(--gt-fx-spring);
+  }
+
+  .gt-tile:hover .gt-tile__icon {
+    transform: rotate(-6deg) scale(1.08);
+  }
+
+  .gt-tile__go i {
+    transition: transform var(--gt-fx-dur-2) var(--gt-fx-ease);
+  }
+
+  .gt-tile:hover .gt-tile__go i {
+    transform: translateX(6px);
+  }
+
+  .gt-table tbody tr > td {
+    transition: background-color var(--gt-fx-dur-1) ease, box-shadow var(--gt-fx-dur-2) var(--gt-fx-ease);
+  }
+
+  .gt-field .form-control,
+  .gt-field .form-select {
+    transition: border-color var(--gt-fx-dur-1) ease, box-shadow var(--gt-fx-dur-2) var(--gt-fx-ease);
+  }
+
+  .gt-field__label {
+    transition: color var(--gt-fx-dur-1) ease;
+  }
+
+  /* Misma duración y curva que Bootstrap (.3s ease-out): Bootstrap ignora los clics hasta que su transición termina, y una curva
+     que «se asienta» antes dejaría el botón con aspecto de listo cuando todavía no responde. */
+  .modal.fade .modal-dialog {
+    transform: translateY(18px) scale(0.96);
+    transition: transform 0.3s ease-out;
+  }
+
+  .modal.show .modal-dialog {
+    transform: none;
+  }
+}
+
+/* ==================================================================
+ * SEGUNDA RONDA: encuadre, carga y énfasis
+ * La idea es una sola: el sistema «encuadra» lo que importa, como el visor de la cámara. Al cargar, la pantalla se mide (una línea
+ * de barrido cruza el escenario, la figura se dibuja hueso a hueso); al pasar o enfocar, las tarjetas cierran sus esquinas; lo
+ * que pide atención (un aviso por vencer, un paciente sin actividad, el primer paso de un estado vacío) late.
+ * Lo estático va aquí; lo que se mueve, en el bloque de abajo, solo si la persona no pidió reducir el movimiento.
+ * ================================================================ */
+
+::selection {
+  color: var(--gt-on-cta);
+  background-color: var(--gt-joint);
+}
+
+/* Pantalla de espera: lo que se ve mientras Vue dibuja la pantalla (vive dentro de #app, así que desaparece sola al montar) */
+.gt-cargando {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  background-color: var(--gt-bg);
+}
+
+.gt-cargando::before {
+  content: "";
+  width: 3rem;
+  height: 3rem;
+  border: 3px solid var(--gt-paper-line);
+  border-top-color: var(--gt-joint);
+  border-radius: var(--gt-radius-round);
+}
+
+.gt-cargando::after {
+  content: "";
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 3px;
+  background: linear-gradient(90deg, transparent, var(--gt-joint), transparent);
+}
+
+/* Avance de lectura: una línea naranja bajo la barra que crece al bajar (la fija efectos.js) */
+.gt-navbar::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: -1px;
+  left: 0;
+  height: 2px;
+  pointer-events: none;
+  background-color: var(--gt-joint);
+  transform: scaleX(var(--gt-scroll, 0));
+  transform-origin: 0 50%;
+}
+
+/* Encabezado: una marca naranja bajo el título y una línea de barrido que cruza el escenario al llegar */
+.gt-page-header__title {
+  position: relative;
+  padding-bottom: 0.75rem;
+}
+
+.gt-page-header__title::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 3.25rem;
+  height: 4px;
+  border-radius: 2px;
+  background-color: var(--gt-joint);
+}
+
+.gt-page-header::after,
+.gt-escena::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  bottom: 0;
+  left: calc(50% - 50vw);
+  width: 14rem;
+  pointer-events: none;
+  opacity: 0;
+  background: linear-gradient(90deg, transparent, rgba(var(--gt-p-mint-300-rgb), 0.16));
+  border-right: 2px solid var(--gt-bone);
+}
+
+/* Tarjetas: dos esquinas de visor; la de abajo (naranja) solo aparece al pasar o al escribir dentro, como si la cámara fijara el objetivo */
+.gt-card::before {
+  transform-origin: 0 0;
+}
+
+.gt-card::after {
+  content: "";
+  position: absolute;
+  right: -1px;
+  bottom: -1px;
+  width: 1.5rem;
+  height: 1.5rem;
+  pointer-events: none;
+  border-right: 3px solid var(--gt-joint);
+  border-bottom: 3px solid var(--gt-joint);
+  border-bottom-right-radius: inherit;
+  transform: scale(0);
+  transform-origin: 100% 100%;
+}
+
+.gt-card:hover::after,
+.gt-card:focus-within::after {
+  transform: scale(1);
+}
+
+.gt-card:hover::before,
+.gt-card:focus-within::before {
+  transform: scale(1.5);
+}
+
+/* Pestañas: la activa lleva una barra que entra desde la izquierda; las demás la anuncian al pasar */
+.gt-tabs__link {
+  position: relative;
+}
+
+.gt-tabs__link::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: -3px;
+  left: 0;
+  height: 3px;
+  background-color: var(--gt-primary);
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+}
+
+.gt-tabs__link:hover::after {
+  transform: scaleX(0.4);
+}
+
+.gt-tabs__link[aria-current="page"]::after {
+  transform: scaleX(1);
+}
+
+/* Fila de tabla: también se resalta al recorrerla con el teclado */
+.gt-table tbody tr:focus-within > td {
+  background-color: var(--gt-tint);
+}
+
+/* Aviso: barra de tiempo que se consume mientras falta para que se cierre solo */
+.gt-alert[data-autodismiss]::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 3px;
+  pointer-events: none;
+  background-color: currentColor;
+  opacity: 0.35;
+  border-bottom-right-radius: inherit;
+  border-bottom-left-radius: inherit;
+  transform-origin: 0 50%;
+}
+
+/* Código del error: una vez cargado, el trazo naranja es el punto de seguimiento */
+.gt-error__codigo {
+  position: relative;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes gt-bajar {
+    from { transform: translateY(-100%); }
+    to { transform: none; }
+  }
+
+  @keyframes gt-bajar-suave {
+    from { opacity: 0; transform: translateY(-8px); }
+    to { opacity: 1; transform: none; }
+  }
+
+  @keyframes gt-brotar {
+    from { transform: scale(0); }
+    to { transform: scale(1); }
+  }
+
+  @keyframes gt-brotar-giro {
+    from { opacity: 0; transform: scale(0.4) rotate(-25deg); }
+    to { opacity: 1; transform: none; }
+  }
+
+  @keyframes gt-trazo {
+    from { stroke-dashoffset: 1; }
+    to { stroke-dashoffset: 0; }
+  }
+
+  @keyframes gt-revelar {
+    from { clip-path: inset(0 100% 0 0); transform: translateX(-0.35em); }
+    to { clip-path: inset(0 0 0 0); transform: none; }
+  }
+
+  @keyframes gt-extender {
+    from { transform: scaleX(0); }
+    to { transform: scaleX(1); }
+  }
+
+  @keyframes gt-cruzar {
+    0% { opacity: 0; transform: translateX(-14rem); }
+    12% { opacity: 1; }
+    80% { opacity: 1; }
+    100% { opacity: 0; transform: translateX(calc(100vw + 14rem)); }
+  }
+
+  @keyframes gt-latido {
+    0%, 55%, 100% { transform: scale(1); }
+    65% { transform: scale(1.3); }
+    75% { transform: scale(1); }
+    85% { transform: scale(1.18); }
+  }
+
+  @keyframes gt-llamar {
+    0% { box-shadow: 0 0 0 0 rgba(var(--gt-p-blue-600-rgb), 0.45); }
+    70%, 100% { box-shadow: 0 0 0 0.7rem rgba(var(--gt-p-blue-600-rgb), 0); }
+  }
+
+  @keyframes gt-consumir {
+    from { transform: scaleX(1); }
+    to { transform: scaleX(0); }
+  }
+
+  @keyframes gt-sacudir {
+    0%, 100% { transform: translateX(0); }
+    20% { transform: translateX(-6px); }
+    40% { transform: translateX(5px); }
+    60% { transform: translateX(-4px); }
+    80% { transform: translateX(2px); }
+  }
+
+  @keyframes gt-girar {
+    to { transform: rotate(360deg); }
+  }
+
+  @keyframes gt-vaiven {
+    from { transform: translateX(-100%); }
+    to { transform: translateX(100%); }
+  }
+
+  @keyframes gt-aparecer {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+
+  @keyframes gt-ocultar {
+    to { visibility: hidden; }
+  }
+
+  @keyframes gt-fallo {
+    0%, 100% { transform: none; text-shadow: none; }
+    15% { transform: translateX(-0.04em); text-shadow: 0.05em 0 var(--gt-joint), -0.05em 0 var(--gt-bone); }
+    30% { transform: translateX(0.05em); text-shadow: -0.05em 0 var(--gt-joint), 0.05em 0 var(--gt-bone); }
+    45% { transform: none; text-shadow: none; }
+    60% { transform: translateX(-0.02em); text-shadow: 0.03em 0 var(--gt-joint); }
+    75% { transform: none; text-shadow: none; }
+  }
+
+  /* Espera: aro que gira y una línea que cruza arriba. Se oculta sola si la pantalla no llegara a dibujarse. */
+  /* Aparece con retraso: si la pantalla llega rápido (lo normal) la espera ni se ve */
+  .gt-cargando {
+    animation: gt-aparecer 0.25s ease 0.25s backwards, gt-ocultar 0s 10s forwards;
+  }
+
+  .gt-cargando::before {
+    animation: gt-girar 0.9s linear infinite;
+  }
+
+  .gt-cargando::after {
+    animation: gt-vaiven 1.2s ease-in-out infinite;
+  }
+
+  /* Barra: baja desde arriba y sus accesos entran uno tras otro */
+  .gt-navbar {
+    animation: gt-bajar 0.6s var(--gt-fx-ease) backwards;
+  }
+
+  .gt-navbar .nav-item {
+    animation: gt-bajar-suave var(--gt-fx-dur-3) var(--gt-fx-ease) backwards;
+    animation-delay: calc(220ms + var(--n, 0) * 70ms);
+  }
+
+  .gt-navbar .nav-item:nth-child(1) { --n: 0; }
+  .gt-navbar .nav-item:nth-child(2) { --n: 1; }
+  .gt-navbar .nav-item:nth-child(3) { --n: 2; }
+  .gt-navbar .nav-item:nth-child(4) { --n: 3; }
+  .gt-navbar .nav-item:nth-child(5) { --n: 4; }
+  .gt-navbar .nav-item:nth-child(n+6) { --n: 5; }
+
+  .gt-navbar__brand .gt-marca {
+    animation: gt-brotar-giro 0.7s var(--gt-fx-spring) 0.1s backwards;
+  }
+
+  /* Títulos: se descubren de izquierda a derecha, y la marca naranja se extiende debajo */
+  .gt-page-header .gt-page-header__title,
+  .gt-escena .gt-escena__titulo,
+  .gt-login .gt-login__lema,
+  .gt-login .gt-login__titulo {
+    animation: gt-revelar 0.8s var(--gt-fx-ease) backwards;
+  }
+
+  .gt-page-header__title::after {
+    animation: gt-extender 0.7s var(--gt-fx-ease) 0.45s backwards;
+    transform-origin: 0 50%;
+  }
+
+  .gt-page-header::after,
+  .gt-escena::after {
+    animation: gt-cruzar 1.15s cubic-bezier(0.4, 0, 0.2, 1) 0.1s backwards;
+  }
+
+  /* La figura se dibuja: primero el visor y el suelo, luego los huesos, al final las articulaciones y la lectura */
+  .gt-fig__visor,
+  .gt-fig__suelo,
+  .gt-fig__hueso {
+    stroke-dasharray: 1;
+  }
+
+  .gt-fig__visor { animation: gt-trazo 0.7s var(--gt-fx-ease) backwards; }
+  .gt-fig__suelo { animation: gt-trazo 0.6s var(--gt-fx-ease) 0.15s backwards; }
+  .gt-fig__hueso { animation: gt-trazo 0.75s var(--gt-fx-ease) 0.35s backwards; }
+
+  .gt-fig__art,
+  .gt-fig__cabeza {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: gt-brotar 0.5s var(--gt-fx-spring) 0.95s backwards;
+  }
+
+  .gt-fig__art--cadera {
+    animation-delay: 1.1s;
+  }
+
+  .gt-fig__lectura {
+    animation: gt-rise var(--gt-fx-dur-3) var(--gt-fx-ease) 1.15s backwards;
+  }
+
+  /* Los atajos del inicio: el icono brota con un pequeño giro justo después de que entra su tarjeta */
+  .gt-tile__icon {
+    animation: gt-brotar-giro 0.6s var(--gt-fx-spring) backwards;
+    animation-delay: calc(330ms + var(--j, 0) * var(--gt-fx-stagger));
+  }
+
+  /* Inclinación del atajo hacia el cursor y desplazamiento suave de la escena (los valores los fija efectos.js) */
+  .gt-tile:hover {
+    transform: perspective(900px) translateY(-4px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+  }
+
+  .gt-escena__figura,
+  .gt-escena__texto {
+    transition: transform 0.5s var(--gt-fx-ease);
+  }
+
+  .gt-escena__figura {
+    transform: translate(calc(var(--nx, 0) * -12px), calc(var(--ny, 0) * -9px));
+  }
+
+  .gt-escena__texto {
+    transform: translate(calc(var(--nx, 0) * 5px), calc(var(--ny, 0) * 4px));
+  }
+
+  /* Tarjetas: las esquinas de visor se cierran al entrar y siguen al pasar el cursor */
+  .gt-card::before {
+    animation: gt-brotar 0.55s var(--gt-fx-spring) 0.35s backwards;
+    transition: transform var(--gt-fx-dur-2) var(--gt-fx-spring);
+  }
+
+  .gt-card::after {
+    transition: transform var(--gt-fx-dur-2) var(--gt-fx-spring);
+  }
+
+  /* Pestañas */
+  .gt-tabs__link::after {
+    transition: transform var(--gt-fx-dur-2) var(--gt-fx-ease);
+  }
+
+  .gt-tabs__link[aria-current="page"]::after {
+    animation: gt-extender 0.55s var(--gt-fx-ease) 0.3s backwards;
+  }
+
+  /* Gráfico de evolución: la línea se traza y cada punto brota en su turno */
+  .gt-serie__linea {
+    stroke-dasharray: 1;
+    animation: gt-trazo 0.9s var(--gt-fx-ease) 0.25s backwards;
+  }
+
+  .gt-serie__punto {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: gt-brotar 0.45s var(--gt-fx-spring) backwards;
+    animation-delay: calc(0.4s + var(--p, 0) * 90ms);
+  }
+
+  .gt-serie__punto:nth-of-type(1) { --p: 0; }
+  .gt-serie__punto:nth-of-type(2) { --p: 1; }
+  .gt-serie__punto:nth-of-type(3) { --p: 2; }
+  .gt-serie__punto:nth-of-type(4) { --p: 3; }
+  .gt-serie__punto:nth-of-type(5) { --p: 4; }
+  .gt-serie__punto:nth-of-type(6) { --p: 5; }
+  .gt-serie__punto:nth-of-type(n+7) { --p: 6; }
+
+  /* Etiquetas de estado: cada una aparece tras su fila; la de alerta late con calma para llamar la atención */
+  .gt-table td .gt-chip {
+    animation: gt-brotar-giro 0.5s var(--gt-fx-spring) backwards;
+    animation-delay: calc(300ms + var(--k, 0) * 40ms);
+  }
+
+  .gt-chip--danger > i {
+    animation: gt-latido 2.8s ease-in-out 1.6s infinite;
+  }
+
+  /* Avisos: el icono brota y la barra de tiempo se consume (se detiene al pasar o enfocar, igual que el temporizador).
+     Dura 10 s como el autodescarte y se declara infinita para no bloquear a quien espere a que terminen las animaciones;
+     el aviso se cierra antes de que repita. */
+  .gt-alert__icon {
+    animation: gt-brotar-giro 0.6s var(--gt-fx-spring) 0.2s backwards;
+  }
+
+  .gt-alert[data-autodismiss]::after {
+    animation: gt-consumir 10s linear infinite;
+  }
+
+  .gt-alert[data-autodismiss]:hover::after,
+  .gt-alert[data-autodismiss]:focus-within::after {
+    animation-play-state: paused;
+  }
+
+  /* Formularios: el campo con error se sacude una vez y su mensaje baja */
+  .form-control.is-invalid,
+  .form-select.is-invalid,
+  [aria-invalid="true"] {
+    animation: gt-sacudir 0.45s ease-out;
+  }
+
+  .gt-field__error {
+    animation: gt-bajar-suave var(--gt-fx-dur-2) var(--gt-fx-ease) backwards;
+  }
+
+  /* Estado vacío: el primer paso late suavemente hasta que se pulsa */
+  .gt-empty__actions .btn-primary:not(:hover):not(:focus-visible) {
+    animation: gt-llamar 2.4s ease-out 1.4s infinite;
+  }
+
+  /* Error 403 / 404: el número «falla» una vez, como una captura que se re-enfoca */
+  .gt-error__codigo {
+    animation: gt-fallo 0.7s steps(1, end) 0.3s backwards;
+  }
+
+  /* Foco por teclado: el anillo crece desde el elemento */
+  :focus-visible {
+    transition: outline-offset var(--gt-fx-dur-1) ease;
+  }
+
+  /* Salida: al pulsar un enlace interno el contenido se apaga mientras llega la pantalla siguiente (efectos.js) */
+  .gt-main {
+    transition: opacity 0.16s ease-in, transform 0.16s ease-in;
+  }
+
+  .gt-main.is-saliendo {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}

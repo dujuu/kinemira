@@ -13,7 +13,8 @@ defineProps({
 </script>
 
 <template>
-  <div class="gt-container gt-container--narrow">
+  <div class="gt-container gt-container--narrow gt-error">
+    <span class="gt-error__codigo" aria-hidden="true">{{ codigo }}</span>
     <div class="gt-card text-center">
       <EstadoVacio :icono="icono" :titulo="titulo_error" :texto="texto" :accion="{ etiqueta: etiqueta_boton, url: inicio_url }" :nivel="1" />
       <p class="gt-text-muted mb-0">Error {{ codigo }}</p>

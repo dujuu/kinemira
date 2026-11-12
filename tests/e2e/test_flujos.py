@@ -10,6 +10,7 @@ import pytest
 from axe_playwright_python.sync_playwright import Axe
 
 from app.auth import hash_password
+from tests.e2e.ayudas import esperar_animaciones
 
 # Accesibilidad de las pantallas del profesional: lo mismo que se pidió a la persona mayor, salvo el contraste reforzado (AAA).
 AXE = {"runOnly": {"type": "tag", "values": ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]}, "resultTypes": ["violations"]}
@@ -56,6 +57,7 @@ def revisar(pagina, vigilante, donde, axe=True):
     assert pagina.locator("h1").count() >= 1, f"{donde}: sin título (h1)"
     assert pagina.evaluate("() => document.documentElement.lang") == "es"
     if axe:
+        esperar_animaciones(pagina)
         malas = [f"{v['id']}: {v['help']} -> {[n['target'] for n in v['nodes']][:3]}" for v in Axe().run(pagina, options=AXE).response["violations"]]
         assert not malas, f"{donde}: {malas}"
 
@@ -393,7 +395,7 @@ def test_los_modales_de_confirmacion_funcionan_en_pantallas_dibujadas_por_vue(se
         pagina.wait_for_selector("#confirmar-desactivar.show")
         assert "Usuario Modal E2E" in pagina.inner_text("#confirmar-desactivar")
         pagina.click("#confirmar-desactivar [data-confirm-cancel]")
-        pagina.wait_for_selector("#confirmar-desactivar:not(.show)")
+        pagina.wait_for_selector("#confirmar-desactivar", state="hidden")   # cerrado de verdad (no «visible pero sin show»: esa ventana dura lo que dura la animación)
         pagina.wait_for_function("() => document.activeElement && document.activeElement.textContent.trim() === 'Desactivar'", timeout=3000)   # el foco vuelve al botón
         pagina.click("button:has-text('Restablecer contraseña') >> visible=true")
         pagina.wait_for_selector("#confirmar-restablecer.show")

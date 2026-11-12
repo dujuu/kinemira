@@ -83,10 +83,10 @@
   --gt-on-warm: var(--gt-p-ink-900);             /* si se usa de fondo: 5.2:1 */
 
   /* Superficies */
-  --gt-bg: var(--gt-p-blue-50);
+  --gt-bg: var(--gt-p-paper);                    /* papel de gráfico: gris azulado frío, no el blanco azulado de antes */
   --gt-surface: var(--gt-p-white);
   --gt-tint: var(--gt-p-blue-tint);
-  --gt-surface-dark: var(--gt-p-blue-900);       /* pie de página */
+  --gt-surface-dark: var(--gt-p-sea-900);        /* pie de página y escenario */
   --gt-on-surface-dark: var(--gt-p-white);       /* 11.6:1 */
   --gt-scrim: var(--gt-p-scrim);
 
@@ -243,4 +243,74 @@
   --px-titulo: 3rem;             /* 48 px: el dato más importante de la pantalla */
   --px-numero: 7rem;             /* 112 px: contador y cuenta regresiva */
   --px-objetivo: 4.5rem;         /* 72 px: alto mínimo de todo lo que se toca */
+}
+
+/* ----------------------------------------------------------------------
+ * 4. DISEÑO Y MOVIMIENTO (--gt-fx-*): lo consume diseno.css
+ *
+ * Gradientes, halos y curvas de la capa visual del profesional. Los colores de texto NO cambian: todo texto sigue sobre
+ * superficies de la sección 2 (o sobre el degradado de marca, donde el blanco da >= 8:1 en sus dos extremos).
+ * Las animaciones solo existen bajo (prefers-reduced-motion: no-preference); ver diseno.css.
+ * ---------------------------------------------------------------------- */
+:root {
+  --gt-p-teal-700: #15616d;                 /* «Calipso» de la paleta del proyecto; blanco encima 7,1:1 */
+  --gt-p-blue-600-rgb: 43, 102, 240;
+  --gt-p-orange-500-rgb: 235, 108, 54;
+  --gt-p-teal-700-rgb: 21, 97, 109;
+  --gt-p-white-rgb: 255, 255, 255;
+
+  --gt-fx-gradient-brand: linear-gradient(135deg, var(--gt-p-blue-900) 0%, var(--gt-p-blue-700) 55%, var(--gt-p-teal-700) 130%);
+  --gt-fx-gradient-text: linear-gradient(90deg, var(--gt-p-blue-700), var(--gt-p-teal-700));
+  --gt-fx-gradient-bar: linear-gradient(90deg, var(--gt-p-blue-600), var(--gt-p-teal-700));
+  --gt-fx-glass: rgba(var(--gt-p-white-rgb), 0.82);
+  --gt-fx-glow: 0 8px 24px rgba(var(--gt-p-blue-600-rgb), 0.28);
+  --gt-fx-ring: 0 0 0 4px rgba(var(--gt-p-blue-600-rgb), 0.18);
+  --gt-fx-lift: 0 14px 34px rgba(var(--gt-p-blue-700-rgb), 0.16);
+
+  --gt-fx-ease: cubic-bezier(0.22, 1, 0.36, 1);        /* sale rápido y se asienta */
+  --gt-fx-spring: cubic-bezier(0.34, 1.4, 0.64, 1);    /* rebote corto */
+  --gt-fx-dur-1: 160ms;
+  --gt-fx-dur-2: 320ms;
+  --gt-fx-dur-3: 560ms;
+  --gt-fx-stagger: 55ms;                                /* retraso entre elemento y elemento al entrar */
+}
+
+/* ----------------------------------------------------------------------
+ * 5. ESCENARIO (--gt-stage*): la identidad visual del profesional
+ *
+ * Kinemira «mira» el movimiento: su salida es un esqueleto de puntos y huesos sobre la imagen. De ahí sale el lenguaje visual:
+ * un ESCENARIO oscuro de azul marino verdoso (barra, encabezados, pie, inicio de sesión) donde los huesos son menta y las
+ * articulaciones naranja, y una MESA DE TRABAJO clara de papel de gráfico donde están las tablas y los formularios.
+ * Pares calculados con la fórmula WCAG 2.x: blanco/escenario 16,4:1 · texto suave/escenario 9,4:1 · texto suave/escenario
+ * elevado 7,6:1 · menta/escenario 10,5:1 · texto del botón (escenario profundo)/naranja 5,7:1 (sobre el naranja de hover 7,2:1) ·
+ * rosado de peligro/escenario 8,3:1 · naranja/escenario 5,3:1 (solo articulaciones y detalles, nunca texto) · texto/papel 14,4:1.
+ * ---------------------------------------------------------------------- */
+:root {
+  --gt-p-sea-950: #061b24;
+  --gt-p-sea-900: #08222d;
+  --gt-p-sea-800: #0e3342;
+  --gt-p-sea-700: #174a5d;
+  --gt-p-sea-300: #a9c9d4;
+  --gt-p-mint-300: #7fe0cb;
+  --gt-p-orange-400: #f4895c;
+  --gt-p-paper: #eef3f5;
+  --gt-p-paper-line: #d9e3e8;
+  --gt-p-sea-900-rgb: 8, 34, 45;
+  --gt-p-sea-700-rgb: 23, 74, 93;
+  --gt-p-mint-300-rgb: 127, 224, 203;
+
+  --gt-stage: var(--gt-p-sea-900);
+  --gt-stage-deep: var(--gt-p-sea-950);
+  --gt-stage-raised: var(--gt-p-sea-800);
+  --gt-stage-line: var(--gt-p-sea-700);
+  --gt-on-stage: var(--gt-p-white);
+  --gt-on-stage-muted: var(--gt-p-sea-300);
+  --gt-bone: var(--gt-p-mint-300);                /* huesos del esqueleto */
+  --gt-joint: var(--gt-p-orange-500);             /* articulaciones */
+  --gt-cta: var(--gt-p-orange-500);               /* botón principal sobre el escenario */
+  --gt-cta-hover: var(--gt-p-orange-400);
+  --gt-on-cta: var(--gt-p-sea-950);
+  --gt-paper-line: var(--gt-p-paper-line);        /* líneas del papel de gráfico y bordes de tarjeta */
+
+  --gt-font-display: "Bricolage Grotesque", "Noto Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }

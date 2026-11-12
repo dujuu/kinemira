@@ -5,10 +5,13 @@ from datetime import datetime, timedelta, timezone
 
 from axe_playwright_python.sync_playwright import Axe
 
+from tests.e2e.ayudas import esperar_animaciones
+
 AXE = {"runOnly": {"type": "tag", "values": ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]}, "resultTypes": ["violations"]}
 
 
 def sin_violaciones(pagina, donde):
+    esperar_animaciones(pagina)
     malas = [f"{v['id']}: {v['help']} -> {[n['target'] for n in v['nodes']][:3]}" for v in Axe().run(pagina, options=AXE).response["violations"]]
     assert not malas, f"{donde}: {malas}"
 
