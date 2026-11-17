@@ -1,9 +1,9 @@
 # Helpers para generar diagramas con el sistema de diseño de diagram-design (minimal light, paleta por defecto)
 import html, pathlib
 OUT = pathlib.Path('/home/duju/Escritorio/proyectoVision/docs/avance2/diagramas')
-INK='#2d3142'; MUTED='#4f5d75'; SOFT='#7a8399'; ACC='#eb6c36'; LINK='#2e5aa8'; PAPER='#f5f5f5'
-ACCT='rgba(235,108,54,0.08)'; RULE='rgba(45,49,66,0.12)'
-SANS="'Geist', system-ui, sans-serif"; MONO="'Geist Mono', ui-monospace, monospace"
+INK='#1f2933'; MUTED='#52606d'; SOFT='#7b8794'; ACC='#3b5b7d'; LINK='#2f5f98'; PAPER='#ffffff'
+ACCT='rgba(59,91,125,0.08)'; RULE='rgba(31,41,51,0.14)'
+SANS="'Helvetica Neue', Arial, 'Liberation Sans', sans-serif"; MONO=SANS
 
 def esc(s): return html.escape(str(s), quote=False)
 
@@ -15,16 +15,15 @@ def page(slug, eyebrow, title, desc, W, H, body, min_w=None):
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>{esc(title)}</title>
-  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
   <style>
     *, *::before, *::after {{ box-sizing: border-box; margin: 0; padding: 0; }}
-    :root {{ --color-paper:#f5f5f5; --color-ink:#2d3142; --color-muted:#4f5d75; --color-accent:#eb6c36;
-      --font-sans:'Geist',system-ui,sans-serif; --font-serif:'Instrument Serif',serif; --font-mono:'Geist Mono',ui-monospace,monospace; }}
+    :root {{ --color-paper:#ffffff; --color-ink:#1f2933; --color-muted:#52606d; --color-accent:#3b5b7d;
+      --font-sans:"Helvetica Neue",Arial,"Liberation Sans",sans-serif; --font-serif:var(--font-sans); --font-mono:var(--font-sans); }}
     body {{ font-family:var(--font-sans); background:var(--color-paper); color:var(--color-ink); min-height:100vh; display:flex; align-items:center; justify-content:center; padding:3rem 2rem; }}
     .frame {{ max-width:1200px; width:100%; }}
     .diagram-container {{ width:100%; overflow-x:auto; }}
     .eyebrow {{ font-family:var(--font-mono); font-size:.66rem; font-weight:500; letter-spacing:.18em; text-transform:uppercase; color:var(--color-muted); margin-bottom:.5rem; }}
-    h1 {{ font-family:var(--font-serif); font-size:clamp(1.5rem,2.4vw + .75rem,2rem); font-weight:400; letter-spacing:-.02em; line-height:1.15; margin-bottom:1.5rem; }}
+    h1 {{ font-family:var(--font-sans); font-size:clamp(1.25rem,2vw + .5rem,1.6rem); font-weight:600; line-height:1.25; margin-bottom:1.5rem; }}
     svg {{ width:100%; min-width:{min_w}px; display:block; }}
     @media print {{ .diagram-container {{ overflow-x:visible; }} svg {{ min-width:0; }} }}
   </style>
@@ -38,12 +37,12 @@ def page(slug, eyebrow, title, desc, W, H, body, min_w=None):
         <title id="{slug}-title">{esc(title)}</title>
         <desc id="{slug}-desc">{esc(desc)}</desc>
         <defs>
-          <marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#4f5d75"/></marker>
-          <marker id="arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#eb6c36"/></marker>
+          <marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#52606d"/></marker>
+          <marker id="arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#3b5b7d"/></marker>
           <marker id="arrow-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#2e5aa8"/></marker>
-          <marker id="arrow-open" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polyline points="0 0, 8 3, 0 6" fill="none" stroke="#4f5d75" stroke-width="1.2"/></marker>
+          <marker id="arrow-open" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polyline points="0 0, 8 3, 0 6" fill="none" stroke="#52606d" stroke-width="1.2"/></marker>
         </defs>
-        <rect width="100%" height="100%" fill="#f5f5f5"/>
+        <rect width="100%" height="100%" fill="#ffffff"/>
 {body}
       </svg>
     </div>
@@ -59,28 +58,23 @@ def text(x,y,s,size=12,fill=INK,weight=400,anchor='start',mono=False,italic=Fals
     return f'<text x="{x}" y="{y}" fill="{fill}" font-size="{size}" font-weight="{weight}" font-family="{fam}" text-anchor="{anchor}"{extra}{st}>{esc(s)}</text>'
 
 def eyebrow(x,y,s,fill=SOFT,anchor='start'):
-    return text(x,y,s.upper(),8,fill,500,anchor,True,ls='0.14em')
+    return ''
 
 def node(x,y,w,h,name,sub=None,tag=None,kind='backend'):
     """kind: focal | backend | store | external | user"""
-    fill,stroke,dash,sw = {'focal':(ACCT,ACC,'',1.4),'backend':('#ffffff',INK,'',1),'store':(RULE,MUTED,'',1),
-        'external':('rgba(45,49,66,0.03)',MUTED,'4,3',1),'user':('#ffffff',MUTED,'',1)}[kind]
+    fill,stroke,dash,sw = {'focal':(ACCT,ACC,'',1.2),'backend':('#ffffff',INK,'',1),'store':('#eef1f5',MUTED,'',1),
+        'external':('#ffffff',MUTED,'4,3',1),'user':('#ffffff',MUTED,'',1)}[kind]
     d = f' stroke-dasharray="{dash}"' if dash else ''
-    s = f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="6" fill="#f5f5f5"/>'
-    s += f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="6" fill="{fill}" stroke="{stroke}" stroke-width="{sw}"{d}/>'
+    s = f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="2" fill="{fill}" stroke="{stroke}" stroke-width="{sw}"{d}/>'
     ty = y+h/2+(4 if not sub else -2)
-    if tag:
-        tw = len(tag)*5.6+10
-        s += f'<rect x="{x+8}" y="{y-6}" width="{tw:.0f}" height="12" rx="2" fill="#f5f5f5" stroke="{stroke}" stroke-width="0.8"/>'
-        s += text(x+8+tw/2,y+3,tag.upper(),7,stroke if kind!='backend' else MUTED,500,'middle',True,ls='0.12em')
     s += text(x+w/2,ty,name,12,INK,600,'middle')
-    if sub: s += text(x+w/2,ty+14,sub,9,SOFT,400,'middle',True)
+    if sub: s += text(x+w/2,ty+14,sub,10,SOFT,400,'middle')
     return s
 
 def label(cx,cy,s,w=None,color=MUTED):
     w = w or len(s)*5.4+10
-    return (f'<rect x="{cx-w/2:.0f}" y="{cy-8}" width="{w:.0f}" height="14" rx="2" fill="#f5f5f5"/>'
-            + text(cx,cy+3,s.upper(),8,color,500,'middle',True,ls='0.06em'))
+    return (f'<rect x="{cx-w/2:.0f}" y="{cy-8}" width="{w:.0f}" height="14" rx="2" fill="#ffffff"/>'
+            + text(cx,cy+3,s,9,color,400,'middle'))
 
 def line(x1,y1,x2,y2,color=MUTED,dash=None,marker='arrow',sw=1.2):
     d = f' stroke-dasharray="{dash}"' if dash else ''
@@ -97,8 +91,8 @@ def zone(x,y,w,h,name,dash=False):
     st = 'rgba(45,49,66,0.20)' if dash else 'rgba(45,49,66,0.10)'
     lw = len(name)*5.6+16
     return (f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="8" fill="rgba(45,49,66,0.02)" stroke="{st}" stroke-width="1"{d}/>'
-            f'<rect x="{x+10}" y="{y-6}" width="{lw:.0f}" height="12" rx="2" fill="#f5f5f5"/>'
-            + text(x+18,y+3,name.upper(),8,SOFT,500,'start',True,ls='0.14em'))
+            f'<rect x="{x+10}" y="{y-6}" width="{lw:.0f}" height="12" rx="2" fill="#ffffff"/>'
+            + text(x+18,y+3,name,9,SOFT,500,'start'))
 
 def legend(y, items, W, x0=40):
     """items: list of (kind, text). kinds: box-focal, box, box-store, box-ext, line, line-dash, line-accent, line-link"""

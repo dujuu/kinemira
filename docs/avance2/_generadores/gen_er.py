@@ -47,7 +47,7 @@ class Vista:
         h = HD + RH * len(filas) + (RH if (resto and not stub) else 0) + 8
         self.geo[nombre] = dict(x=x, y=y, w=w, h=h, filas=[c['nombre'] for c in filas])
         stroke, fill, dash = (ACC, ACCT, '') if foco else ((MUTED, 'rgba(45,49,66,0.03)', ' stroke-dasharray="4,3"') if stub else (INK, '#ffffff', ''))
-        s = f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="6" fill="#f5f5f5"/>'
+        s = f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="6" fill="#ffffff"/>'
         s += f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="6" fill="{fill}" stroke="{stroke}" stroke-width="{1.4 if foco else 1}"{dash}/>'
         s += f'<line x1="{x}" y1="{y + HD}" x2="{x + w}" y2="{y + HD}" stroke="{RULE}" stroke-width="1"/>'
         s += text(x + 10, y + 18, nombre, 12, INK, 600)
@@ -106,7 +106,7 @@ class Vista:
                 px, py = p[0] + (12 if dx > 0 else -12), p[1] - 7
             else:
                 px, py = p[0] + 9, p[1] + (14 if dy > 0 else -6)
-            return f'<rect x="{px - 7:.0f}" y="{py - 9:.0f}" width="14" height="12" fill="#f5f5f5"/>' + text(px, py, t, 9, ACC, 600, 'middle', True)
+            return f'<rect x="{px - 7:.0f}" y="{py - 9:.0f}" width="14" height="12" fill="#ffffff"/>' + text(px, py, t, 9, ACC, 600, 'middle', True)
         self.partes.append(junto(pts[0], pts[1], uno))
         self.partes.append(junto(pts[-1], pts[-2], muchos))
         if rotulo:
@@ -117,10 +117,10 @@ class Vista:
             cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
             ancho = len(rotulo) * 5.2 + 8
             if abs(y1 - y0) < 1:
-                self.partes.append(f'<rect x="{cx - ancho / 2:.0f}" y="{cy - 20:.0f}" width="{ancho:.0f}" height="12" fill="#f5f5f5"/>')
+                self.partes.append(f'<rect x="{cx - ancho / 2:.0f}" y="{cy - 20:.0f}" width="{ancho:.0f}" height="12" fill="#ffffff"/>')
                 self.partes.append(text(cx, cy - 11, rotulo, 8, MUTED, 400, 'middle', True))
             else:
-                self.partes.append(f'<rect x="{cx + 6:.0f}" y="{cy - 6:.0f}" width="{ancho:.0f}" height="12" fill="#f5f5f5"/>')
+                self.partes.append(f'<rect x="{cx + 6:.0f}" y="{cy - 6:.0f}" width="{ancho:.0f}" height="12" fill="#ffffff"/>')
                 self.partes.append(text(cx + 10, cy + 3, rotulo, 8, MUTED, 400, 'start', True))
 
     def guardar(self, slug, titulo, desc, W, H, eyebrow_txt):

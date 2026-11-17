@@ -4,8 +4,9 @@ t=src.read_text()
 svg=re.search(r'<svg .*?</svg>',t,re.S).group(0)
 vb=re.search(r'viewBox="0 0 (\d+) (\d+)"',svg); W,H=int(vb.group(1)),int(vb.group(2))
 svg=re.sub(r'<svg ',f'<svg width="{int(W*scale)}" height="{int(H*scale)}" ',svg,count=1)
-fonts=re.search(r'<link href="(https://fonts[^"]+)"',t).group(1)
-wrap=f'<!doctype html><html><head><meta charset="utf-8"><link href="{fonts}" rel="stylesheet"><style>html,body{{margin:0;padding:0;background:#f5f5f5}}svg{{display:block}}</style></head><body>{svg}</body></html>'
+m=re.search(r'<link href="(https://fonts[^"]+)"',t); fonts=m.group(1) if m else None
+linkTag=f'{linkTag}' if fonts else ''
+wrap=f'<!doctype html><html><head><meta charset="utf-8">{linkTag}<style>html,body{{margin:0;padding:0;background:#f5f5f5}}svg{{display:block}}</style></head><body>{svg}</body></html>'
 tmp=pathlib.Path(tempfile.mkdtemp()); f=tmp/'w.html'; f.write_text(wrap)
 prof=tmp/'prof'; prof.mkdir()
 (prof/'user.js').write_text(f'user_pref("layout.css.devPixelsPerPx","{scale}");')

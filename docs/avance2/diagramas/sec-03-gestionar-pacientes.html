@@ -4,16 +4,15 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Secuencia: registrar y dar de baja un paciente</title>
-  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-    :root { --color-paper:#f5f5f5; --color-ink:#2d3142; --color-muted:#4f5d75; --color-accent:#eb6c36;
-      --font-sans:'Geist',system-ui,sans-serif; --font-serif:'Instrument Serif',serif; --font-mono:'Geist Mono',ui-monospace,monospace; }
+    :root { --color-paper:#ffffff; --color-ink:#1f2933; --color-muted:#52606d; --color-accent:#3b5b7d;
+      --font-sans:"Helvetica Neue",Arial,"Liberation Sans",sans-serif; --font-serif:var(--font-sans); --font-mono:var(--font-sans); }
     body { font-family:var(--font-sans); background:var(--color-paper); color:var(--color-ink); min-height:100vh; display:flex; align-items:center; justify-content:center; padding:3rem 2rem; }
     .frame { max-width:1200px; width:100%; }
     .diagram-container { width:100%; overflow-x:auto; }
     .eyebrow { font-family:var(--font-mono); font-size:.66rem; font-weight:500; letter-spacing:.18em; text-transform:uppercase; color:var(--color-muted); margin-bottom:.5rem; }
-    h1 { font-family:var(--font-serif); font-size:clamp(1.5rem,2.4vw + .75rem,2rem); font-weight:400; letter-spacing:-.02em; line-height:1.15; margin-bottom:1.5rem; }
+    h1 { font-family:var(--font-sans); font-size:clamp(1.25rem,2vw + .5rem,1.6rem); font-weight:600; line-height:1.25; margin-bottom:1.5rem; }
     svg { width:100%; min-width:900px; display:block; }
     @media print { .diagram-container { overflow-x:visible; } svg { min-width:0; } }
   </style>
@@ -27,67 +26,67 @@
         <title id="sec-03-gestionar-pacientes-title">Secuencia: registrar y dar de baja un paciente</title>
         <desc id="sec-03-gestionar-pacientes-desc">El kinesiólogo crea la ficha con la limitación elegida de un catálogo; puede dar de baja al paciente conservando su historial.</desc>
         <defs>
-          <marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#4f5d75"/></marker>
-          <marker id="arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#eb6c36"/></marker>
+          <marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#52606d"/></marker>
+          <marker id="arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#3b5b7d"/></marker>
           <marker id="arrow-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#2e5aa8"/></marker>
-          <marker id="arrow-open" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polyline points="0 0, 8 3, 0 6" fill="none" stroke="#4f5d75" stroke-width="1.2"/></marker>
+          <marker id="arrow-open" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polyline points="0 0, 8 3, 0 6" fill="none" stroke="#52606d" stroke-width="1.2"/></marker>
         </defs>
-        <rect width="100%" height="100%" fill="#f5f5f5"/>
-<text x="30" y="28" fill="#7a8399" font-size="8" font-weight="500" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start" letter-spacing="0.14em">DIAGRAMA DE SECUENCIA · CU-03 · SS-02</text><line x1="110" y1="92" x2="110" y2="715" stroke="rgba(45,49,66,0.20)" stroke-width="1" stroke-dasharray="3,3"/>
+        <rect width="100%" height="100%" fill="#ffffff"/>
+<line x1="110" y1="92" x2="110" y2="715" stroke="rgba(45,49,66,0.20)" stroke-width="1" stroke-dasharray="3,3"/>
 <line x1="337" y1="92" x2="337" y2="715" stroke="rgba(45,49,66,0.20)" stroke-width="1" stroke-dasharray="3,3"/>
 <line x1="563" y1="92" x2="563" y2="715" stroke="rgba(45,49,66,0.20)" stroke-width="1" stroke-dasharray="3,3"/>
 <line x1="790" y1="92" x2="790" y2="715" stroke="rgba(45,49,66,0.20)" stroke-width="1" stroke-dasharray="3,3"/>
-<rect x="26" y="314" width="848" height="43" rx="4" fill="rgba(45,49,66,0.02)" stroke="rgba(45,49,66,0.30)" stroke-width="1"/><rect x="26" y="314" width="53" height="16" rx="2" fill="#f5f5f5" stroke="rgba(45,49,66,0.30)" stroke-width="1"/><text x="52.5" y="326" fill="#4f5d75" font-size="8" font-weight="500" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.12em">BREAK</text><rect x="83" y="316" width="172" height="13" fill="#f2f2f3"/><text x="87" y="326" fill="#4f5d75" font-size="8.5" font-weight="400" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start">[datos incompletos o inválidos]</text>
-<rect x="26" y="433" width="848" height="43" rx="4" fill="rgba(45,49,66,0.02)" stroke="rgba(45,49,66,0.30)" stroke-width="1"/><rect x="26" y="433" width="53" height="16" rx="2" fill="#f5f5f5" stroke="rgba(45,49,66,0.30)" stroke-width="1"/><text x="52.5" y="445" fill="#4f5d75" font-size="8" font-weight="500" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.12em">BREAK</text><rect x="83" y="435" width="103" height="13" fill="#f2f2f3"/><text x="87" y="445" fill="#4f5d75" font-size="8.5" font-weight="400" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start">[falla al guardar]</text>
-<rect x="26" y="541" width="848" height="136" rx="4" fill="rgba(45,49,66,0.02)" stroke="rgba(45,49,66,0.30)" stroke-width="1"/><rect x="26" y="541" width="39" height="16" rx="2" fill="#f5f5f5" stroke="rgba(45,49,66,0.30)" stroke-width="1"/><text x="45.5" y="553" fill="#4f5d75" font-size="8" font-weight="500" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.12em">OPT</text><rect x="69" y="543" width="135" height="13" fill="#f2f2f3"/><text x="73" y="553" fill="#4f5d75" font-size="8.5" font-weight="400" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start">[da de baja al paciente]</text>
-<line x1="114.0" y1="124" x2="332.66666666666663" y2="124" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
-<rect x="148" y="109" width="150" height="12" fill="#f5f5f5"/>
-<text x="223.33333333333331" y="118" fill="#4f5d75" font-size="9.5" font-weight="400" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">1 · Abre «Nuevo paciente»</text>
-<line x1="340.66666666666663" y1="155" x2="559.3333333333333" y2="155" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
-<rect x="378" y="140" width="145" height="12" fill="#f5f5f5"/>
-<text x="449.99999999999994" y="149" fill="#4f5d75" font-size="9.5" font-weight="400" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">2 · GET /pacientes/nuevo</text>
-<line x1="567.3333333333333" y1="186" x2="786.0" y2="186" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
-<rect x="570" y="171" width="213" height="12" fill="#f5f5f5"/>
-<text x="676.6666666666666" y="180" fill="#4f5d75" font-size="9.5" font-weight="400" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">3 · catálogo de limitaciones activas</text>
-<line x1="559.3333333333333" y1="217" x2="340.66666666666663" y2="217" stroke="#4f5d75" stroke-width="1.2" stroke-dasharray="4,3" marker-end="url(#arrow)"/>
-<rect x="372" y="202" width="156" height="12" fill="#f5f5f5"/>
-<text x="449.99999999999994" y="211" fill="#4f5d75" font-size="9.5" font-weight="400" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">4 · formulario de la ficha</text>
-<line x1="114.0" y1="248" x2="332.66666666666663" y2="248" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
-<rect x="97" y="233" width="253" height="12" fill="#f5f5f5"/>
-<text x="223.33333333333331" y="242" fill="#4f5d75" font-size="9.5" font-weight="400" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">5 · Completa la ficha y elige la limitación</text>
-<line x1="340.66666666666663" y1="279" x2="559.3333333333333" y2="279" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
-<rect x="375" y="264" width="150" height="12" fill="#f5f5f5"/>
-<text x="449.99999999999994" y="273" fill="#4f5d75" font-size="9.5" font-weight="400" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">6 · POST /pacientes/nuevo</text>
-<line x1="559.3333333333333" y1="348" x2="340.66666666666663" y2="348" stroke="#4f5d75" stroke-width="1.2" stroke-dasharray="4,3" marker-end="url(#arrow)"/>
-<rect x="355" y="333" width="190" height="12" fill="#f5f5f5"/>
-<text x="449.99999999999994" y="342" fill="#4f5d75" font-size="9.5" font-weight="400" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">7 · 400 · formulario con errores</text>
-<line x1="567.3333333333333" y1="398" x2="786.0" y2="398" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
-<rect x="553" y="372" width="247" height="12" fill="#f5f5f5"/>
-<text x="676.6666666666666" y="381" fill="#4f5d75" font-size="9.5" font-weight="400" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">8 · crear_paciente (dueño = quien tiene la</text>
-<rect x="653" y="383" width="48" height="12" fill="#f5f5f5"/>
-<text x="676.6666666666666" y="392" fill="#4f5d75" font-size="9.5" font-weight="400" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">sesión)</text>
-<line x1="559.3333333333333" y1="467" x2="340.66666666666663" y2="467" stroke="#4f5d75" stroke-width="1.2" stroke-dasharray="4,3" marker-end="url(#arrow)"/>
-<rect x="341" y="452" width="219" height="12" fill="#f5f5f5"/>
-<text x="449.99999999999994" y="461" fill="#4f5d75" font-size="9.5" font-weight="400" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">9 · 500 · aviso y conserva lo escrito</text>
-<line x1="559.3333333333333" y1="506" x2="340.66666666666663" y2="506" stroke="#eb6c36" stroke-width="1.3" marker-end="url(#arrow-accent)"/>
-<rect x="355" y="491" width="190" height="12" fill="#f5f5f5"/>
-<text x="449.99999999999994" y="500" fill="#eb6c36" font-size="9.5" font-weight="500" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">10 · 302 a la ficha del paciente</text>
-<line x1="114.0" y1="575" x2="332.66666666666663" y2="575" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
-<rect x="128" y="560" width="190" height="12" fill="#f5f5f5"/>
-<text x="223.33333333333331" y="569" fill="#4f5d75" font-size="9.5" font-weight="400" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">11 · Pulsa «Eliminar» y confirma</text>
-<line x1="340.66666666666663" y1="606" x2="559.3333333333333" y2="606" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
-<rect x="352" y="591" width="196" height="12" fill="#f5f5f5"/>
-<text x="449.99999999999994" y="600" fill="#4f5d75" font-size="9.5" font-weight="400" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">12 · POST /paciente/‹id›/eliminar</text>
-<line x1="567.3333333333333" y1="637" x2="786.0" y2="637" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
-<rect x="567" y="622" width="219" height="12" fill="#f5f5f5"/>
-<text x="676.6666666666666" y="631" fill="#4f5d75" font-size="9.5" font-weight="400" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">13 · inactivar_paciente (baja lógica)</text>
-<line x1="559.3333333333333" y1="668" x2="340.66666666666663" y2="668" stroke="#4f5d75" stroke-width="1.2" stroke-dasharray="4,3" marker-end="url(#arrow)"/>
-<rect x="318" y="653" width="264" height="12" fill="#f5f5f5"/>
-<text x="449.99999999999994" y="662" fill="#4f5d75" font-size="9.5" font-weight="400" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">14 · 302 al listado; el historial se conserva</text>
-<rect x="40" y="44" width="140" height="44" rx="6" fill="#f5f5f5"/><rect x="40" y="44" width="140" height="44" rx="6" fill="#ffffff" stroke="#4f5d75" stroke-width="1"/><text x="110.0" y="64.0" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Kinesiólogo</text><text x="110.0" y="78.0" fill="#7a8399" font-size="9" font-weight="400" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">actor</text>
-<rect x="267" y="44" width="140" height="44" rx="6" fill="#f5f5f5"/><rect x="267" y="44" width="140" height="44" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/><text x="337.0" y="64.0" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Navegador</text><text x="337.0" y="78.0" fill="#7a8399" font-size="9" font-weight="400" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">HTML · htmx · JS</text>
-<rect x="493" y="44" width="140" height="44" rx="6" fill="#f5f5f5"/><rect x="493" y="44" width="140" height="44" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/><text x="563.0" y="64.0" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Rutas Flask</text><text x="563.0" y="78.0" fill="#7a8399" font-size="9" font-weight="400" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">blueprint</text>
-<rect x="720" y="44" width="140" height="44" rx="6" fill="#f5f5f5"/><rect x="720" y="44" width="140" height="44" rx="6" fill="rgba(45,49,66,0.12)" stroke="#4f5d75" stroke-width="1"/><text x="790.0" y="64.0" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Repositorio + BD</text><text x="790.0" y="78.0" fill="#7a8399" font-size="9" font-weight="400" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">PostgREST · RLS</text><line x1="40" y1="735" x2="860" y2="735" stroke="rgba(45,49,66,0.12)" stroke-width="1"/><line x1="40" y1="750" x2="60" y2="750" stroke="#4f5d75" stroke-width="1.2"/><text x="66" y="753" fill="#4f5d75" font-size="9" font-weight="400" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start">Llamada</text><line x1="126.5" y1="750" x2="146.5" y2="750" stroke="#4f5d75" stroke-width="1.2" stroke-dasharray="4,3"/><text x="152.5" y="753" fill="#4f5d75" font-size="9" font-weight="400" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start">Respuesta</text><line x1="224.0" y1="750" x2="244.0" y2="750" stroke="#eb6c36" stroke-width="1.2"/><text x="250.0" y="753" fill="#4f5d75" font-size="9" font-weight="400" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start">Resultado al usuario</text><rect x="382.0" y="745" width="16" height="10" rx="2" fill="rgba(45,49,66,0.12)" stroke="#4f5d75" stroke-width="1"/><text x="404.0" y="753" fill="#4f5d75" font-size="9" font-weight="400" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start">Almacén</text>
+<rect x="26" y="314" width="848" height="43" rx="4" fill="rgba(45,49,66,0.02)" stroke="rgba(45,49,66,0.30)" stroke-width="1"/><rect x="26" y="314" width="53" height="16" rx="2" fill="#ffffff" stroke="rgba(45,49,66,0.30)" stroke-width="1"/><text x="52.5" y="326" fill="#52606d" font-size="8" font-weight="500" font-family="'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" text-anchor="middle" letter-spacing="0.12em">BREAK</text><rect x="83" y="316" width="172" height="13" fill="#ffffff"/><text x="87" y="326" fill="#52606d" font-size="8.5" font-weight="400" font-family="'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" text-anchor="start">[datos incompletos o inválidos]</text>
+<rect x="26" y="433" width="848" height="43" rx="4" fill="rgba(45,49,66,0.02)" stroke="rgba(45,49,66,0.30)" stroke-width="1"/><rect x="26" y="433" width="53" height="16" rx="2" fill="#ffffff" stroke="rgba(45,49,66,0.30)" stroke-width="1"/><text x="52.5" y="445" fill="#52606d" font-size="8" font-weight="500" font-family="'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" text-anchor="middle" letter-spacing="0.12em">BREAK</text><rect x="83" y="435" width="103" height="13" fill="#ffffff"/><text x="87" y="445" fill="#52606d" font-size="8.5" font-weight="400" font-family="'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" text-anchor="start">[falla al guardar]</text>
+<rect x="26" y="541" width="848" height="136" rx="4" fill="rgba(45,49,66,0.02)" stroke="rgba(45,49,66,0.30)" stroke-width="1"/><rect x="26" y="541" width="39" height="16" rx="2" fill="#ffffff" stroke="rgba(45,49,66,0.30)" stroke-width="1"/><text x="45.5" y="553" fill="#52606d" font-size="8" font-weight="500" font-family="'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" text-anchor="middle" letter-spacing="0.12em">OPT</text><rect x="69" y="543" width="135" height="13" fill="#ffffff"/><text x="73" y="553" fill="#52606d" font-size="8.5" font-weight="400" font-family="'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" text-anchor="start">[da de baja al paciente]</text>
+<line x1="114.0" y1="124" x2="332.66666666666663" y2="124" stroke="#52606d" stroke-width="1.2" marker-end="url(#arrow)"/>
+<rect x="148" y="109" width="150" height="12" fill="#ffffff"/>
+<text x="223.33333333333331" y="118" fill="#52606d" font-size="9.5" font-weight="400" font-family="'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" text-anchor="middle">1 · Abre «Nuevo paciente»</text>
+<line x1="340.66666666666663" y1="155" x2="559.3333333333333" y2="155" stroke="#52606d" stroke-width="1.2" marker-end="url(#arrow)"/>
+<rect x="378" y="140" width="145" height="12" fill="#ffffff"/>
+<text x="449.99999999999994" y="149" fill="#52606d" font-size="9.5" font-weight="400" font-family="'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" text-anchor="middle">2 · GET /pacientes/nuevo</text>
+<line x1="567.3333333333333" y1="186" x2="786.0" y2="186" stroke="#52606d" stroke-width="1.2" marker-end="url(#arrow)"/>
+<rect x="570" y="171" width="213" height="12" fill="#ffffff"/>
+<text x="676.6666666666666" y="180" fill="#52606d" font-size="9.5" font-weight="400" font-family="'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" text-anchor="middle">3 · catálogo de limitaciones activas</text>
+<line x1="559.3333333333333" y1="217" x2="340.66666666666663" y2="217" stroke="#52606d" stroke-width="1.2" stroke-dasharray="4,3" marker-end="url(#arrow)"/>
+<rect x="372" y="202" width="156" height="12" fill="#ffffff"/>
+<text x="449.99999999999994" y="211" fill="#52606d" font-size="9.5" font-weight="400" font-family="'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" text-anchor="middle">4 · formulario de la ficha</text>
+<line x1="114.0" y1="248" x2="332.66666666666663" y2="248" stroke="#52606d" stroke-width="1.2" marker-end="url(#arrow)"/>
+<rect x="97" y="233" width="253" height="12" fill="#ffffff"/>
+<text x="223.33333333333331" y="242" fill="#52606d" font-size="9.5" font-weight="400" font-family="'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" text-anchor="middle">5 · Completa la ficha y elige la limitación</text>
+<line x1="340.66666666666663" y1="279" x2="559.3333333333333" y2="279" stroke="#52606d" stroke-width="1.2" marker-end="url(#arrow)"/>
+<rect x="375" y="264" width="150" height="12" fill="#ffffff"/>
+<text x="449.99999999999994" y="273" fill="#52606d" font-size="9.5" font-weight="400" font-family="'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" text-anchor="middle">6 · POST /pacientes/nuevo</text>
+<line x1="559.3333333333333" y1="348" x2="340.66666666666663" y2="348" stroke="#52606d" stroke-width="1.2" stroke-dasharray="4,3" marker-end="url(#arrow)"/>
+<rect x="355" y="333" width="190" height="12" fill="#ffffff"/>
+<text x="449.99999999999994" y="342" fill="#52606d" font-size="9.5" font-weight="400" font-family="'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" text-anchor="middle">7 · 400 · formulario con errores</text>
+<line x1="567.3333333333333" y1="398" x2="786.0" y2="398" stroke="#52606d" stroke-width="1.2" marker-end="url(#arrow)"/>
+<rect x="553" y="372" width="247" height="12" fill="#ffffff"/>
+<text x="676.6666666666666" y="381" fill="#52606d" font-size="9.5" font-weight="400" font-family="'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" text-anchor="middle">8 · crear_paciente (dueño = quien tiene la</text>
+<rect x="653" y="383" width="48" height="12" fill="#ffffff"/>
+<text x="676.6666666666666" y="392" fill="#52606d" font-size="9.5" font-weight="400" font-family="'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" text-anchor="middle">sesión)</text>
+<line x1="559.3333333333333" y1="467" x2="340.66666666666663" y2="467" stroke="#52606d" stroke-width="1.2" stroke-dasharray="4,3" marker-end="url(#arrow)"/>
+<rect x="341" y="452" width="219" height="12" fill="#ffffff"/>
+<text x="449.99999999999994" y="461" fill="#52606d" font-size="9.5" font-weight="400" font-family="'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" text-anchor="middle">9 · 500 · aviso y conserva lo escrito</text>
+<line x1="559.3333333333333" y1="506" x2="340.66666666666663" y2="506" stroke="#3b5b7d" stroke-width="1.3" marker-end="url(#arrow-accent)"/>
+<rect x="355" y="491" width="190" height="12" fill="#ffffff"/>
+<text x="449.99999999999994" y="500" fill="#3b5b7d" font-size="9.5" font-weight="500" font-family="'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" text-anchor="middle">10 · 302 a la ficha del paciente</text>
+<line x1="114.0" y1="575" x2="332.66666666666663" y2="575" stroke="#52606d" stroke-width="1.2" marker-end="url(#arrow)"/>
+<rect x="128" y="560" width="190" height="12" fill="#ffffff"/>
+<text x="223.33333333333331" y="569" fill="#52606d" font-size="9.5" font-weight="400" font-family="'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" text-anchor="middle">11 · Pulsa «Eliminar» y confirma</text>
+<line x1="340.66666666666663" y1="606" x2="559.3333333333333" y2="606" stroke="#52606d" stroke-width="1.2" marker-end="url(#arrow)"/>
+<rect x="352" y="591" width="196" height="12" fill="#ffffff"/>
+<text x="449.99999999999994" y="600" fill="#52606d" font-size="9.5" font-weight="400" font-family="'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" text-anchor="middle">12 · POST /paciente/‹id›/eliminar</text>
+<line x1="567.3333333333333" y1="637" x2="786.0" y2="637" stroke="#52606d" stroke-width="1.2" marker-end="url(#arrow)"/>
+<rect x="567" y="622" width="219" height="12" fill="#ffffff"/>
+<text x="676.6666666666666" y="631" fill="#52606d" font-size="9.5" font-weight="400" font-family="'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" text-anchor="middle">13 · inactivar_paciente (baja lógica)</text>
+<line x1="559.3333333333333" y1="668" x2="340.66666666666663" y2="668" stroke="#52606d" stroke-width="1.2" stroke-dasharray="4,3" marker-end="url(#arrow)"/>
+<rect x="318" y="653" width="264" height="12" fill="#ffffff"/>
+<text x="449.99999999999994" y="662" fill="#52606d" font-size="9.5" font-weight="400" font-family="'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" text-anchor="middle">14 · 302 al listado; el historial se conserva</text>
+<rect x="40" y="44" width="140" height="44" rx="2" fill="#ffffff" stroke="#52606d" stroke-width="1"/><text x="110.0" y="64.0" fill="#1f2933" font-size="12" font-weight="600" font-family="'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" text-anchor="middle">Kinesiólogo</text><text x="110.0" y="78.0" fill="#7b8794" font-size="10" font-weight="400" font-family="'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" text-anchor="middle">actor</text>
+<rect x="267" y="44" width="140" height="44" rx="2" fill="#ffffff" stroke="#1f2933" stroke-width="1"/><text x="337.0" y="64.0" fill="#1f2933" font-size="12" font-weight="600" font-family="'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" text-anchor="middle">Navegador</text><text x="337.0" y="78.0" fill="#7b8794" font-size="10" font-weight="400" font-family="'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" text-anchor="middle">Vue 3 · Vite · JS</text>
+<rect x="493" y="44" width="140" height="44" rx="2" fill="#ffffff" stroke="#1f2933" stroke-width="1"/><text x="563.0" y="64.0" fill="#1f2933" font-size="12" font-weight="600" font-family="'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" text-anchor="middle">Rutas Flask</text><text x="563.0" y="78.0" fill="#7b8794" font-size="10" font-weight="400" font-family="'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" text-anchor="middle">blueprint</text>
+<rect x="720" y="44" width="140" height="44" rx="2" fill="#eef1f5" stroke="#52606d" stroke-width="1"/><text x="790.0" y="64.0" fill="#1f2933" font-size="12" font-weight="600" font-family="'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" text-anchor="middle">Repositorio + BD</text><text x="790.0" y="78.0" fill="#7b8794" font-size="10" font-weight="400" font-family="'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" text-anchor="middle">PostgREST · RLS</text><line x1="40" y1="735" x2="860" y2="735" stroke="rgba(31,41,51,0.14)" stroke-width="1"/><line x1="40" y1="750" x2="60" y2="750" stroke="#52606d" stroke-width="1.2"/><text x="66" y="753" fill="#52606d" font-size="9" font-weight="400" font-family="'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" text-anchor="start">Llamada</text><line x1="126.5" y1="750" x2="146.5" y2="750" stroke="#52606d" stroke-width="1.2" stroke-dasharray="4,3"/><text x="152.5" y="753" fill="#52606d" font-size="9" font-weight="400" font-family="'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" text-anchor="start">Respuesta</text><line x1="224.0" y1="750" x2="244.0" y2="750" stroke="#3b5b7d" stroke-width="1.2"/><text x="250.0" y="753" fill="#52606d" font-size="9" font-weight="400" font-family="'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" text-anchor="start">Resultado al usuario</text><rect x="382.0" y="745" width="16" height="10" rx="2" fill="rgba(31,41,51,0.14)" stroke="#52606d" stroke-width="1"/><text x="404.0" y="753" fill="#52606d" font-size="9" font-weight="400" font-family="'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" text-anchor="start">Almacén</text>
       </svg>
     </div>
   </div>

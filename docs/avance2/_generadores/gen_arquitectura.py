@@ -16,7 +16,7 @@ b.append(line(730,128,800,128,LINK,marker='arrow-link')); b.append(label(765,120
 b.append(line(880,172,880,240)); b.append(label(880,208,'SQL',32))
 b.append(line(605,418,605,370,MUTED,dash='4,3')); b.append(label(605,396,'IMAGEN',48))
 # nodos
-b.append(node(50,134,170,72,'Navegador','cámara · voz · htmx · JS',kind='user'))
+b.append(node(50,134,170,72,'Navegador','cámara · voz · Vue 3 · JS',kind='user'))
 b.append(node(300,66,120,52,'Caddy','HTTPS · publicación',kind='external'))
 b.append(node(480,100,250,82,'Flask + Socket.IO','blueprints · servicios · repositorios',kind='backend'))
 b.append(node(480,262,250,82,'Motor de visión','MediaPipe · OpenCV · OneEuro',kind='focal'))

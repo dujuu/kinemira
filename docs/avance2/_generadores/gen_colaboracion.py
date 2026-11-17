@@ -138,7 +138,7 @@ def hacer():
                 rx, ry = cx - ancho / 2, cy - alto - 4
             else:                        # vertical: rótulo a la derecha
                 rx, ry = cx + 8, cy - alto / 2
-            rotulos.append(f'<rect x="{rx:.0f}" y="{ry:.0f}" width="{ancho:.0f}" height="{alto}" fill="#f5f5f5"/>')
+            rotulos.append(f'<rect x="{rx:.0f}" y="{ry:.0f}" width="{ancho:.0f}" height="{alto}" fill="#ffffff"/>')
             for j, t in enumerate(txt):
                 rotulos.append(text(rx + 4, ry + 11 + j * 13, t, 10.5, color if not solo_alt else SOFT, 500, 'start', True))
         cuerpo += lineas + rotulos

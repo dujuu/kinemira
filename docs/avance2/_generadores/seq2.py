@@ -22,7 +22,7 @@ PARTES = {
     'K':    ('Kinesiólogo', 'actor', 'user'),
     'P':    ('Persona mayor', 'actor', 'user'),
     'A':    ('Administrador', 'actor', 'user'),
-    'NAV':  ('Navegador', 'HTML · htmx · JS', 'backend'),
+    'NAV':  ('Navegador', 'Vue 3 · Vite · JS', 'backend'),
     'WEB':  ('Rutas Flask', 'blueprint', 'backend'),
     'SVC':  ('Servicios', 'reglas puras', 'backend'),
     'REPO': ('Repositorio + BD', 'PostgREST · RLS', 'store'),
@@ -75,10 +75,10 @@ def _marco(x, y, w, h, op, guarda):
     s = (f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="4" fill="rgba(45,49,66,0.02)" '
          f'stroke="rgba(45,49,66,0.30)" stroke-width="1"/>')
     tw = len(op) * 7 + 18
-    s += f'<rect x="{x}" y="{y}" width="{tw}" height="16" rx="2" fill="#f5f5f5" stroke="rgba(45,49,66,0.30)" stroke-width="1"/>'
+    s += f'<rect x="{x}" y="{y}" width="{tw}" height="16" rx="2" fill="#ffffff" stroke="rgba(45,49,66,0.30)" stroke-width="1"/>'
     s += text(x + tw / 2, y + 12, op, 8, MUTED, 500, 'middle', True, ls='0.12em')
     if guarda:
-        s += f'<rect x="{x + tw + 4}" y="{y + 2}" width="{len(guarda) * 5.3 + 8:.0f}" height="13" fill="#f2f2f3"/>'
+        s += f'<rect x="{x + tw + 4}" y="{y + 2}" width="{len(guarda) * 5.3 + 8:.0f}" height="13" fill="#ffffff"/>'
         s += text(x + tw + 8, y + 12, guarda, 8.5, MUTED, 400, 'start', True)
     return s
 
@@ -117,7 +117,7 @@ def dibujar(seq):
             marcos.append(_marco(f['x0'], f['y0'], f['x1'] - f['x0'], alto, f['op'], f['guarda']))
             for (ys, g) in f['sep']:
                 marcos.append(f'<line x1="{f["x0"]}" y1="{ys}" x2="{f["x1"]}" y2="{ys}" stroke="rgba(45,49,66,0.30)" stroke-width="1" stroke-dasharray="6,3"/>')
-                marcos.append(f'<rect x="{f["x0"] + 6}" y="{ys + 7}" width="{len(g) * 5.3 + 8:.0f}" height="13" fill="#f2f2f3"/>')
+                marcos.append(f'<rect x="{f["x0"] + 6}" y="{ys + 7}" width="{len(g) * 5.3 + 8:.0f}" height="13" fill="#ffffff"/>')
                 marcos.append(text(f['x0'] + 10, ys + 17, g, 8.5, MUTED, 400, 'start', True))
             y += 8
         elif k == 'r':
@@ -140,7 +140,7 @@ def dibujar(seq):
             for j, ln in enumerate(lineas):
                 ty = y - 6 - (len(lineas) - 1 - j) * LINE
                 ancho = len(ln) * CHAR + 8
-                flechas.append(f'<rect x="{cx - ancho / 2:.0f}" y="{ty - 9}" width="{ancho:.0f}" height="12" fill="#f5f5f5"/>')
+                flechas.append(f'<rect x="{cx - ancho / 2:.0f}" y="{ty - 9}" width="{ancho:.0f}" height="12" fill="#ffffff"/>')
                 flechas.append(text(cx, ty, ln, 9.5, ACC if estilo == 'acc' else (LINK if estilo == 'link' else MUTED),
                                     500 if estilo == 'acc' else 400, 'middle', True))
             y += STEP - 6
