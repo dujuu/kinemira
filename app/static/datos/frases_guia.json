@@ -54,5 +54,18 @@
     "igual": "Hoy hiciste lo mismo que la vez pasada: ¡buena constancia!",
     "primera": "Esta es tu primera vez con estos ejercicios. ¡Buen comienzo!",
     "sin_comparar": "Sigue así, un día a la vez."
+  },
+  "encuadre": {
+    "atras": "Da un paso hacia atrás.",
+    "adelante": "Acércate un poco a la cámara.",
+    "izquierda": "Muévete un poco hacia tu izquierda.",
+    "derecha": "Muévete un poco hacia tu derecha.",
+    "completo": "Ya te veo completo. Quédate ahí.",
+    "sin_persona": "No te veo. Colócate frente a la cámara."
+  },
+  "lectura": {
+    "ejercicio": "Ejercicio {numero} de {total}.",
+    "como": "Así se hace.",
+    "empezar": "Cuando estés listo, toca la pantalla o presiona Enter para empezar. Para detener, presiona Escape o usa el botón Detener."
   }
 }

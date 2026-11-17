@@ -84,3 +84,11 @@ def test_no_se_ve_el_historial_de_un_paciente_ajeno(kine_a, fake_db):
 
 def test_la_ficha_ofrece_la_pestana_del_historial(kine_a):
     assert "pestana=historial" in kine_a.get("/paciente/1").get_data(as_text=True)
+
+
+def test_cada_fila_del_historial_dice_donde_se_hizo():
+    base = {"id": 1, "Ejercicios": {"nombre": "Sentarse y pararse"}}
+    assert historial.fila_de({**base, "modo": "autoguiado"})["lugar"] == "casa"
+    assert historial.fila_de({**base, "modo": "supervisado"})["lugar"] == "presencial"
+    assert historial.fila_de({**base, "modo": "rutina"})["lugar"] == "presencial"
+    assert historial.fila_de(base)["lugar"] == "presencial"                       # lo anterior a las capsulas

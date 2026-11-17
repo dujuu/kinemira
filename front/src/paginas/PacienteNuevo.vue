@@ -9,6 +9,8 @@ defineProps({
   errores: { type: Object, default: () => ({}) },
   generos: { type: Array, default: () => [] },
   limitaciones: { type: Array, default: () => [] },
+  visiones: { type: Array, default: () => [] },
+  audiciones: { type: Array, default: () => [] },
   hoy: { type: String, default: "" },
 });
 </script>
@@ -18,7 +20,7 @@ defineProps({
     <EncabezadoPagina titulo="Nuevo paciente" descripcion="Registra los datos básicos de la persona que atenderás."
                       :migas="[{ etiqueta: 'Inicio', url: urlFor('kine.inicio') }, { etiqueta: 'Pacientes', url: urlFor('pacientes.listar') }, { etiqueta: 'Nuevo paciente' }]" />
     <div class="gt-card">
-      <FormularioPaciente :accion="urlFor('pacientes.nuevo')" :valores="valores" :errores="errores" :generos="generos" :limitaciones="limitaciones" :hoy="hoy"
+      <FormularioPaciente :accion="urlFor('pacientes.nuevo')" :valores="valores" :errores="errores" :generos="generos" :limitaciones="limitaciones" :visiones="visiones" :audiciones="audiciones" :hoy="hoy"
                           enviar="Registrar paciente" :url-cancelar="urlFor('pacientes.listar')" />
     </div>
   </div>

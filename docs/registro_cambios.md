@@ -1210,3 +1210,68 @@ el cliente. Ahora la evaluación nace de un ejercicio de la rutina y el servidor
 - **Pruebas:** 29 de navegador (cada pantalla de cada rol con axe-core) y las del servidor pasan; `test_seguimiento` cuenta los círculos solo dentro del gráfico (el logo de la barra
   trae círculos).
 - **No se probó:** nada de esto con una persona real ni con un lector de pantalla real; el rendimiento solo se midió en el equipo de desarrollo.
+
+## [2026-11-13] Panel de rendimiento: por persona, de todos los pacientes, sugerencias de progresión y Excel
+- **Por qué:** el profesor pidió hacer algo con los datos de las personas; lo básico es ver el rendimiento de cada una en cada ejercicio y en general, y lo que se ve debe poder sacarse del sistema.
+- **Rendimiento general (pestaña Evolución):** `services/panel.py`. Semana a semana (lunes a domingo, ocho semanas, las vacías incluidas) y en total: días con actividad, series, repeticiones,
+  segundos y calidad (repeticiones sin alertas). Tendencia solo desde tres semanas **cerradas** con actividad; la semana en curso se muestra pero no entra. Gráfico de barras (`GraficoBarras.vue`) y
+  de calidad, siempre con la tabla de las mismas semanas. La calidad se calcula solo sobre las series contadas en repeticiones.
+- **Panel del kinesiólogo (`/panel`):** `services/panel_kine.py`, `blueprints/panel.py`, `PanelKine.vue`. Todos sus pacientes ordenados por a quién mirar primero (`atencion`, `revisar`, `al_dia`,
+  `sin_datos`), con el motivo de cada uno. El nivel ordena; no diagnostica. Tres consultas en vez de una por paciente (`listar_registros_recientes_de`).
+- **Sugerencias de progresión:** `services/progresion.py`, regla del protocolo SENAMA 2016 (protocolo 15, pág. 209-210): 15 repeticiones por serie → el peso es muy liviano; menos de 8 → es demasiado.
+  Solo ejercicios de `fortalecimiento`, con cámara y en repeticiones; dos sesiones seguidas; una serie cortada por desconexión no cuenta; lo que la cápsula pedía manda sobre el umbral; con muchas alertas
+  se sugiere revisar la técnica antes de subir. **Solo sugiere: decide el kinesiólogo.** Los números 8 y 15 son del protocolo; cuántas sesiones seguidas (2), la calidad mínima (0,7) y los criterios del panel
+  son **heurísticas propias, `PENDIENTE_VALIDAR` por el kinesiólogo del cliente**.
+- **Excel:** `utils/xlsx_reporte.py` (`openpyxl==3.1.5`, nueva dependencia). Por paciente: Resumen, Por semana, Por ejercicio, Series (una fila por serie guardada), Sugerencias, Observaciones. Del grupo: Resumen,
+  Pacientes, Por semana, Sugerencias. Números como números, fechas como fechas, filtros y primera fila fija. **El texto de la base se escribe como texto, nunca como fórmula** (control en `seguridad_controles.md`).
+- **PDF:** el reporte suma el rendimiento semana a semana (gráfico y tabla) y las sugerencias.
+- **Defecto encontrado y corregido:** la base entrega a lo más 1000 filas por respuesta (`max_rows` de `supabase/config.toml`) y `listar_registros_para_evolucion` pedía 2000 ordenando de la más antigua a la
+  más reciente: un paciente con más de 1000 series perdía, sin error, las **más recientes**. Ahora se lee por páginas (`_todas`). **Verificado contra la base real** (`tests/test_integracion_panel.py`: una consulta de `limit=2000` sobre 1050 series devuelve exactamente 1000; la lectura por páginas trae las 1050 en orden). Aún no ocurría con los datos actuales; habría ocurrido con el uso.
+- **Pruebas:** 81 nuevas del servidor (`test_panel.py`, `test_xlsx.py`, `test_panel_rutas.py`, y 4 en `test_reporte.py`) y 2 de navegador (`tests/e2e/test_panel_navegador.py`: axe-core en escritorio y celular, descarga de ambos
+  Excel). Dos pruebas existentes se ajustaron porque la página ahora trae un segundo gráfico (`test_seguimiento.py` y `test_evolucion_navegador.py` apuntan a la tarjeta del ejercicio).
+- **No se probó:** nada con datos reales de personas (solo los de demostración y los de prueba); el panel con muchos pacientes (decenas) ni con más de 20 000 series; los Excel en Excel de escritorio
+  (se leyeron con `openpyxl` y se revisó que no hubiera fórmulas); los umbrales con el kinesiólogo.
+
+## [2026-11-13] Perfil sensorial: ayudas para quien no ve, ve poco, no oye o oye con dificultad
+- **Por qué:** la pantalla de la persona mayor supone que ve la cámara y oye la voz. Ya era cierto que «lo que se dice también se ve», lo que cubría bien a quien no oye; faltaba quien no ve
+  (la guía de encuadre, la lectura del ejercicio, empezar sin buscar el botón), quien ve poco y quien no oye ni ve.
+- **Qué:** `Pacientes.vision` y `Pacientes.audicion` (`normal` | `reducida` | `ausente`, por defecto `normal`; migración `20261113120000`). El kinesiólogo los fija en el alta o la edición. Las reglas están en
+  `services/perfil_sensorial.py` y **con visión y audición normales no cambia nada**: las ayudas solo se añaden.
+  - **No ve:** al presentar cada ejercicio se lee entero (número, nombre, dosis, pasos y cómo empezar); el video se salta solo; Enter, espacio o un toque fuera de un botón empiezan, y Escape detiene; antes de que
+    empiece el conteo, la guía de encuadre le dice hacia dónde moverse (`guia/encuadre.js`). Todo depende de la voz: si el kinesiólogo la apagó, **se respeta** y se le avisa (apagarla es correcto si la persona usa un lector de pantalla: no se oyen dos voces).
+  - **Ve poco:** los tamaños de texto de la sesión suben un escalón.
+  - **No oye:** la voz no se usa; la corrección, el refuerzo, el número y el estado de la cámara se muestran más grandes y con borde grueso. **Oye con dificultad:** la voz sigue, más lenta, y con los mismos avisos grandes.
+  - **No ve ni oye:** el sistema no promete autonomía. Avisa a la persona que acompaña y al kinesiólogo, y recomienda la «Sesión supervisada» que ya existía.
+  - **Avisos al kinesiólogo (pestaña Programa):** persona que no ve con equilibrio o caminata en su plan; voz apagada; sordoceguera. Informan; **no bloquean** (regla 8).
+- **Decisiones de diseño:** sin destellos ni parpadeos (un parpadeo puede dañar a quien tiene epilepsia fotosensible; las ayudas son cambios fijos); el kinesiólogo decide la voz; la voz nunca es el único canal.
+- **Izquierda y derecha:** el video que se muestra va espejado (CSS) pero el cuadro que se envía al motor **no**. En el cuadro crudo el lado derecho de la persona queda hacia la izquierda de la imagen, así que un cuerpo corrido
+  hacia la izquierda de la imagen está a *su* derecha y debe moverse hacia *su* izquierda (derivado en el encabezado de `encuadre.js` y probado con puntos sintéticos).
+- **Pruebas:** 18 + 19 del servidor (`test_perfil_sensorial.py`, `test_perfil_sensorial_rutas.py`), 25 de Node (`encuadre`, `lectura`, y las ampliadas de `voz` y `guia`) y 6 de navegador
+  (`tests/e2e/test_perfil_sensorial_navegador.py`: qué dice la voz falsa y cuándo, teclado, tamaños de letra, sin scroll horizontal en celular y axe-core). Se ajustó un caso de `test_guia_servidor.py` (las frases del navegador ahora incluyen `encuadre` y `lectura`).
+- **No se probó, y no se puede probar desde este equipo:**
+  - **Nada con una persona real**, ni ciega, ni sorda, ni con baja visión. Ninguna ayuda se ha usado con quien la necesita.
+  - **Cómo suena** la voz (el navegador de pruebas no habla: se anota lo que *diría*), ni que se entienda a esa velocidad.
+  - **Que el navegador deje hablar sin un gesto previo.** Si no, el primer toque habilita la voz y repite la lectura en vez de empezar; está probado con un sintetizador falso, no con audio real.
+  - **El lado izquierdo/derecho del encuadre con una persona real frente a una cámara real.** Hay que hacerlo antes de usarlo: un lado cambiado sería peor que no avisar.
+  - **Los umbrales del encuadre** (cuánto desvío, cuánto alto) y **la lista de ejercicios que se advierten** para quien no ve son heurísticas `PENDIENTE_VALIDAR` por el kinesiólogo del cliente.
+  - La compatibilidad con **lectores de pantalla reales** (TalkBack, VoiceOver, NVDA): solo axe-core.
+  - La vibración del teléfono para la sordoceguera (idea descartada por ahora: no funciona en iPhone y exige llevar el teléfono puesto).
+- **Aparte:** `docs/cruce_senama_otago.md` cruza el protocolo del cliente con la biblioteca de Otago (propuesta sin validar; no se modificó la biblioteca).
+
+## [2026-11-13] En casa o presencial: separar lo que la persona hace sola de lo que hace con el kinesiólogo
+- **Por qué:** la adherencia cuenta cualquier día con actividad. Una persona que solo entrena cuando viene al centro se veía igual de «al día» que una que entrena sola en casa; el kinesiólogo
+  quería poder verificar justamente eso.
+- **Cómo se decide (`services/lugar.py`):** se **deduce** de `Registros.modo`, sin migración ni dato supuesto guardado: `autoguiado` (la persona sola desde su pantalla) → **en casa**; `supervisado`,
+  `rutina` y lo anterior a las cápsulas (sin `modo`, siempre lo hacía el kinesiólogo) → **presencial**. Un valor desconocido cuenta como presencial: la duda nunca infla lo que hizo sola.
+- **Qué se ve:** en la pestaña Evolución, días en casa y presenciales por semana (gráfico de barras apiladas con rayado para «presencial», que no depende del color, y dos columnas en la tabla), una
+  frase en el resumen y un aviso «Solo entrena cuando viene al centro»; en el historial, la columna «Dónde» por serie; en el panel del kinesiólogo, la columna «Casa · Presencial» (últimas 4 semanas)
+  y el motivo en la fila; en el Excel (por paciente y del grupo) y en el PDF, las mismas columnas.
+- **El aviso:** al menos 2 días presenciales y **ninguno** en casa en las últimas 4 semanas (`panel.lugares`). Lleva a la persona a «revisar», no a «atención»: puede que su plan sea presencial, y el
+  texto lo dice («es para preguntarle»). El umbral de 2 días y la ventana de 4 semanas son heurísticas `PENDIENTE_VALIDAR` por el kinesiólogo.
+- **Cambio de comportamiento del panel:** antes, una persona en «atención» no mostraba los motivos de «revisar»; ahora se muestran todos y el nivel sigue siendo el del más grave.
+- **Pruebas:** 29 nuevas del servidor (`test_lugar.py`, y ampliaciones de `test_panel_rutas.py`, `test_xlsx.py`, `test_reporte.py`, `test_historial.py`) y 1 de navegador nueva más las del panel ampliadas (axe-core con el gráfico
+  rayado, el aviso y la columna nueva del historial). Los datos de prueba neutros pasaron a representar a alguien que entrena sola, para que lo que no habla del lugar no dispare el aviso.
+- **No se probó / límites:** **«en casa» significa «sola, desde su propia pantalla»**. Una persona que use una pantalla del centro SIN el kinesiólogo también se cuenta «en casa», y una sesión supervisada hecha
+  a distancia se contaría «presencial». Si eso pasa en la práctica, el siguiente paso es que el kinesiólogo marque el acceso de la persona como «en el centro» (no está hecho). Tampoco se midió con
+  datos reales de personas: solo los de demostración y de prueba.
+

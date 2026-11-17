@@ -9,6 +9,8 @@ defineProps({
   errores: { type: Object, default: () => ({}) },
   generos: { type: Array, default: () => [] },
   limitaciones: { type: Array, default: () => [] },
+  visiones: { type: Array, default: () => [] },
+  audiciones: { type: Array, default: () => [] },
   hoy: { type: String, default: "" },
   enviar: { type: String, required: true },
   urlCancelar: { type: String, required: true },
@@ -25,6 +27,10 @@ const pagina = inject("pagina");
     <CampoForm nombre="genero" etiqueta="Género" tipo="radio-group" :valor="valores.genero" :error="errores.genero" requerido :opciones="generos" />
     <CampoForm nombre="fkIdLimitacion" etiqueta="Limitación física" tipo="select" :valor="valores.fkIdLimitacion" :error="errores.fkIdLimitacion" requerido :opciones="limitaciones"
                placeholder="Selecciona…" ayuda="Elige «Ninguna» si no tiene. El kinesiólogo adapta la rutina a esta limitación." />
+    <CampoForm nombre="vision" etiqueta="Visión" tipo="radio-group" :valor="valores.vision || 'normal'" :error="errores.vision" requerido :opciones="visiones"
+               ayuda="Si no ve o ve poco, su pantalla se adapta: lee el ejercicio en voz alta, la guía a quedar frente a la cámara y agranda la letra." />
+    <CampoForm nombre="audicion" etiqueta="Audición" tipo="radio-group" :valor="valores.audicion || 'normal'" :error="errores.audicion" requerido :opciones="audiciones"
+               ayuda="Si no oye o oye poco, su pantalla agranda los avisos escritos y, si no oye, no usa la voz." />
     <CampoForm nombre="peso" etiqueta="Peso (kg)" :valor="valores.peso" :error="errores.peso" inputmode="decimal" autocomplete="off" ayuda="Entre 20 y 300 kg. Puedes usar coma." />
     <CampoForm nombre="estatura" etiqueta="Estatura (m)" :valor="valores.estatura" :error="errores.estatura" inputmode="decimal" autocomplete="off" ayuda="Entre 1,00 y 2,20 m. Puedes usar coma." />
     <div class="gt-actions-row">

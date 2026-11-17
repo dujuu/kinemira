@@ -60,6 +60,9 @@ const nombreCapsula = (a) => (a.Capsulas ? a.Capsulas.nombre : "Cápsula elimina
       </div>
 
       <p v-if="programa.advertencia" class="alert alert-warning" role="status">{{ programa.advertencia }}</p>
+      <template v-if="programa.avisos_sensoriales && programa.avisos_sensoriales.length">
+        <p v-for="(aviso, i) in programa.avisos_sensoriales" :key="i" class="alert alert-warning" role="status">{{ aviso }}</p>
+      </template>
 
       <div class="gt-card mb-4" aria-labelledby="titulo-vigente">
         <h3 class="h5" id="titulo-vigente">Cápsula vigente</h3>

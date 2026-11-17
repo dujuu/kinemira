@@ -4,6 +4,7 @@ from wtforms.validators import AnyOf, DataRequired, Length, NumberRange, Optiona
 from app.constants import (ANIO_NACIMIENTO_MINIMO, ESTATURA_RANGO, EVALUACIONES, GENEROS, LARGO_NOMBRE,
                            OBJETIVOS_RUTINA, PESO_RANGO)
 from app.forms import NumeroField, en_minusculas, limpiar
+from app.services import perfil_sensorial
 from app.utils import formato
 
 _FECHA_ISO = r"^\d{4}-\d{2}-\d{2}$"
@@ -22,6 +23,11 @@ def _fecha_nacimiento_valida(form, campo):
 def _limitacion_del_catalogo(form, campo):
     if campo.data not in {str(valor) for valor, _ in campo.choices}:
         raise ValidationError("Selecciona una limitación de la lista.")
+
+
+def _normal_si_falta(valor):
+    """Un formulario sin estos campos (uno antiguo, o una prueba) vale como «sin dificultad»: lo no dicho no es una limitación."""
+    return valor or "normal"
 
 
 def _fecha_valida(form, campo):
@@ -47,6 +53,13 @@ class PacienteForm(Form):
         DataRequired(message="Selecciona la limitación física (elige «Ninguna» si no tiene)."),
         _limitacion_del_catalogo,
     ])
+    # Perfil sensorial: decide que ayudas se encienden en la pantalla de la persona (ver services/perfil_sensorial.py).
+    vision = StringField(filters=[en_minusculas, _normal_si_falta], validators=[
+        AnyOf(perfil_sensorial.NIVELES, message="Selecciona cuánto ve la persona."),
+    ])
+    audicion = StringField(filters=[en_minusculas, _normal_si_falta], validators=[
+        AnyOf(perfil_sensorial.NIVELES, message="Selecciona cuánto oye la persona."),
+    ])
     peso = NumeroField(msg_invalido=_MSG_PESO, validators=[
         Optional(), NumberRange(*PESO_RANGO, message=_MSG_PESO),
     ])
@@ -71,6 +84,8 @@ class PacienteForm(Form):
             "peso": self.peso.data,
             "estatura": self.estatura.data,
             "fk_id_limitacion": int(self.fkIdLimitacion.data),
+            "vision": self.vision.data,
+            "audicion": self.audicion.data,
         }
 
 

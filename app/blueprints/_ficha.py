@@ -11,7 +11,7 @@ from app.auth import puede_acceder_rutina, puede_acceder_sesion
 from app.pagina import pagina as _pantalla
 from app.constants import EVALUACIONES, GENEROS, MSG_CARGA_ERROR, OBJETIVOS_CAPSULA, OBJETIVOS_RUTINA
 from app.repositories import get_repo
-from app.services import acceso_paciente, adherencia, asignaciones, evolucion
+from app.services import acceso_paciente, adherencia, asignaciones, evolucion, panel, perfil_sensorial, progresion
 from app.services.historial import pagina_de_historial
 from app.settings import get_settings
 from app.utils import formato
@@ -20,7 +20,12 @@ from app.utils.formato import numero_texto
 log = logging.getLogger(__name__)
 
 PACIENTE_VACIO = {"nombrePaciente": "", "fechaNacimiento": "", "genero": "", "fkIdLimitacion": "", "peso": "",
-                  "estatura": ""}
+                  "estatura": "", "vision": "normal", "audicion": "normal"}
+
+
+def opciones_sentidos():
+    """Opciones de visión y audición para el formulario del paciente (perfil sensorial)."""
+    return {"visiones": opciones(perfil_sensorial.OPCIONES_VISION), "audiciones": opciones(perfil_sensorial.OPCIONES_AUDICION)}
 
 
 def opciones(pares):
@@ -68,7 +73,8 @@ def valores_de_paciente(paciente):
             "fechaNacimiento": str(paciente.get("fecha_nacimiento") or "")[:10],
             "genero": (paciente.get("genero") or "").lower(),
             "fkIdLimitacion": str(paciente.get("fk_id_limitacion") or ""),
-            "peso": numero_texto(paciente.get("peso")), "estatura": numero_texto(paciente.get("estatura"))}
+            "peso": numero_texto(paciente.get("peso")), "estatura": numero_texto(paciente.get("estatura")),
+            "vision": perfil_sensorial.nivel(paciente.get("vision")), "audicion": perfil_sensorial.nivel(paciente.get("audicion"))}
 
 
 def valores_de_rutina(rutina):
@@ -94,6 +100,19 @@ def _advertencia_del_plan(repo, paciente, vigente):
     return _advertencias.para(paciente, [i["fk_id_ejercicio"] for i in repo.listar_items_de_capsula(vigente["fk_id_capsula"])])
 
 
+def _avisos_sensoriales(repo, paciente, vigente):
+    """Avisos sobre el perfil sensorial de la persona y su plan vigente (lista de textos). Informan; no bloquean."""
+    try:
+        tipos = ()
+        if vigente:
+            catalogo = {e["id"]: e for e in repo.listar_ejercicios()}
+            tipos = tuple((catalogo.get(i["fk_id_ejercicio"]) or {}).get("tipo") for i in repo.listar_items_de_capsula(vigente["fk_id_capsula"]))
+        return perfil_sensorial.advertencias(paciente, tipos)
+    except Exception:
+        log.exception("No se pudieron revisar los avisos sensoriales del paciente %s", (paciente or {}).get("id_paciente"))
+        return []
+
+
 def _programa_de(repo, id_paciente):
     """Lo que muestra la pestaña Programa: la capsula vigente, el resto del historial y las capsulas asignables."""
     hoy = formato.hoy()
@@ -109,7 +128,9 @@ def _evolucion_de(repo, id_paciente):
     """Lo que muestra la pestaña Evolución (HU-23, HU-25): series por ejercicio, observaciones y el plan vigente."""
     hoy = formato.hoy()
     vigente = repo.get_asignacion_vigente(id_paciente, hoy.isoformat())
-    return {**evolucion.por_ejercicio(repo.listar_registros_para_evolucion(id_paciente)),
+    registros = repo.listar_registros_para_evolucion(id_paciente)
+    return {**evolucion.por_ejercicio(registros), "rendimiento": panel.resumen(registros, hoy),
+            "sugerencias": progresion.sugerencias(registros), "nota_sugerencias": progresion.NOTA,
             "observaciones": repo.listar_observaciones_de(id_paciente), "vigente": vigente,
             "adherencia": adherencia.de_paciente(repo, id_paciente, hoy, get_settings().adherencia_dias_sin_actividad),
             "con_estado": asignaciones.estado(vigente, hoy) if vigente else None}
@@ -128,8 +149,9 @@ _TITULO_PESTANA = {"sesiones": "Sesiones", "rutinas": "Rutinas", "programa": "Pr
 
 # --- Lo que sale al navegador: solo los campos que la pantalla muestra (las filas de la base traen más de lo necesario). ---
 def _paciente_visible(p):
-    return {k: p.get(k) for k in ("id_paciente", "nombre_completo", "fecha_nacimiento", "genero", "fk_id_limitacion", "peso", "estatura",
-                                  "guia_por_voz")}
+    visible = {k: p.get(k) for k in ("id_paciente", "nombre_completo", "fecha_nacimiento", "genero", "fk_id_limitacion", "peso", "estatura",
+                                     "guia_por_voz")}
+    return {**visible, "vision": perfil_sensorial.nivel(p.get("vision")), "audicion": perfil_sensorial.nivel(p.get("audicion"))}
 
 
 def _sesion_visible(s):
@@ -144,7 +166,7 @@ def _historial_visible(h):
     if h is None:
         return None
     return {"total": h.total, "pagina": h.pagina, "paginas_total": h.paginas_total,
-            "filas": [{k: f.get(k) for k in ("id", "fecha", "ejercicio", "categoria", "repeticiones", "duracion", "alertas", "motivo")}
+            "filas": [{k: f.get(k) for k in ("id", "fecha", "ejercicio", "categoria", "repeticiones", "duracion", "alertas", "motivo", "lugar")}
                       for f in h.filas]}
 
 
@@ -160,13 +182,15 @@ def _programa_visible(programa):
         return None
     return {"vigente": _asignacion_visible(programa["vigente"]) if programa["vigente"] else None,
             "otras": [_asignacion_visible(a) for a in programa["otras"]], "capsulas": programa["capsulas"],
-            "estados": programa["estados"], "acceso": programa["acceso"], "advertencia": programa.get("advertencia", "")}
+            "estados": programa["estados"], "acceso": programa["acceso"], "advertencia": programa.get("advertencia", ""),
+            "avisos_sensoriales": programa.get("avisos_sensoriales", [])}
 
 
 def _seguimiento_visible(seg):
     if seg is None:
         return None
-    return {"series": seg.get("series", []), "declaradas": seg.get("declaradas", []),
+    return {"series": seg.get("series", []), "declaradas": seg.get("declaradas", []), "rendimiento": seg["rendimiento"],
+            "sugerencias": seg["sugerencias"], "nota_sugerencias": seg["nota_sugerencias"],
             "observaciones": [{"fecha": o.get("fecha"), "texto": o.get("texto")} for o in seg["observaciones"]],
             "vigente": _asignacion_visible(seg["vigente"]) if seg["vigente"] else None, "adherencia": seg["adherencia"]}
 
@@ -189,6 +213,7 @@ def render_ficha(paciente, pestana="datos", edicion=False, status=200, val_pacie
         if pestana == "programa" and not edicion:
             programa = _programa_de(repo, paciente["id_paciente"])
             programa["advertencia"] = _advertencia_del_plan(repo, paciente, programa["vigente"])
+            programa["avisos_sensoriales"] = _avisos_sensoriales(repo, paciente, programa["vigente"])
         if pestana == "evolucion" and not edicion:
             seguimiento = _evolucion_de(repo, paciente["id_paciente"])
     except Exception:
@@ -220,7 +245,8 @@ def render_ficha(paciente, pestana="datos", edicion=False, status=200, val_pacie
         limitacion_texto={o["valor"]: o["etiqueta"] for o in opciones_limitaciones()},
         objetivos_rutina=opciones(OBJETIVOS_RUTINA), objetivo_texto=dict(OBJETIVOS_RUTINA),
         objetivo_capsula_texto=dict(OBJETIVOS_CAPSULA),
-        genero_texto=dict(GENEROS),
+        genero_texto=dict(GENEROS), vision_texto=perfil_sensorial.TEXTO_VISION, audicion_texto=perfil_sensorial.TEXTO_AUDICION,
+        **opciones_sentidos(),
         val_paciente=val_paciente if val_paciente is not None else valores_de_paciente(paciente),
         err_paciente=err_paciente or {},
         val_sesion=val_sesion if val_sesion is not None else

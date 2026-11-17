@@ -6,6 +6,8 @@ ningun archivo del servidor. Todo texto que viene de la base se escapa antes de 
 from io import BytesIO
 from xml.sax.saxutils import escape
 
+from reportlab.graphics.charts.barcharts import VerticalBarChart
+from reportlab.graphics.shapes import Drawing
 from reportlab.lib import colors
 from reportlab.lib.enums import TA_LEFT
 from reportlab.lib.pagesizes import A4
@@ -18,6 +20,8 @@ from app.utils.formato import fecha_dia, fecha_hora
 MARCA = "Kinemira"
 GRIS, BORDE, FONDO = colors.HexColor("#374151"), colors.HexColor("#9CA3AF"), colors.HexColor("#F3F4F6")
 ROJO = colors.HexColor("#991B1B")
+AZUL = colors.HexColor("#2E44AD")
+ACCIONES = {"subir": "Subir la exigencia", "bajar": "Bajar la exigencia", "tecnica": "Revisar la técnica"}
 
 
 def _estilos():
@@ -95,6 +99,72 @@ def _plan_y_adherencia(d, e, ancho, partes):
                      e["chico"]))
 
 
+def _grafico_semanal(semanas, ancho):
+    """Barras de repeticiones por semana (la en curso lleva «*»). La misma informacion va en la tabla de abajo."""
+    dibujo = Drawing(ancho, 105)
+    g = VerticalBarChart()
+    g.x, g.y, g.width, g.height = 30, 22, ancho - 40, 70
+    g.data = [[s["repeticiones"] for s in semanas]]
+    g.categoryAxis.categoryNames = [s["desde"].strftime("%d/%m") + ("*" if s["en_curso"] else "") for s in semanas]
+    g.categoryAxis.labels.fontName = g.valueAxis.labels.fontName = "Helvetica"
+    g.categoryAxis.labels.fontSize = g.valueAxis.labels.fontSize = 7.5
+    g.valueAxis.valueMin = 0
+    g.valueAxis.valueMax = max(1, max(s["repeticiones"] for s in semanas))
+    g.bars[0].fillColor, g.bars[0].strokeColor = AZUL, None
+    g.barWidth, g.groupSpacing = 8, 6
+    dibujo.add(g)
+    return dibujo
+
+
+def _porcentaje(valor):
+    return "—" if valor is None else f"{round(valor * 100)} %"
+
+
+def _rendimiento(d, e, ancho, partes):
+    r = d["rendimiento"]
+    partes.append(_p("Rendimiento semana a semana", e["seccion"]))
+    t = r["totales"]
+    if not t["series"]:
+        partes.append(_p("Aún no hay resultados guardados.", e["texto"]))
+        return
+    resumen = (f"Desde el {_fecha(t['primera'])} hizo ejercicios en {t['sesiones']} {'día' if t['sesiones'] == 1 else 'días'} "
+               f"({t['dias_casa']} en casa y {t['dias_presencial']} presenciales): "
+               f"{t['series']} {'serie' if t['series'] == 1 else 'series'}, {t['repeticiones']} repeticiones"
+               + (f" y {t['segundos']} segundos" if t["segundos"] else "") + ".")
+    if t["calidad"] is not None:
+        resumen += f" De sus repeticiones, {_porcentaje(t['calidad'])} salieron sin alertas."
+    partes.append(_p(resumen, e["texto"]))
+    if r["lugares"]["solo_presencial"]:
+        partes.append(_p(f"Solo entrena cuando viene al centro: en las últimas {r['lugares']['semanas']} semanas hizo {r['lugares']['presencial']} "
+                         "días presenciales y ninguno en casa.", e["cabecera"]))
+    if r["sin_tendencia"]:
+        partes.append(_p(f"Hay {r['semanas_comparadas']} {'semana cerrada' if r['semanas_comparadas'] == 1 else 'semanas cerradas'} con actividad: "
+                         "por ahora solo se muestran los datos. Con tres semanas o más se puede comparar.", e["texto"]))
+    else:
+        partes.append(_p(f"Cantidad: {r['texto_volumen']}." + (f" Calidad del movimiento: {r['texto_calidad']}." if r["texto_calidad"] else ""), e["texto"]))
+    filas = [["Semana", "Días", "En casa", "Presencial", "Series", "Repeticiones", "Segundos", "Sin alertas"]]
+    for s in reversed(r["semanas"]):
+        filas.append([f"{_fecha(s['desde'])} al {_fecha(s['hasta'])}" + (" (en curso)" if s["en_curso"] else ""), s["sesiones"], s["dias_casa"],
+                      s["dias_presencial"], s["series"], s["repeticiones"], s["segundos"] or "—", _porcentaje(s["calidad"])])
+    fijas = [12 * mm, 16 * mm, 20 * mm, 13 * mm, 24 * mm, 19 * mm, 20 * mm]
+    partes += [Spacer(1, 4), KeepTogether([_grafico_semanal(r["semanas"], ancho), _p("Repeticiones por semana (* semana en curso).", e["chico"])]),
+               Spacer(1, 3), _tabla(filas, [ancho - sum(fijas), *fijas], e)]
+    partes.append(_p("«Sin alertas» es la proporción de repeticiones sin repetición incompleta, movimiento brusco, asimetría ni error de forma, "
+                     "calculada solo sobre lo que cuenta la cámara en repeticiones. «En casa» es lo que la persona hizo sola desde su pantalla y "
+                     "«presencial», lo que hizo con el kinesiólogo; un día con las dos formas cuenta en cada columna y una vez en «Días». "
+                     "Las semanas van de lunes a domingo; la que está en curso no entra en la comparación.", e["chico"]))
+
+
+def _sugerencias(d, e, ancho, partes):
+    if not d["sugerencias"]:
+        return
+    partes.append(_p("Sugerencias de progresión", e["seccion"]))
+    filas = [["Ejercicio", "Sugerencia", "Detalle"]]
+    for s in d["sugerencias"]:
+        filas.append([s["nombre"], ACCIONES[s["accion"]], s["texto"]])
+    partes += [_tabla(filas, [38 * mm, 34 * mm, ancho - 72 * mm], e), _p(d["nota_sugerencias"], e["chico"])]
+
+
 def _ejercicios(d, e, ancho, partes):
     partes.append(_p("Evolución por ejercicio", e["seccion"]))
     if not d["ejercicios"]:
@@ -166,6 +236,8 @@ def generar(d):
     if d["periodo"]:
         partes.append(_p(f"Actividad registrada entre el {_fecha(d['periodo']['desde'])} y el {_fecha(d['periodo']['hasta'])}.", e["chico"]))
     _plan_y_adherencia(d, e, ancho, partes)
+    _rendimiento(d, e, ancho, partes)
+    _sugerencias(d, e, ancho, partes)
     _ejercicios(d, e, ancho, partes)
     _historial(d, e, ancho, partes)
     _observaciones(d, e, partes)

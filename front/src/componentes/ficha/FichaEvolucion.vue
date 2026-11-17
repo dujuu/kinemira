@@ -7,6 +7,8 @@ import { inject } from "vue";
 import CampoForm from "../CampoForm.vue";
 import ModalConfirmar from "../ModalConfirmar.vue";
 import SeriePuntos from "../SeriePuntos.vue";
+import RendimientoGeneral from "./RendimientoGeneral.vue";
+import SugerenciasProgresion from "./SugerenciasProgresion.vue";
 import { fechaDia } from "../../lib/formato.js";
 import { urlFor } from "../../lib/rutas.js";
 
@@ -29,8 +31,12 @@ const descripcionSerie = (s) => `${s.nombre}: ${s.unidad} por sesión. ${s.punto
   <section aria-labelledby="titulo-pestana">
     <div class="gt-section-head">
       <h2 class="gt-section-head__title" id="titulo-pestana">Evolución de {{ nombre }}</h2>
-      <a v-if="seguimiento" class="btn btn-outline-secondary" :href="urlFor('seguimiento.reporte_pdf', { id_paciente })" download>
-        <i class="fa-solid fa-file-pdf" aria-hidden="true"></i> Descargar reporte (PDF)</a>
+      <div v-if="seguimiento" class="gt-actions-row">
+        <a class="btn btn-outline-secondary" :href="urlFor('seguimiento.reporte_pdf', { id_paciente })" download>
+          <i class="fa-solid fa-file-pdf" aria-hidden="true"></i> Descargar reporte (PDF)</a>
+        <a class="btn btn-outline-secondary" :href="urlFor('seguimiento.datos_xlsx', { id_paciente })" download>
+          <i class="fa-solid fa-file-excel" aria-hidden="true"></i> Descargar datos (Excel)</a>
+      </div>
     </div>
 
     <p v-if="!seguimiento" class="gt-text-muted">No se pudo cargar la evolución. Intenta de nuevo.</p>
@@ -52,6 +58,9 @@ const descripcionSerie = (s) => `${s.nombre}: ${s.unidad} por sesión. ${s.punto
           <a class="btn btn-outline-secondary" :href="urlFor('pacientes.ficha', { id_paciente, pestana: 'programa' })">Asignar una cápsula</a>
         </template>
       </div>
+
+      <!-- sugerencias de progresión de los ejercicios de fuerza (protocolo SENAMA) -->
+      <SugerenciasProgresion :sugerencias="seguimiento.sugerencias" :nota="seguimiento.nota_sugerencias" :nombre="nombre" />
 
       <!-- adherencia: sesiones esperadas contra hechas (HU-24) -->
       <div v-if="seguimiento.adherencia" class="gt-card mb-4" aria-labelledby="titulo-adherencia" id="adherencia">
@@ -78,6 +87,9 @@ const descripcionSerie = (s) => `${s.nombre}: ${s.unidad} por sesión. ${s.punto
         </table>
         <p class="gt-text-muted mb-0">Una sesión es un día en que {{ nombre }} guardó al menos un ejercicio. La semana en curso no cuenta en el porcentaje. Los días sin actividad desde los que se avisa los define el cliente; hoy son {{ seguimiento.adherencia.umbral }}.</p>
       </div>
+
+      <!-- rendimiento general: semana a semana y en total -->
+      <RendimientoGeneral :rendimiento="seguimiento.rendimiento" :nombre="nombre" />
 
       <!-- series por ejercicio (HU-23) -->
       <template v-if="seguimiento.series && seguimiento.series.length">

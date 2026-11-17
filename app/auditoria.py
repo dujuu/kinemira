@@ -20,7 +20,7 @@ from flask_login import current_user
 log = logging.getLogger("auditoria")
 
 BLUEPRINTS_AUDITADOS = frozenset(
-    {"auth", "perfil", "usuarios", "pacientes", "sesiones", "rutinas", "capsulas", "programa", "seguimiento", "ingreso", "mi", "ejercicios", "auditoria"}
+    {"auth", "perfil", "usuarios", "pacientes", "panel", "sesiones", "rutinas", "capsulas", "programa", "seguimiento", "ingreso", "mi", "ejercicios", "auditoria"}
 )
 _METODOS_IGNORADOS = frozenset({"HEAD", "OPTIONS"})
 _MAX_USERNAME, _MAX_AGENTE = 100, 200
@@ -54,6 +54,9 @@ ETIQUETAS = {
     "programa.voz": "Activar o desactivar la guía por voz de un paciente",
     "seguimiento.observar": "Anotar una observación sobre un paciente",
     "seguimiento.reporte_pdf": "Descargar el reporte de progreso de un paciente (PDF)",
+    "seguimiento.datos_xlsx": "Descargar los datos de un paciente (Excel)",
+    "panel.resumen": "Panel de pacientes del kinesiólogo",
+    "panel.datos_xlsx": "Descargar el panel de todos sus pacientes (Excel)",
     "seguimiento.ajustar": "Ajustar el plan de un paciente (copia la cápsula vigente y la asigna)",
     "programa.finalizar": "Terminar la cápsula vigente de un paciente",
     "programa.quitar": "Quitar una asignación futura de un paciente",

@@ -10,6 +10,24 @@ CAMPOS_REGISTRO = (
 )
 
 
+PAGINA = 1000        # max_rows de la base (supabase/config.toml): una respuesta nunca trae mas filas que esto
+
+
+def _todas(construir, tope):
+    """Todas las filas de una consulta ORDENADA, pedidas por paginas, hasta ``tope``.
+
+    La base corta cada respuesta en ``PAGINA`` filas sin avisar: con un solo ``limit(2000)`` un paciente con mas de 1000 series
+    perdia, sin error, las mas recientes (la lista va de la mas antigua a la mas nueva). ``construir`` arma la consulta de
+    cero en cada pagina: un constructor de consulta no se reutiliza entre llamadas."""
+    filas = []
+    while len(filas) < tope:
+        pagina = _filas(construir().range(len(filas), len(filas) + PAGINA - 1).execute())
+        filas += pagina
+        if len(pagina) < PAGINA:
+            break
+    return filas[:tope]
+
+
 class RegistrosMixin:
     """Acceso a datos de los resultados de evaluacion con camara"""
 
@@ -55,8 +73,17 @@ class RegistrosMixin:
 
     def listar_registros_para_evolucion(self, id_paciente, limite=2000):
         """Todas las series medidas del paciente, de la mas antigua a la mas reciente, con el nombre del ejercicio (HU-23)."""
-        return _filas(self._tabla("Registros").select("*, Ejercicios(nombre, tipo, unidad_dosis)").eq("fk_id_paciente", id_paciente)
-                      .order("finalizado_en").order("id").limit(limite).execute())
+        return _todas(lambda: self._tabla("Registros").select("*, Ejercicios(nombre, tipo, unidad_dosis)")
+                      .eq("fk_id_paciente", id_paciente).order("finalizado_en").order("id"), limite)
+
+    def listar_registros_recientes_de(self, ids_pacientes, desde, limite=20000):
+        """Series de varios pacientes desde el instante ISO ``desde`` (incluido), de la mas antigua a la mas reciente: lo que
+        necesita el panel del kinesiologo para ver a todos sus pacientes con pocas consultas, no una por persona."""
+        if not ids_pacientes:
+            return []
+        return _todas(lambda: self._tabla("Registros").select("*, Ejercicios(nombre, tipo, unidad_dosis)")
+                      .in_("fk_id_paciente", [int(i) for i in ids_pacientes]).gte("finalizado_en", desde)
+                      .order("finalizado_en").order("id"), limite)
 
     def listar_instantes_de_actividad(self, id_paciente, desde, hasta, limite=5000):
         """Instantes ISO en que el paciente guardo una serie entre ``desde`` (incluido) y ``hasta`` (excluido); solo la fecha,

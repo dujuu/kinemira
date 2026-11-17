@@ -27,7 +27,7 @@ def test_la_pestana_evolucion_se_ve_se_lee_y_se_puede_anotar(sesion_kine, servid
     try:
         pagina.goto(f"{servidor}/paciente/{paciente}?pestana=evolucion")
         assert "Evolución de Paciente E2E" in pagina.inner_text("main")
-        assert pagina.locator("svg.gt-serie").count() == 1 and pagina.locator("svg.gt-serie circle").count() == 3
+        assert pagina.locator("article[aria-labelledby='serie-1'] svg.gt-serie").count() == 1 and pagina.locator("article[aria-labelledby='serie-1'] svg.gt-serie circle").count() == 3
         assert "Mejoró respecto de las sesiones anteriores" in pagina.inner_text("main")
         sin_violaciones(pagina, "evolución")
 

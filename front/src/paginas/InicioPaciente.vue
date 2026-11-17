@@ -3,7 +3,7 @@
 import { computed, inject } from "vue";
 import { urlFor } from "../lib/rutas.js";
 
-const props = defineProps({ nombre: { type: String, default: "" }, plan: { type: Object, default: null } });
+const props = defineProps({ nombre: { type: String, default: "" }, plan: { type: Object, default: null }, acompanante: { type: Boolean, default: false } });
 const pagina = inject("pagina");
 const hayPasos = computed(() => Boolean(props.plan && props.plan.pasos && props.plan.pasos.length));
 const terminada = computed(() => hayPasos.value && props.plan.resumen.terminada);
@@ -12,6 +12,7 @@ const plural = (n) => (n === 1 ? "ejercicio" : "ejercicios");
 </script>
 
 <template>
+  <p v-if="acompanante" class="px-mensaje px-mensaje--aviso" role="status">Estas sesiones se hacen con alguien que acompañe. Quien acompaña puede guiar con las manos mientras el sistema registra.</p>
   <!-- Sin cápsula vigente: lo dice claro y no deja ninguna acción que no lleve a ninguna parte. -->
   <section v-if="plan === null" class="px-bienvenida">
     <span class="px-insignia px-insignia--aviso" aria-hidden="true"><i class="fa-solid fa-mug-hot"></i></span>

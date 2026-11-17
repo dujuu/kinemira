@@ -158,3 +158,42 @@ def test_por_dia_agrupa_y_ordena_del_mas_reciente_al_mas_antiguo():
     assert [d["series"] for d in dias] == [2, 2] and dias[0]["fecha"] > dias[1]["fecha"]
     assert dias[1]["repeticiones"] == 9 and dias[1]["ejercicios"] == ["A", "B"] and dias[1]["alertas"] == 2
     assert dias[0]["segundos"] == 30 and dias[0]["declaradas"] == 1
+
+
+# ------------------------------------------------------------------------------------------- rendimiento y sugerencias
+def test_el_pdf_incluye_el_rendimiento_semana_a_semana_con_su_grafico_y_su_tabla(kine_a, fake_db):
+    for dias in (22, 15, 8, 1):
+        registro(fake_db, dias, 10)
+    t = pdf_texto(kine_a.get(URL))
+    assert "Rendimiento semana a semana" in t and "Repeticiones por semana (* semana en curso)" in t
+    assert "En casa" in t and "Presencial" in t and "(en curso)" in t and "salieron sin alertas" in t
+
+
+def test_sin_resultados_el_rendimiento_del_pdf_lo_dice(kine_a):
+    assert "Aún no hay resultados guardados." in pdf_texto(kine_a.get(URL))
+
+
+def test_el_pdf_trae_las_sugerencias_de_progresion_y_dice_que_decide_el_kinesiologo(kine_a, fake_db):
+    registro(fake_db, 2, 16)
+    registro(fake_db, 1, 17)
+    t = pdf_texto(kine_a.get(URL))
+    assert "Sugerencias de progresión" in t and "Subir la exigencia" in t and "decide el kinesiólogo" in t
+
+
+def test_sin_sugerencias_el_pdf_no_abre_esa_seccion(kine_a, fake_db):
+    registro(fake_db, 1, 10)
+    assert "Sugerencias de progresión" not in pdf_texto(kine_a.get(URL))
+
+
+def test_el_pdf_separa_lo_hecho_en_casa_de_lo_presencial_y_senala_a_quien_solo_entrena_en_el_centro(kine_a, fake_db):
+    for dias in (20, 13, 6):
+        registro(fake_db, dias, 10, modo="supervisado")
+    t = pdf_texto(kine_a.get(URL))
+    assert "0 en casa y 3 presenciales" in t and "Solo entrena cuando viene al centro" in t and "ninguno en casa" in t
+
+
+def test_si_entrena_en_casa_el_pdf_no_lo_senala(kine_a, fake_db):
+    for dias in (20, 13, 6):
+        registro(fake_db, dias, 10, modo="autoguiado")
+    t = pdf_texto(kine_a.get(URL))
+    assert "3 en casa y 0 presenciales" in t and "Solo entrena cuando viene al centro" not in t

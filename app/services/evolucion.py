@@ -65,6 +65,9 @@ def _grafico(puntos, valores, ancho=320, alto=120, margen=14):
             "linea": " ".join(f"{p['x']},{p['y']}" for p in salida)}
 
 
+grafico = _grafico          # publico: el panel general dibuja sus puntos con la misma regla
+
+
 def por_ejercicio(registros):
     """Lista de series, una por (ejercicio, forma de medir), con sus puntos por dia, tendencia y grafico."""
     grupos, declaradas = {}, {}

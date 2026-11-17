@@ -20,9 +20,11 @@
   "use strict";
 
   // Mayor número = más importante. Solo el CONTEO corta lo que se está diciendo.
-  const PRIORIDAD = { DIRECCION: 1, REFUERZO: 2, CORRECCION: 3, CONTEO: 4 };
+  // LECTURA (el ejercicio leído entero, para quien no ve) es lo menos urgente y no caduca mientras espera su turno; ENCUADRE (hacia dónde
+  // moverse para quedar frente a la cámara) va antes de que empiece el conteo, así que no compite con él.
+  const PRIORIDAD = { LECTURA: 0.5, DIRECCION: 1, ENCUADRE: 1.5, REFUERZO: 2, CORRECCION: 3, CONTEO: 4 };
   // Cuánto vale la pena decir cada cosa después de generada.
-  const CADUCA_MS = { DIRECCION: 1200, REFUERZO: 2500, CORRECCION: 5000, CONTEO: 3000 };
+  const CADUCA_MS = { LECTURA: 120000, DIRECCION: 1200, ENCUADRE: 4000, REFUERZO: 2500, CORRECCION: 5000, CONTEO: 3000 };
   const MAX_COLA = 3;
   // Se prefiere el español de Chile, luego el latinoamericano, luego cualquier español.
   const IDIOMAS = ["es-CL", "es-419", "es-MX", "es-US", "es-AR", "es-CO", "es-ES"];
@@ -31,8 +33,8 @@
 
   class Voz {
     /**
-     * @param {object} o  sintetizador (por defecto speechSynthesis), Frase (SpeechSynthesisUtterance), activa,
-     *                    ahora (reloj), temporizador {poner, quitar}
+     * @param {object} o  sintetizador (por defecto speechSynthesis), Frase (SpeechSynthesisUtterance), activa, velocidad
+     *                    (por defecto VELOCIDAD; más lenta para quien oye con dificultad), ahora (reloj), temporizador {poner, quitar}
      */
     constructor(o = {}) {
       this.sintetizador = o.sintetizador !== undefined ? o.sintetizador : (typeof speechSynthesis !== "undefined" ? speechSynthesis : null);
@@ -40,6 +42,8 @@
       this.ahora = o.ahora || (() => Date.now());
       this.temporizador = o.temporizador || { poner: (f, ms) => setTimeout(f, ms), quitar: (id) => clearTimeout(id) };
       this._activa = o.activa !== false;
+      this._velocidad = o.velocidad || VELOCIDAD;
+      this._bloqueada = false;   // el navegador se negó a hablar por falta de un gesto previo de la persona
       this._cola = [];
       this._actual = null;       // {prioridad, id}
       this._id = 0;
@@ -54,6 +58,8 @@
     get activa() { return this._activa; }
     get hablando() { return this._actual !== null; }
     get pendientes() { return this._cola.length; }
+    /** true si el navegador rechazó hablar (aún no hubo un toque o una tecla): hay que reintentar tras el primer gesto. */
+    get bloqueada() { return this._bloqueada; }
 
     /** Enciende o apaga la voz en vivo; al apagarla corta lo que se esté diciendo. */
     activar(valor) {
@@ -67,12 +73,12 @@
      */
     desbloquear() {
       if (!this.soportada) return;
-      try { this.sintetizador.speak(new this.Frase("")); } catch (e) { /* sin voz: la pantalla basta */ }
+      try { this.sintetizador.speak(new this.Frase("")); this._bloqueada = false; } catch (e) { /* sin voz: la pantalla basta */ }
     }
 
     /**
      * @param {string} texto
-     * @param {{clase: "CONTEO"|"CORRECCION"|"REFUERZO"|"DIRECCION"}} opciones
+     * @param {{clase: "CONTEO"|"CORRECCION"|"REFUERZO"|"ENCUADRE"|"DIRECCION"|"LECTURA"}} opciones
      * @returns {boolean} true si quedó en cola (falso si la voz está apagada o no hay)
      */
     decir(texto, { clase }) {
@@ -139,11 +145,14 @@
       try {
         frase = new this.Frase(mensaje.texto);
         frase.lang = "es-CL";
-        frase.rate = VELOCIDAD;
+        frase.rate = this._velocidad;
         const voz = this._elegirVoz();
         if (voz) { frase.voice = voz; frase.lang = voz.lang; }
         frase.onend = terminar;
-        frase.onerror = terminar;
+        frase.onerror = (evento) => {
+          if (evento && evento.error === "not-allowed") this._bloqueada = true;      // sin gesto previo: no es un fallo, es que aún no se puede
+          terminar();
+        };
         this.sintetizador.speak(frase);
       } catch (e) {
         this._actual = null;

@@ -198,7 +198,7 @@ class _Consulta:
             catalogo = {e["id"]: e for e in self.db.get("Ejercicios", [])}
             for d in datos:
                 e = catalogo.get(d.get("fk_id_ejercicio"))
-                d["Ejercicios"] = {"nombre": e.get("nombre"), "tipo": e.get("tipo")} if e else None
+                d["Ejercicios"] = {"nombre": e.get("nombre"), "tipo": e.get("tipo"), "unidad_dosis": e.get("unidad_dosis")} if e else None
         if self.con_capsula:
             capsulas = {c["id"]: c for c in self.db.get("Capsulas", [])}
             for d in datos:

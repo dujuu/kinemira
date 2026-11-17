@@ -18,4 +18,4 @@ def cargar():
 def para_el_navegador():
     """Lo que usa guia.js: sin la nota interna ni las frases que solo usa el servidor."""
     f = cargar()
-    return {k: f[k] for k in ("correcciones", "direccion", "refuerzo")}
+    return {k: f[k] for k in ("correcciones", "direccion", "refuerzo", "encuadre", "lectura")}

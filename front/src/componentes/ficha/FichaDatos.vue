@@ -15,6 +15,10 @@ defineProps({
   err_paciente: { type: Object, default: () => ({}) },
   generos: { type: Array, default: () => [] },
   limitaciones: { type: Array, default: () => [] },
+  visiones: { type: Array, default: () => [] },
+  audiciones: { type: Array, default: () => [] },
+  vision_texto: { type: Object, default: () => ({}) },
+  audicion_texto: { type: Object, default: () => ({}) },
   hoy: { type: String, default: "" },
 });
 const medida = (valor, unidad, vacio) => { const t = decimalEs(valor, ""); return t ? `${t} ${unidad}` : vacio; };
@@ -25,7 +29,7 @@ const medida = (valor, unidad, vacio) => { const t = decimalEs(valor, ""); retur
     <template v-if="edicion">
       <h2 class="gt-section-head__title mb-4" id="titulo-pestana">Editar datos de {{ nombre }}</h2>
       <FormularioPaciente :accion="urlFor('pacientes.editar', { id_paciente: paciente.id_paciente })" :valores="val_paciente" :errores="err_paciente"
-                          :generos="generos" :limitaciones="limitaciones" :hoy="hoy" enviar="Guardar cambios"
+                          :generos="generos" :limitaciones="limitaciones" :visiones="visiones" :audiciones="audiciones" :hoy="hoy" enviar="Guardar cambios"
                           :url-cancelar="urlFor('pacientes.ficha', { id_paciente: paciente.id_paciente })" />
     </template>
     <template v-else>
@@ -39,6 +43,8 @@ const medida = (valor, unidad, vacio) => { const t = decimalEs(valor, ""); retur
         <dd>{{ fechaDia(paciente.fecha_nacimiento, false, "No registrada") }}<template v-if="edadTexto(paciente.fecha_nacimiento)"> ({{ edadTexto(paciente.fecha_nacimiento) }})</template></dd>
         <dt>Género</dt><dd>{{ genero_texto[(paciente.genero || "").toLowerCase()] || "No registrado" }}</dd>
         <dt>Limitación física</dt><dd>{{ limitacion_texto[String(paciente.fk_id_limitacion)] || "No registrada" }}</dd>
+        <dt>Visión</dt><dd>{{ vision_texto[paciente.vision] || vision_texto.normal }}</dd>
+        <dt>Audición</dt><dd>{{ audicion_texto[paciente.audicion] || audicion_texto.normal }}</dd>
         <dt>Peso</dt><dd>{{ medida(paciente.peso, "kg", "No registrado") }}</dd>
         <dt>Estatura</dt><dd>{{ medida(paciente.estatura, "m", "No registrada") }}</dd>
       </dl>

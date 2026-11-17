@@ -1,6 +1,7 @@
 """Historial de sesiones de un paciente: filas listas para mostrar (sin Flask ni base de datos)."""
 
 from app.constants import CATEGORIAS_EJERCICIO, POR_PAGINA
+from app.services import lugar
 from app.services.paginacion import paginar
 
 _CATEGORIAS = dict(CATEGORIAS_EJERCICIO)
@@ -48,6 +49,7 @@ def fila_de(registro):
         "duracion": duracion_texto(registro.get("duracion")),
         "alertas": alertas_de(registro),
         "motivo": _MOTIVOS.get(registro.get("motivo_fin"), ""),
+        "lugar": lugar.de_registro(registro),                  # «casa» | «presencial» (ver services/lugar.py)
     }
 
 

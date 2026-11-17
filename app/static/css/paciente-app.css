@@ -239,3 +239,16 @@ body.px {
 /* Los elementos con el atributo hidden no ocupan lugar aunque la clase les ponga display. */
 [hidden] { display: none !important; }
 .px-boton[hidden] { display: none !important; }
+
+/* ---- ayudas del perfil sensorial (ver services/perfil_sensorial.py): solo cuando la persona las necesita ---- */
+/* Quien no oye o oye poco: la guía escrita (corrección, refuerzo, estado de la cámara y número) más grande y con borde más grueso.
+   NADA parpadea ni se mueve: un destello puede dañar a quien tiene epilepsia fotosensible; las ayudas son cambios fijos. */
+.px-sesion[data-ayuda-visual] [data-campo="correccion"], .px-sesion[data-ayuda-visual] [data-campo="refuerzo"] {
+  font-size: var(--px-texto-grande); line-height: 1.2; padding: 1.25rem 1.5rem; border: 0.35rem solid currentColor;
+}
+.px-sesion[data-ayuda-visual] .px-marcador .px-numero { font-size: 8rem; }
+.px-sesion[data-ayuda-visual] .px-marcador [data-campo="estado-camara"] { font-size: var(--px-texto-grande); font-weight: 700; color: var(--px-texto); }
+.px-sesion[data-ayuda-visual] .px-escenario { border-width: 1rem; }
+/* Quien ve poco: todo lo que se lee, un escalón más grande (los tamaños ya son grandes: aquí se suben, no se reinventan). */
+.px-sesion[data-texto-grande] { --px-texto-base: 2rem; --px-texto-grande: 3rem; --px-titulo: 3.75rem; --px-numero: 9rem; }
+.px-sesion[data-texto-grande] .px-boton { font-size: var(--px-texto-base); }

@@ -1428,6 +1428,11 @@ body::before {
     to { opacity: 1; transform: none; }
   }
 
+  @keyframes gt-crecer {
+    from { transform: scaleY(0); }
+    to { transform: scaleY(1); }
+  }
+
   @keyframes gt-trazo {
     from { stroke-dashoffset: 1; }
     to { stroke-dashoffset: 0; }
@@ -1644,6 +1649,21 @@ body::before {
   .gt-serie__punto:nth-of-type(5) { --p: 4; }
   .gt-serie__punto:nth-of-type(6) { --p: 5; }
   .gt-serie__punto:nth-of-type(n+7) { --p: 6; }
+
+  /* Barras por semana: crecen desde la base, una tras otra */
+  .gt-barras__barra {
+    transform-box: fill-box;
+    transform-origin: bottom center;
+    animation: gt-crecer 0.5s var(--gt-fx-ease) backwards;
+  }
+
+  .gt-barras__barra:nth-of-type(2) { animation-delay: 60ms; }
+  .gt-barras__barra:nth-of-type(3) { animation-delay: 120ms; }
+  .gt-barras__barra:nth-of-type(4) { animation-delay: 180ms; }
+  .gt-barras__barra:nth-of-type(5) { animation-delay: 240ms; }
+  .gt-barras__barra:nth-of-type(6) { animation-delay: 300ms; }
+  .gt-barras__barra:nth-of-type(7) { animation-delay: 360ms; }
+  .gt-barras__barra:nth-of-type(n+8) { animation-delay: 420ms; }
 
   /* Etiquetas de estado: cada una aparece tras su fila; la de alerta late con calma para llamar la atención */
   .gt-table td .gt-chip {

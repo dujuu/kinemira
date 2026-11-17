@@ -13,7 +13,8 @@ const props = defineProps({
   id_paciente: { type: Number, required: true },
 });
 const columnas = [{ clave: "fecha", etiqueta: "Fecha" }, { clave: "ejercicio", etiqueta: "Ejercicio" }, { clave: "repeticiones", etiqueta: "Repeticiones" },
-  { clave: "duracion", etiqueta: "Duración" }, { clave: "alertas", etiqueta: "Calidad" }];
+  { clave: "duracion", etiqueta: "Duración" }, { clave: "lugar", etiqueta: "Dónde" }, { clave: "alertas", etiqueta: "Calidad" }];
+const LUGAR = { casa: { texto: "En casa", icono: "fa-solid fa-house" }, presencial: { texto: "Presencial", icono: "fa-solid fa-user-doctor" } };
 const vacio = {
   icono: "fa-solid fa-clock-rotate-left", titulo: "Aún no hay evaluaciones con cámara", nivel: 3,
   texto: "Cuando evalúes un ejercicio de una rutina con la cámara, el resultado quedará guardado aquí.",
@@ -32,6 +33,7 @@ const vacio = {
           <template v-else-if="col.clave === 'ejercicio'"><strong>{{ fila.ejercicio }}</strong><template v-if="fila.categoria"> <span class="gt-text-muted">· {{ fila.categoria }}</span></template></template>
           <template v-else-if="col.clave === 'repeticiones'">{{ fila.repeticiones }}</template>
           <template v-else-if="col.clave === 'duracion'">{{ fila.duracion }}<template v-if="fila.motivo && fila.motivo !== 'Finalizada'"> <span class="gt-text-muted">({{ fila.motivo }})</span></template></template>
+          <Chip v-else-if="col.clave === 'lugar'" tipo="etiqueta" :texto="(LUGAR[fila.lugar] || LUGAR.presencial).texto" :icono="(LUGAR[fila.lugar] || LUGAR.presencial).icono" />
           <template v-else-if="col.clave === 'alertas'">
             <template v-if="fila.alertas.length"><template v-for="a in fila.alertas" :key="a"><Chip tipo="etiqueta" :texto="a" icono="fa-solid fa-triangle-exclamation" /> </template></template>
             <span v-else class="gt-text-muted">Sin alertas</span>

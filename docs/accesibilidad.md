@@ -44,6 +44,26 @@ página del servidor sin script, con una sola acción y revisada con axe-core co
 Hallazgo de la verificación: axe encontró un contraste insuficiente (texto atenuado sobre el fondo azul del ejercicio
 actual) que los cálculos por tokens no veían; se corrigió y quedó cubierto.
 
+## Perfil sensorial (13/11/2026)
+
+El kinesiólogo registra cuánto ve y cuánto oye la persona (`normal`, `reducida` o `ausente`) y la pantalla de la persona se adapta; con los dos
+sentidos normales no cambia nada. Reglas en `app/services/perfil_sensorial.py`; detalle y límites en `docs/registro_cambios.md` (entrada del
+13/11/2026).
+
+| Perfil | Qué cambia |
+|---|---|
+| No ve | Lee en voz alta cada ejercicio, salta el video, empieza con Enter, espacio o un toque fuera de un botón (Escape detiene) y le dice hacia dónde moverse para quedar frente a la cámara |
+| Ve poco | Los textos de la sesión suben un escalón de tamaño |
+| No oye | No usa la voz; el aviso, el número y el estado de la cámara se agrandan y llevan borde grueso |
+| Oye con dificultad | La voz sigue, más lenta, con los mismos avisos grandes |
+| No ve ni oye | Sesión acompañada: se avisa a quien acompaña y al kinesiólogo; no se promete autonomía |
+
+Reglas que no se discuten: **nada parpadea** (un destello puede dañar a quien tiene epilepsia fotosensible), **la voz nunca es el único canal** y **el kinesiólogo decide la
+voz** (si la apaga para quien no ve, se le avisa; es lo correcto si la persona usa un lector de pantalla, para no oír dos voces a la vez).
+
+**Nada de esto se ha probado con personas reales**, ni la voz con audio real, ni con lectores de pantalla; tampoco el lado izquierdo/derecho del encuadre con una persona frente a
+una cámara. Está probado con una voz falsa, puntos sintéticos y axe-core.
+
 ## Lo que la automatización NO reemplaza
 
 - **Prueba con una persona mayor real** (HU-16 la exige): `docs/pauta_prueba_persona_mayor.md`. Ninguna herramienta dice si

@@ -9,12 +9,12 @@ from tests.test_programa import con_capsulas, dia, guardar  # noqa: F401  (fixtu
 URL = "/paciente/1?pestana=evolucion"
 
 
-def registro(fake_db, dias_atras, repeticiones, bruscos=0, ejercicio=9, medicion="camara", duracion=None, capsula=None):
+def registro(fake_db, dias_atras, repeticiones, bruscos=0, ejercicio=9, medicion="camara", duracion=None, capsula=None, modo=None):
     fin = datetime.now(timezone.utc) - timedelta(days=dias_atras, hours=1)
     fake_db.rows("Registros").append({
         "id": 500 + len(fake_db.rows("Registros")), "fk_id_paciente": 1, "fk_id_ejercicio": ejercicio, "medicion": medicion,
         "repeticiones": repeticiones, "duracion": duracion, "movimientos_bruscos": bruscos, "repeticiones_incompletas": 0,
-        "alertas_asimetria": 0, "finalizado_en": fin.isoformat(), "fk_id_capsula": capsula, "detalle": {}})
+        "alertas_asimetria": 0, "finalizado_en": fin.isoformat(), "fk_id_capsula": capsula, "detalle": {}, "modo": modo})
 
 
 # ----------------------------------------------------------------------------------- evolucion (HU-23)
@@ -29,8 +29,9 @@ def test_con_dos_sesiones_muestra_los_datos_sin_sugerir_tendencia(kine_a, fake_d
     t = texto(kine_a.get(URL))
     assert "<svg" in t and "sin tendencia" in t and "Con tres sesiones o más" in t
     assert "Mejoró" not in t and "Bajó" not in t
-    # Solo los puntos del gráfico de evolución (la barra de navegación trae su propio logo con círculos)
-    grafico = t[t.index('class="gt-serie"'):]
+    # Solo los puntos del gráfico del ejercicio (la barra de navegación trae su propio logo con círculos y el rendimiento general, el suyo)
+    grafico = t[t.index('id="serie-1"'):]
+    grafico = grafico[grafico.index('class="gt-serie"'):]
     grafico = grafico[:grafico.index("</svg>")]
     assert grafico.count("<circle") == 2 and "<polyline" in grafico
 

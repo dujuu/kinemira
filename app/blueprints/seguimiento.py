@@ -18,10 +18,11 @@ from app.forms.observaciones import ObservacionForm
 from app.repositories import get_repo
 from app.services import adherencia, reporte
 from app.settings import get_settings
-from app.utils import formato, pdf_reporte
+from app.utils import formato, pdf_reporte, xlsx_reporte
 
 log = logging.getLogger(__name__)
 bp = Blueprint("seguimiento", __name__)
+XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 
 @bp.route("/paciente/<int:id_paciente>/observaciones", methods=["POST"])
@@ -72,6 +73,26 @@ def ajustar(id_paciente):
     return redirect(url_for("capsulas.editar", id_capsula=nuevo["id_capsula"]))
 
 
+def _datos_del_reporte(repo, id_paciente, ahora):
+    """Lo que necesitan el PDF y el Excel del paciente: el diccionario del reporte y las series guardadas (una sola lectura)."""
+    paciente = repo.get_paciente(id_paciente)
+    limitacion = next((x["nombre"] for x in repo.listar_limitaciones() if x["id"] == paciente.get("fk_id_limitacion")), None)
+    hoy = ahora.date()
+    vigente = repo.get_asignacion_vigente(id_paciente, hoy.isoformat())
+    registros = repo.listar_registros_para_evolucion(id_paciente)
+    datos = reporte.armar(
+        paciente, limitacion, current_user.nombre_completo, vigente,
+        adherencia.de_paciente(repo, id_paciente, hoy, get_settings().adherencia_dias_sin_actividad),
+        registros, repo.listar_observaciones_de(id_paciente, limite=200), ahora)
+    return datos, registros
+
+
+def descarga(contenido, tipo, nombre):
+    """Respuesta de un archivo con datos de salud: se baja como archivo y no se guarda en ninguna cache."""
+    return Response(contenido, mimetype=tipo, headers={"Content-Disposition": f'attachment; filename="{nombre}"',
+                                                       "Cache-Control": "no-store, private", "Pragma": "no-cache"})
+
+
 @bp.route("/paciente/<int:id_paciente>/reporte.pdf", methods=["GET"])
 @login_required
 @roles_required("Kinesiologo")
@@ -80,22 +101,31 @@ def ajustar(id_paciente):
 def reporte_pdf(id_paciente):
     """HU-26: reporte de progreso en PDF. Solo el kinesiologo a cargo (ni otro kinesiologo ni el administrador); contiene datos de
     salud, por eso se descarga como archivo, no se guarda en cache y su descarga queda en la auditoria."""
-    repo = get_repo()
     ahora = formato.ahora()
     try:
-        paciente = repo.get_paciente(id_paciente)
-        limitacion = next((x["nombre"] for x in repo.listar_limitaciones() if x["id"] == paciente.get("fk_id_limitacion")), None)
-        hoy = ahora.date()
-        vigente = repo.get_asignacion_vigente(id_paciente, hoy.isoformat())
-        datos = reporte.armar(
-            paciente, limitacion, current_user.nombre_completo, vigente,
-            adherencia.de_paciente(repo, id_paciente, hoy, get_settings().adherencia_dias_sin_actividad),
-            repo.listar_registros_para_evolucion(id_paciente), repo.listar_observaciones_de(id_paciente, limite=200), ahora)
+        datos, _ = _datos_del_reporte(get_repo(), id_paciente, ahora)
         contenido = pdf_reporte.generar(datos)
     except Exception:
         log.exception("Error al generar el reporte del paciente %s", id_paciente)
         flash(MSG_CARGA_ERROR, "danger")
         return redirect(url_ficha(id_paciente, "evolucion"))
-    return Response(contenido, mimetype="application/pdf", headers={
-        "Content-Disposition": f'attachment; filename="{reporte.nombre_de_archivo(id_paciente, ahora)}"',
-        "Cache-Control": "no-store, private", "Pragma": "no-cache"})
+    return descarga(contenido, "application/pdf", reporte.nombre_de_archivo(id_paciente, ahora))
+
+
+@bp.route("/paciente/<int:id_paciente>/datos.xlsx", methods=["GET"])
+@login_required
+@roles_required("Kinesiologo")
+@owns_paciente
+@limiter.limit(lambda: current_app.config["LIMITE_REPORTE"])
+def datos_xlsx(id_paciente):
+    """Los mismos datos del reporte en Excel (una hoja por tema, numeros como numeros) para ordenarlos, filtrarlos o graficarlos.
+    Mismas reglas que el PDF: solo el kinesiologo a cargo, como archivo, sin cache y con la descarga en la auditoria."""
+    ahora = formato.ahora()
+    try:
+        datos, registros = _datos_del_reporte(get_repo(), id_paciente, ahora)
+        contenido = xlsx_reporte.paciente(datos, registros)
+    except Exception:
+        log.exception("Error al generar el Excel del paciente %s", id_paciente)
+        flash(MSG_CARGA_ERROR, "danger")
+        return redirect(url_ficha(id_paciente, "evolucion"))
+    return descarga(contenido, XLSX, xlsx_reporte.nombre_de_archivo_paciente(id_paciente, ahora))

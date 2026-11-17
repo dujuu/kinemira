@@ -42,6 +42,10 @@ const props = defineProps({
   objetivo_texto: { type: Object, default: () => ({}) },
   objetivo_capsula_texto: { type: Object, default: () => ({}) },
   genero_texto: { type: Object, default: () => ({}) },
+  visiones: { type: Array, default: () => [] },
+  audiciones: { type: Array, default: () => [] },
+  vision_texto: { type: Object, default: () => ({}) },
+  audicion_texto: { type: Object, default: () => ({}) },
   val_paciente: { type: Object, default: () => ({}) },
   err_paciente: { type: Object, default: () => ({}) },
   val_sesion: { type: Object, default: () => ({}) },
@@ -87,7 +91,8 @@ const pestanas = computed(() => [
     </nav>
 
     <FichaDatos v-if="pestana === 'datos'" :paciente="paciente" :nombre="nombre" :edicion="edicion" :genero_texto="genero_texto" :limitacion_texto="limitacion_texto"
-                :val_paciente="val_paciente" :err_paciente="err_paciente" :generos="generos" :limitaciones="limitaciones" :hoy="hoy" />
+                :val_paciente="val_paciente" :err_paciente="err_paciente" :generos="generos" :limitaciones="limitaciones" :visiones="visiones" :audiciones="audiciones"
+                :vision_texto="vision_texto" :audicion_texto="audicion_texto" :hoy="hoy" />
     <FichaPrograma v-else-if="pestana === 'programa'" :programa="programa" :paciente="paciente" :nombre="nombre" :objetivo_capsula_texto="objetivo_capsula_texto"
                    :val_asignacion="val_asignacion" :err_asignacion="err_asignacion" :acceso_nuevo="acceso_nuevo" />
     <FichaHistorial v-else-if="pestana === 'historial'" :historial="historial" :urls_historial="urls_historial" :nombre="nombre" :id_paciente="idP" />

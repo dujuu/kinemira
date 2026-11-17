@@ -153,4 +153,4 @@ def test_un_kinesiologo_no_cambia_la_voz_de_un_paciente_ajeno_ni_la_persona_mayo
 
 def test_las_frases_del_navegador_no_llevan_la_nota_interna():
     f = frases_guia.para_el_navegador()
-    assert set(f) == {"correcciones", "direccion", "refuerzo"} and "_nota" not in f
+    assert set(f) == {"correcciones", "direccion", "refuerzo", "encuadre", "lectura"} and "_nota" not in f

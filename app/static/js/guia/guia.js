@@ -22,12 +22,14 @@
 
   class Guia {
     /**
-     * @param {object} o  frases (del JSON), voz (instancia de Voz), vista, ahora (reloj)
+     * @param {object} o  frases (del JSON), voz (instancia de Voz), vista, ahora (reloj) y, para quien no ve, ``encuadre`` (instancia
+     *                    de Encuadre: le dice hacia dónde moverse mientras aún no empieza el conteo)
      */
     constructor(o) {
       this.frases = o.frases;
       this.voz = o.voz;
       this.vista = o.vista || {};
+      this.encuadre = o.encuadre || null;
       this.ahora = o.ahora || (() => Date.now());
       this.interprete = new Interprete(o.interprete);
     }
@@ -35,12 +37,27 @@
     /** Una serie nueva: el motor empieza otra sesión con el contador en cero. */
     reiniciar() {
       this.interprete.reiniciar();
+      if (this.encuadre) this.encuadre.reiniciar();
       this._mostrar(null);
     }
 
     /** Un cuadro procesado por el motor. */
     alCuadro(datos) {
       for (const e of this.interprete.procesar(datos, this.ahora())) this._atender(e);
+      this._encuadrar(datos);
+    }
+
+    /** Antes de que empiece el conteo, a quien no ve se le dice hacia dónde moverse (la imagen no le sirve). */
+    _encuadrar(datos) {
+      if (!this.encuadre || datos.estado_sesion === "contando") return;
+      const clave = this.encuadre.decir(datos);
+      const texto = clave && this.frases.encuadre && this.frases.encuadre[clave];
+      if (texto) this.voz.decir(texto, { clase: "ENCUADRE" });
+    }
+
+    /** Lee en voz alta un texto largo (el ejercicio entero, para quien no ve). Es lo menos urgente: cede ante cualquier otra cosa. */
+    leer(texto) {
+      if (texto) this.voz.decir(texto, { clase: "LECTURA" });
     }
 
     /** Lo que el servidor dice al guardar la serie («hoy hiciste más que la vez pasada»). */

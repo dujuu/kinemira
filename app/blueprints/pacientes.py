@@ -7,7 +7,7 @@ from flask_login import current_user, login_required
 
 from app import forms
 from app.auth import owns_paciente, roles_required
-from app.blueprints._ficha import PACIENTE_VACIO, opciones, opciones_limitaciones, render_ficha, url_ficha
+from app.blueprints._ficha import PACIENTE_VACIO, opciones, opciones_limitaciones, opciones_sentidos, render_ficha, url_ficha
 from app.constants import GENEROS, MSG_GUARDADO_ERROR, MSG_REVISA, PESTANAS_FICHA
 from app.forms.pacientes import PacienteForm
 from app.pagina import pagina
@@ -59,7 +59,7 @@ def listar():
 
 def _render_form(valores, errores=None, status=200):
     return pagina("PacienteNuevo", "Nuevo paciente", css=["css/paciente.css"], valores=valores, errores=errores or {}, generos=opciones(GENEROS),
-                  limitaciones=opciones_limitaciones(), hoy=formato.hoy().isoformat()), status
+                  limitaciones=opciones_limitaciones(), hoy=formato.hoy().isoformat(), **opciones_sentidos()), status
 
 
 def _formulario():

@@ -3,7 +3,7 @@
  * ejecutor y la vista (VistaSesion.vue). No tiene lógica propia. El núcleo (máquina, ejecutor, transporte, guía, voz y esqueleto) sigue
  * siendo JavaScript sin compilar y se carga antes como scripts normales: se toma de `window.Kinemira`.
  */
-export function conectarSesion({ vista, plan, frases, voz: vozActiva, urlToken, urlPaso, csrf }) {
+export function conectarSesion({ vista, plan, frases, voz: vozActiva, ayudas = {}, urlToken, urlPaso, csrf }) {
   const K = window.Kinemira;
   const raiz = document.getElementById("sesion");
   vista.conectarEsqueleto(new K.Esqueleto(document.getElementById("px-esqueleto"), document.getElementById("px-camara")));
@@ -15,10 +15,27 @@ export function conectarSesion({ vista, plan, frases, voz: vozActiva, urlToken, 
   });
 
   // Guía por voz, corrección y refuerzo (HU-18 a HU-20): la voz la fija el kinesiólogo en la ficha de la persona (HU-22).
-  const voz = new K.Voz({ activa: Boolean(vozActiva) });
-  const guia = new K.Guia({ frases, voz, vista });
+  // El perfil sensorial (``ayudas``) solo AÑADE: con visión y audición normales todo lo de abajo queda apagado y esto es lo de siempre.
+  const voz = new K.Voz({ activa: Boolean(vozActiva), velocidad: ayudas.velocidad_voz || undefined });
+  const guia = new K.Guia({ frases, voz, vista, encuadre: ayudas.guia_encuadre && K.Encuadre ? new K.Encuadre() : null });
+  let fase = null;
+  let lectura = "";           // lo último que se leyó (o se intentó leer) al presentar el ejercicio
+  // Quien no ve: al presentar cada ejercicio se lee entero (número, nombre, cuánto hacer, pasos y cómo empezar) y, al empezar, se corta.
+  function alCambiarFase(vm) {
+    if (vm.fase === fase) return;
+    fase = vm.fase;
+    if (!ayudas.leer_instrucciones || !K.Lectura) return;
+    if (fase === "video") {
+      setTimeout(() => ejecutor.saltarVideo(), 0);     // el video no le sirve a quien no ve (y no tiene que buscar el botón para saltarlo)
+    } else if (fase === "presentando") {
+      lectura = K.Lectura.textoDelEjercicio(vm, frases);
+      guia.leer(lectura);
+    } else if (fase === "ejecutando") {
+      voz.detener();                                  // el ejercicio empieza: ya no se lee, la cuenta ocupa la voz
+    }
+  }
   const vistaConGuia = {
-    render: (vm) => vista.render(vm),
+    render: (vm) => { vista.render(vm); alCambiarFase(vm); },
     error: (texto) => vista.error(texto),
     alConexion: (lenta) => vista.alConexion(lenta),
     alCuadro: (datos) => { vista.alCuadro(datos); guia.alCuadro(datos); },
@@ -31,6 +48,24 @@ export function conectarSesion({ vista, plan, frases, voz: vozActiva, urlToken, 
   raiz.addEventListener("click", () => voz.desbloquear(), { once: true });
 
   const ejecutor = new K.Ejecutor({ plan, modo: "autoguiado", transporte, vista: vistaConGuia, urlToken, urlPaso, csrf });
+
+  // Quien no ve y no usa un lector de pantalla no puede buscar el botón: un toque en la pantalla o Enter/espacio empiezan el ejercicio y
+  // Escape lo detiene. Solo con las ayudas encendidas, y nunca sobre un botón o enlace (que ya hacen lo suyo y se dispararían dos veces).
+  // Si el navegador aún no deja hablar (no hubo un primer gesto), ese primer toque solo habilita la voz y repite la lectura: así no
+  // se empieza sin haber oído cómo se hace.
+  if (ayudas.manejo_sin_pantalla) {
+    const esControl = (el) => Boolean(el && el.closest && el.closest("button, a, input, select, textarea, video"));
+    const empezarOLeer = () => {
+      if (fase !== "presentando") return;
+      if (voz.bloqueada) { voz.desbloquear(); guia.leer(lectura); return; }
+      ejecutor.comenzar();
+    };
+    raiz.addEventListener("click", (e) => { if (!esControl(e.target)) empezarOLeer(); });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && fase && fase !== "terminada" && fase !== "detenida") { ejecutor.detener(); return; }
+      if ((e.key === "Enter" || e.key === " ") && !esControl(e.target)) { e.preventDefault(); empezarOLeer(); }
+    });
+  }
 
   const acciones = {
     "empezar": () => ejecutor.comenzar(),

@@ -51,6 +51,8 @@ NAV_ITEMS = {
          "destino": "kine.inicio", "activo_en": ("kine",)},
         {"etiqueta": "Pacientes", "icono": "fa-solid fa-users",
          "destino": "pacientes.listar", "activo_en": ("pacientes", "sesiones", "rutinas")},
+        {"etiqueta": "Panel", "titulo": "Panel de pacientes: a quién mirar primero",
+         "icono": "fa-solid fa-chart-column", "destino": "panel.resumen", "activo_en": ("panel",)},
         {"etiqueta": "Cápsulas", "titulo": "Cápsulas de entrenamiento",
          "icono": "fa-solid fa-capsules", "destino": "capsulas.listar", "activo_en": ("capsulas",)},
         {"etiqueta": "Tiempo real", "titulo": "Retroalimentación en tiempo real",

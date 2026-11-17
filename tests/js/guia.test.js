@@ -85,3 +85,59 @@ test("las frases del archivo cubren todas las claves que el interprete puede emi
   assert.ok(frases.refuerzo.length >= 3);
   for (const k of ["primera", "mas", "igual", "completo"]) assert.ok(frases.logro[k]);
 });
+
+// ------------------------------------------------------------------------------------------------ encuadre por voz (quien no ve)
+const { Encuadre } = require("../../app/static/js/guia/encuadre.js");
+
+function montarConEncuadre() {
+  const dichas = [];
+  const sintetizador = { speak: (f) => { dichas.push(f.text); if (f.onend) f.onend(); }, cancel() {}, getVoices: () => [] };   // termina al instante
+  const reloj = { t: 0 };
+  const voz = new Voz({ sintetizador, Frase: class { constructor(t) { this.text = t; } }, ahora: () => reloj.t, temporizador: { poner: () => 1, quitar() {} } });
+  const guia = new Guia({ frases, voz, ahora: () => reloj.t, vista: {}, encuadre: new Encuadre({ ahora: () => reloj.t }) });
+  return { guia, dichas, reloj };
+}
+const cuerpoCorrido = (cx) => Array.from({ length: 33 }, (_, i) => [cx - 0.15 + (0.3 * (i % 5)) / 4, 0.1 + (0.7 * i) / 32, 0.95]);
+
+test("antes de contar le dice hacia dónde moverse, con las frases del JSON", () => {
+  const { guia, dichas } = montarConEncuadre();
+  guia.alCuadro(cuadro({ estado_sesion: "validando_postura", landmarks: cuerpoCorrido(0.2) }));
+  assert.deepEqual(dichas, [frases.encuadre.izquierda]);
+});
+
+test("al empezar a contar deja de guiar el encuadre", () => {
+  const { guia, dichas, reloj } = montarConEncuadre();
+  reloj.t = 1;
+  guia.alCuadro(cuadro({ estado_sesion: "contando", landmarks: cuerpoCorrido(0.2) }));
+  assert.deepEqual(dichas, []);
+});
+
+test("sin persona pide ponerse frente a la cámara", () => {
+  const { guia, dichas } = montarConEncuadre();
+  guia.alCuadro({ detectado: false, estado_sesion: "sin_persona" });
+  assert.deepEqual(dichas, [frases.encuadre.sin_persona]);
+});
+
+test("al quedar bien encuadrada lo confirma una sola vez; reiniciar la serie vuelve a confirmar", () => {
+  const { guia, dichas, reloj } = montarConEncuadre();
+  guia.alCuadro(cuadro({ estado_sesion: "validando_postura", landmarks: cuerpoCorrido(0.5) }));
+  reloj.t = 100; guia.alCuadro(cuadro({ estado_sesion: "validando_postura", landmarks: cuerpoCorrido(0.5) }));
+  assert.deepEqual(dichas, [frases.encuadre.completo]);
+  guia.reiniciar();
+  reloj.t = 5000; guia.alCuadro(cuadro({ estado_sesion: "validando_postura", landmarks: cuerpoCorrido(0.5) }));
+  assert.equal(dichas.filter((t) => t === frases.encuadre.completo).length, 2);
+});
+
+test("sin encuadre (quien ve) la guía se comporta exactamente como siempre: no dice nada del encuadre", () => {
+  const { guia, dichas } = (() => { const m = montar(); return { guia: m.guia, dichas: m.dichas }; })();
+  guia.alCuadro(cuadro({ estado_sesion: "validando_postura", landmarks: cuerpoCorrido(0.2) }));
+  guia.alCuadro({ detectado: false, estado_sesion: "sin_persona" });
+  assert.deepEqual(dichas, []);
+});
+
+test("leer() dice el texto largo con la clase de menor prioridad", () => {
+  const { guia, dichas } = montarConEncuadre();
+  guia.leer("Ejercicio 1 de 3. Sentarse y pararse.");
+  guia.leer("");
+  assert.deepEqual(dichas, ["Ejercicio 1 de 3. Sentarse y pararse."]);
+});

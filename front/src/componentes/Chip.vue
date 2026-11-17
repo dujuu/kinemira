@@ -1,7 +1,7 @@
 <!--
   Chip de rol / estado / evaluación / adherencia / etiqueta. Siempre icono + texto, no interactivo.
   Reemplaza al macro components/chip.html. Valores desconocidos se muestran como chip neutro con el valor como texto.
-  tipo: 'rol' | 'estado' | 'evaluacion' | 'adherencia' | 'etiqueta'. valor: texto, o true/false para el estado.
+  tipo: 'rol' | 'estado' | 'evaluacion' | 'adherencia' | 'nivel' | 'etiqueta'. valor: texto, o true/false para el estado.
 -->
 <script setup>
 import { computed } from "vue";
@@ -34,6 +34,12 @@ const CHIPS = {
     aun_sin_actividad: { texto: "Aún no ha entrenado", icono: "fa-solid fa-hourglass-half", clase: "gt-chip--neutral" },
     aun_no_empieza: { texto: "El plan aún no empieza", icono: "fa-regular fa-calendar", clase: "gt-chip--neutral" },
     sin_plan: { texto: "Sin cápsula vigente", icono: "fa-solid fa-minus", clase: "gt-chip--neutral" },
+  },
+  nivel: {
+    atencion: { texto: "Atención", icono: "fa-solid fa-triangle-exclamation", clase: "gt-chip--danger" },
+    revisar: { texto: "Revisar", icono: "fa-solid fa-eye", clase: "gt-chip--warning" },
+    al_dia: { texto: "Al día", icono: "fa-solid fa-circle-check", clase: "gt-chip--success" },
+    sin_datos: { texto: "Sin datos", icono: "fa-solid fa-minus", clase: "gt-chip--neutral" },
   },
 };
 

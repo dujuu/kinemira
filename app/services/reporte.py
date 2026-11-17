@@ -6,7 +6,7 @@ Sin Flask, base de datos ni PDF: recibe los datos ya leidos y devuelve un diccio
 El reporte contiene datos de salud. Por eso nace identificado (a quien pertenece, quien lo genero y cuando) y NO incluye nada
 que el sistema no tenga registrado: lo que falta se dice («No registrado»), no se completa."""
 
-from app.services import evolucion
+from app.services import evolucion, panel, progresion
 from app.services.adherencia import dia_de
 from app.utils import formato
 
@@ -74,6 +74,8 @@ def armar(paciente, limitacion, profesional, vigente, adherencia, registros, obs
         "plan": {"nombre": (vigente.get("Capsulas") or {}).get("nombre") or "Cápsula", "desde": vigente["fecha_inicio"],
                  "hasta": vigente["fecha_termino"], "frecuencia": vigente.get("frecuencia_semanal")} if vigente else None,
         "adherencia": adherencia,
+        "rendimiento": panel.resumen(registros, generado_en.date()),
+        "sugerencias": progresion.sugerencias(registros), "nota_sugerencias": progresion.NOTA,
         "ejercicios": [_resumen_de_serie(s) for s in series["series"]],
         "declaradas": series["declaradas"],
         "dias": dias,

@@ -14,7 +14,7 @@ from app.constants import ROL_PACIENTE
 from app.blueprints import _recorrido
 from app.pagina import SCRIPTS_RECORRIDO, pagina
 from app.repositories import get_repo
-from app.services import frases_guia, plan_paciente, resumen_dia
+from app.services import frases_guia, perfil_sensorial, plan_paciente, resumen_dia
 
 log = logging.getLogger(__name__)
 bp = Blueprint("mi", __name__, url_prefix="/mi")
@@ -51,7 +51,8 @@ def inicio():
     """Su capsula de hoy: la secuencia completa, en cual va y, si ya termino, un mensaje claro (HU-13)."""
     paciente = paciente_en_sesion()
     plan = _recorrido.cargar_plan(paciente["id_paciente"])
-    return pagina("InicioPaciente", "Inicio", layout="paciente", nombre=_primer_nombre(paciente), plan=_plan_visible(plan))
+    return pagina("InicioPaciente", "Inicio", layout="paciente", nombre=_primer_nombre(paciente), plan=_plan_visible(plan),
+                  acompanante=perfil_sensorial.ayudas(paciente)["acompanante"])
 
 
 @bp.route("/sesion", methods=["GET"])
@@ -64,9 +65,9 @@ def sesion():
     if plan is None or plan["resumen"]["terminada"] or not plan["pasos"]:
         flash("Hoy no tienes ejercicios por hacer.", "success" if plan else "info")
         return redirect(url_for("mi.inicio"))
+    ayudas = perfil_sensorial.ayudas(paciente)
     return pagina("SesionPaciente", "Tu ejercicio", layout="paciente", scripts=SCRIPTS_RECORRIDO + ["js/paciente/esqueleto.js"],
-                  plan=_recorrido.plan_cliente(plan), frases=frases_guia.para_el_navegador(),
-                  voz=paciente.get("guia_por_voz", True) is not False)
+                  plan=_recorrido.plan_cliente(plan), frases=frases_guia.para_el_navegador(), voz=ayudas["voz"], ayudas=ayudas)
 
 
 @bp.route("/resumen", methods=["GET"])
