@@ -1,0 +1,21 @@
+/* Figuras de demostración de los ejercicios (front/src/componentes/FiguraEjercicio.vue). Colores solo desde tokens.css. */
+.fe { margin: 0 auto; max-width: 14rem; color: inherit; }
+.fe--pares { max-width: 30rem; }
+.fe--compacta { max-width: 5.5rem; }
+.fe--compacta.fe--pares { max-width: 9rem; }
+.fe__escenas { display: flex; gap: 0.5rem; justify-content: center; }
+.fe__svg { width: 100%; height: auto; display: block; }
+.fe__suelo { stroke: var(--gt-p-ink-200); stroke-width: 3; stroke-linecap: round; fill: none; }
+.fe__prop { stroke: var(--gt-p-ink-400); stroke-width: 5; stroke-linecap: round; fill: none; }
+.fe__escalon { fill: var(--gt-p-ink-100); stroke: var(--gt-p-ink-400); stroke-width: 2; }
+.fe__flecha { stroke: var(--gt-p-orange-500); stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; fill: none; }
+.fe__hueso { stroke: currentColor; stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; fill: none; }
+.fe__lejos { opacity: 0.4; }
+.fe__cabeza { stroke: currentColor; stroke-width: 5; fill: none; }
+.fe__nariz { stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; fill: none; }
+.fe__art { fill: var(--gt-p-blue-600); }
+.fe__numero { fill: var(--gt-p-ink-500); font: 700 18px sans-serif; }
+.fe__pie { display: flex; flex-direction: column; align-items: center; gap: 0.15rem; margin-top: 0.4rem; text-align: center; }
+.fe__rotulo { font-weight: 700; }
+.fe__vista { font-size: 0.85em; }
+.px .fe:not(.fe--pares) { max-width: 11rem; }

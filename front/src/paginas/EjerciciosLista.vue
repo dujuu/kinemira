@@ -4,6 +4,7 @@ import { computed } from "vue";
 import CampoForm from "../componentes/CampoForm.vue";
 import Chip from "../componentes/Chip.vue";
 import EncabezadoPagina from "../componentes/EncabezadoPagina.vue";
+import FiguraEjercicio from "../componentes/FiguraEjercicio.vue";
 import FormularioEjercicio from "../componentes/FormularioEjercicio.vue";
 import ModalConfirmar from "../componentes/ModalConfirmar.vue";
 import TablaDatos from "../componentes/TablaDatos.vue";
@@ -24,7 +25,7 @@ const props = defineProps({
 });
 
 const columnas = [
-  { clave: "nombre", etiqueta: "Nombre" }, { clave: "tipo", etiqueta: "Categoría" },
+  { clave: "nombre", etiqueta: "Nombre" }, { clave: "demo", etiqueta: "Demostración", ocultarBajo: "md" }, { clave: "tipo", etiqueta: "Categoría" },
   { clave: "dosis", etiqueta: "Dosis habitual", ocultarBajo: "xl" }, { clave: "camara", etiqueta: "Cámara", ocultarBajo: "xl" },
 ];
 const opcionesCategoria = computed(() => [{ valor: "", etiqueta: "Todas" }, ...props.opciones_categoria]);
@@ -68,7 +69,8 @@ const etiquetaCamara = (fila) => `Evaluable por cámara${props.calibrados.includ
         <p class="gt-text-muted">{{ ejercicios.length }} ejercicio{{ ejercicios.length === 1 ? "" : "s" }}{{ hay_filtros ? " que coinciden" : " en la biblioteca" }}</p>
         <TablaDatos :columnas="columnas" :filas="ejercicios" caption="Biblioteca de ejercicios" :vacio="vacio">
           <template #celda="{ fila, col }">
-            <strong v-if="col.clave === 'nombre'">{{ fila.nombre }}</strong>
+            <FiguraEjercicio v-if="col.clave === 'demo'" :tipo="fila.tipo_evaluacion" :nombre="fila.nombre" modo="pares" compacta />
+            <strong v-else-if="col.clave === 'nombre'">{{ fila.nombre }}</strong>
             <template v-else-if="col.clave === 'tipo'">{{ categorias[fila.tipo] || "Sin categoría" }}</template>
             <template v-else-if="col.clave === 'dosis'">
               <template v-if="fila.cantidad_base">{{ fila.cantidad_base }} {{ fila.unidad_dosis }}{{ fila.por_lado ? " por lado" : "" }}</template><template v-else>—</template>

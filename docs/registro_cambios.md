@@ -1275,3 +1275,11 @@ el cliente. Ahora la evaluación nace de un ejercicio de la rutina y el servidor
   a distancia se contaría «presencial». Si eso pasa en la práctica, el siguiente paso es que el kinesiólogo marque el acceso de la persona como «en el centro» (no está hecho). Tampoco se midió con
   datos reales de personas: solo los de demostración y de prueba.
 
+
+## [2026-11-25] Figuras de demostración de los 23 ejercicios de Otago
+- **Problema:** ningún ejercicio tenía una imagen que mostrara cómo se hace; solo había 4 videos genéricos de gimnasio.
+- **Cambio:** figuras de palitos en SVG, una por cada ejercicio que mide el motor (`front/src/lib/figuras.json` con las poses, `figura.js` con el motor de dibujo, `FiguraEjercicio.vue`, `app/static/css/figura.css`). Se mueven en bucle entre la pose de inicio y la de llegada; con «reducir movimiento» se muestran las dos poses quietas. Llevan silla, escalón o flecha de dirección cuando el ejercicio los pide, y se dibujan desde la misma vista (perfil o frente) que usa el motor de visión.
+- **Dónde se ve:** pantalla «presentando» de la persona mayor, miniaturas en la biblioteca de ejercicios y una tarjeta «Demostración» al editar un ejercicio.
+- **Arreglo de paso:** `recorrido.para_el_cliente` no enviaba `tipo_evaluacion` al navegador; ahora sí (la figura lo necesita y el ejecutor ya lo leía para el socket).
+- **Pruebas:** `tests/js/figura.test.js` (8: huesos de largo constante, pies sobre el suelo, todo dentro del lienzo, ancla del pie) y `tests/test_figuras_ejercicios.py` (3: cobertura de los 23 y vista igual a la del perfil). Suite: 1540 pasan; `-m vision`: 16 pasan. Probado en Chromium con una cámara simulada (video real): 16,9 fps reales, backend 27 ms, esqueleto dibujado.
+- **No se probó / límites:** las poses son ángulos razonables del movimiento, **no están validadas por el kinesiólogo** (como los umbrales de calibración). Los de pie sobre una pierna, giro de cabeza y retracción del cuello son los más esquemáticos. Los e2e de Chrome (`E2E=1`) no se corrieron: en este PC no está instalado Google Chrome.

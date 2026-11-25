@@ -138,7 +138,7 @@ def con_progreso(pasos, registros_de_hoy):
 def para_el_cliente(pasos, resumen, url_video, permite_saltar=False):
     """Plan que recibe el navegador (JSON): solo lo que necesita para conducir el recorrido."""
     campos = ("indice", "nombre", "tipo", "series", "lados", "cantidad", "unidad", "objetivo_camara", "descanso_seg",
-              "instrucciones", "dosis_texto", "apoyo_texto", "tobillera_kg", "usa_tobillera", "nivel", "estado", "id_item")
+              "instrucciones", "dosis_texto", "apoyo_texto", "tobillera_kg", "usa_tobillera", "nivel", "estado", "id_item", "tipo_evaluacion")
     return {
         "pasos": [{**{c: p[c] for c in campos}, "video": url_video(p["video"]) if p["video"] else None} for p in pasos],
         "extension_descanso_seg": EXTENSION_DESCANSO_SEG, "max_extensiones": MAX_EXTENSIONES,

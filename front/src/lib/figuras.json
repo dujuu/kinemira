@@ -1,0 +1,964 @@
+{
+ "ankle_pump": {
+  "vista": "perfil",
+  "silla": true,
+  "rotulos": [
+   "Pie en posición normal",
+   "Apunta el pie hacia abajo"
+  ],
+  "poses": [
+   {
+    "fija": 1,
+    "elev": 14,
+    "tronco": 0,
+    "cadera": [
+     90,
+     90
+    ],
+    "rodilla": [
+     90,
+     90
+    ],
+    "pie": [
+     0,
+     0
+    ],
+    "hombro": [
+     10,
+     10
+    ],
+    "codo": [
+     40,
+     40
+    ]
+   },
+   {
+    "fija": 1,
+    "elev": 14,
+    "tronco": 0,
+    "cadera": [
+     90,
+     90
+    ],
+    "rodilla": [
+     90,
+     90
+    ],
+    "pie": [
+     38,
+     0
+    ],
+    "hombro": [
+     10,
+     10
+    ],
+    "codo": [
+     40,
+     40
+    ]
+   }
+  ],
+  "flechas": []
+ },
+ "knee_flexion": {
+  "vista": "perfil",
+  "ancla": 1,
+  "rotulos": [
+   "De pie, rodilla recta",
+   "Lleva el talón hacia atrás"
+  ],
+  "poses": [
+   {
+    "hombro": [
+     30,
+     30
+    ],
+    "codo": [
+     20,
+     20
+    ]
+   },
+   {
+    "rodilla": [
+     100,
+     0
+    ],
+    "hombro": [
+     30,
+     30
+    ],
+    "codo": [
+     20,
+     20
+    ]
+   }
+  ],
+  "flechas": []
+ },
+ "heel_raise": {
+  "vista": "perfil",
+  "rotulos": [
+   "Pies planos",
+   "Sube sobre las puntas"
+  ],
+  "poses": [
+   {},
+   {
+    "pie": [
+     32,
+     32
+    ]
+   }
+  ],
+  "flechas": [
+   [
+    135,
+    215,
+    135,
+    190
+   ]
+  ]
+ },
+ "toe_raise": {
+  "vista": "perfil",
+  "rotulos": [
+   "Pies planos",
+   "Levanta las puntas"
+  ],
+  "poses": [
+   {},
+   {
+    "pie": [
+     -26,
+     -26
+    ]
+   }
+  ],
+  "flechas": [
+   [
+    145,
+    215,
+    145,
+    190
+   ]
+  ]
+ },
+ "knee_bend": {
+  "vista": "perfil",
+  "ancla": 0,
+  "rotulos": [
+   "De pie, derecho",
+   "Dobla las rodillas a medio camino"
+  ],
+  "poses": [
+   {},
+   {
+    "tronco": 12,
+    "cadera": [
+     30,
+     30
+    ],
+    "rodilla": [
+     30,
+     30
+    ],
+    "hombro": [
+     28,
+     28
+    ],
+    "codo": [
+     20,
+     20
+    ]
+   }
+  ],
+  "flechas": []
+ },
+ "hip_abduction": {
+  "vista": "frente",
+  "rotulos": [
+   "De pie, piernas juntas",
+   "Sube la pierna hacia el lado"
+  ],
+  "poses": [
+   {
+    "hombro": [
+     12,
+     12
+    ]
+   },
+   {
+    "cadera": [
+     26,
+     0
+    ],
+    "hombro": [
+     12,
+     12
+    ]
+   }
+  ],
+  "flechas": [
+   [
+    160,
+    205,
+    185,
+    195
+   ]
+  ]
+ },
+ "head_turn": {
+  "vista": "frente",
+  "rotulos": [
+   "Mira al frente",
+   "Gira la cabeza a un lado",
+   "Mira al frente",
+   "Gira hacia el otro lado"
+  ],
+  "poses": [
+   {
+    "giro": 0
+   },
+   {
+    "giro": 1
+   },
+   {
+    "giro": 0
+   },
+   {
+    "giro": -1
+   }
+  ],
+  "flechas": [
+   [
+    120,
+    28,
+    142,
+    28
+   ]
+  ]
+ },
+ "neck_retraction": {
+  "vista": "perfil",
+  "rotulos": [
+   "Cabeza al frente",
+   "Barbilla hacia atrás"
+  ],
+  "poses": [
+   {
+    "cabezaDx": 9
+   },
+   {
+    "cabezaDx": -3
+   }
+  ],
+  "flechas": [
+   [
+    132,
+    36,
+    112,
+    36
+   ]
+  ]
+ },
+ "back_extension": {
+  "vista": "perfil",
+  "rotulos": [
+   "De pie, manos en la cintura",
+   "Arquea la espalda hacia atrás"
+  ],
+  "poses": [
+   {
+    "hombro": [
+     -15,
+     -15
+    ],
+    "codo": [
+     120,
+     120
+    ]
+   },
+   {
+    "tronco": -12,
+    "cabeza": -6,
+    "cadera": [
+     -3,
+     -3
+    ],
+    "hombro": [
+     -15,
+     -15
+    ],
+    "codo": [
+     120,
+     120
+    ]
+   }
+  ],
+  "flechas": []
+ },
+ "trunk_rotation": {
+  "vista": "frente",
+  "rotulos": [
+   "De frente, manos en la cintura",
+   "Gira el tronco hacia un lado"
+  ],
+  "poses": [
+   {
+    "hombro": [
+     40,
+     40
+    ],
+    "codo": [
+     60,
+     60
+    ]
+   },
+   {
+    "hombro": [
+     40,
+     40
+    ],
+    "codo": [
+     60,
+     60
+    ],
+    "ancho": 0.55,
+    "giro": 0.8
+   }
+  ],
+  "flechas": []
+ },
+ "tandem_stand": {
+  "vista": "perfil",
+  "rotulos": [
+   "Pies juntos",
+   "Un pie justo delante del otro"
+  ],
+  "poses": [
+   {},
+   {
+    "cadera": [
+     7,
+     -7
+    ]
+   }
+  ],
+  "flechas": []
+ },
+ "one_leg_stand": {
+  "vista": "frente",
+  "rotulos": [
+   "De pie, sobre los dos pies",
+   "Levanta un pie del suelo"
+  ],
+  "poses": [
+   {
+    "hombro": [
+     14,
+     14
+    ]
+   },
+   {
+    "hombro": [
+     14,
+     14
+    ],
+    "flex": [
+     40,
+     0
+    ],
+    "rodilla": [
+     95,
+     0
+    ],
+    "cadera": [
+     4,
+     0
+    ]
+   }
+  ],
+  "flechas": [
+   [
+    165,
+    205,
+    165,
+    185
+   ]
+  ]
+ },
+ "side_walk": {
+  "vista": "frente",
+  "rotulos": [
+   "Pies juntos",
+   "Un paso hacia el lado"
+  ],
+  "poses": [
+   {
+    "hombro": [
+     12,
+     12
+    ]
+   },
+   {
+    "cadera": [
+     22,
+     0
+    ],
+    "hombro": [
+     12,
+     12
+    ]
+   }
+  ],
+  "flechas": [
+   [
+    125,
+    252,
+    170,
+    252
+   ]
+  ]
+ },
+ "walk_backward": {
+  "vista": "perfil",
+  "poses": [
+   {
+    "tronco": 0,
+    "cadera": [
+     20,
+     -16
+    ],
+    "rodilla": [
+     0,
+     12
+    ],
+    "pie": [
+     0,
+     0
+    ],
+    "hombro": [
+     -20,
+     22
+    ],
+    "codo": [
+     8,
+     18
+    ]
+   },
+   {
+    "tronco": 0,
+    "cadera": [
+     -16,
+     20
+    ],
+    "rodilla": [
+     12,
+     0
+    ],
+    "pie": [
+     0,
+     0
+    ],
+    "hombro": [
+     22,
+     -20
+    ],
+    "codo": [
+     18,
+     8
+    ]
+   }
+  ],
+  "rotulos": [
+   "Paso atrás con una pierna",
+   "Paso atrás con la otra"
+  ],
+  "flechas": [
+   [
+    130,
+    252,
+    70,
+    252
+   ]
+  ]
+ },
+ "tandem_walk": {
+  "vista": "perfil",
+  "poses": [
+   {
+    "tronco": 3,
+    "cadera": [
+     14,
+     -14
+    ],
+    "rodilla": [
+     0,
+     4
+    ],
+    "pie": [
+     0,
+     0
+    ]
+   },
+   {
+    "tronco": 3,
+    "cadera": [
+     -14,
+     14
+    ],
+    "rodilla": [
+     4,
+     0
+    ],
+    "pie": [
+     0,
+     0
+    ]
+   }
+  ],
+  "rotulos": [
+   "Un pie delante, talón con punta",
+   "Cambia de pie"
+  ],
+  "flechas": [
+   [
+    70,
+    252,
+    130,
+    252
+   ]
+  ]
+ },
+ "tandem_walk_backward": {
+  "vista": "perfil",
+  "poses": [
+   {
+    "tronco": 3,
+    "cadera": [
+     14,
+     -14
+    ],
+    "rodilla": [
+     0,
+     4
+    ],
+    "pie": [
+     0,
+     0
+    ]
+   },
+   {
+    "tronco": 3,
+    "cadera": [
+     -14,
+     14
+    ],
+    "rodilla": [
+     4,
+     0
+    ],
+    "pie": [
+     0,
+     0
+    ]
+   }
+  ],
+  "rotulos": [
+   "Un pie atrás, punta con talón",
+   "Cambia de pie"
+  ],
+  "flechas": [
+   [
+    130,
+    252,
+    70,
+    252
+   ]
+  ]
+ },
+ "heel_walk": {
+  "vista": "perfil",
+  "poses": [
+   {
+    "tronco": 3,
+    "cadera": [
+     22,
+     -18
+    ],
+    "rodilla": [
+     0,
+     6
+    ],
+    "pie": [
+     -28,
+     -8
+    ],
+    "hombro": [
+     -20,
+     22
+    ],
+    "codo": [
+     8,
+     18
+    ]
+   },
+   {
+    "tronco": 3,
+    "cadera": [
+     -18,
+     22
+    ],
+    "rodilla": [
+     6,
+     0
+    ],
+    "pie": [
+     -8,
+     -28
+    ],
+    "hombro": [
+     22,
+     -20
+    ],
+    "codo": [
+     18,
+     8
+    ]
+   }
+  ],
+  "rotulos": [
+   "Camina sobre los talones",
+   "Con las puntas arriba"
+  ],
+  "flechas": [
+   [
+    70,
+    252,
+    130,
+    252
+   ]
+  ]
+ },
+ "toe_walk": {
+  "vista": "perfil",
+  "poses": [
+   {
+    "tronco": 3,
+    "cadera": [
+     22,
+     -18
+    ],
+    "rodilla": [
+     0,
+     6
+    ],
+    "pie": [
+     34,
+     34
+    ],
+    "hombro": [
+     -20,
+     22
+    ],
+    "codo": [
+     8,
+     18
+    ]
+   },
+   {
+    "tronco": 3,
+    "cadera": [
+     -18,
+     22
+    ],
+    "rodilla": [
+     6,
+     0
+    ],
+    "pie": [
+     34,
+     34
+    ],
+    "hombro": [
+     22,
+     -20
+    ],
+    "codo": [
+     18,
+     8
+    ]
+   }
+  ],
+  "rotulos": [
+   "Camina sobre las puntas",
+   "Con los talones arriba"
+  ],
+  "flechas": [
+   [
+    70,
+    252,
+    130,
+    252
+   ]
+  ]
+ },
+ "figure_eight": {
+  "vista": "perfil",
+  "poses": [
+   {
+    "tronco": 3,
+    "cadera": [
+     26,
+     -20
+    ],
+    "rodilla": [
+     0,
+     12
+    ],
+    "pie": [
+     0,
+     0
+    ],
+    "hombro": [
+     -20,
+     22
+    ],
+    "codo": [
+     8,
+     18
+    ]
+   },
+   {
+    "tronco": 3,
+    "cadera": [
+     -20,
+     26
+    ],
+    "rodilla": [
+     12,
+     0
+    ],
+    "pie": [
+     0,
+     0
+    ],
+    "hombro": [
+     22,
+     -20
+    ],
+    "codo": [
+     18,
+     8
+    ]
+   }
+  ],
+  "rotulos": [
+   "Camina en un ocho",
+   "Un paso tras otro"
+  ],
+  "flechas": [],
+  "ocho": true
+ },
+ "stair_step": {
+  "vista": "perfil",
+  "ancla": 1,
+  "escalon": {
+   "x": 126,
+   "ancho": 60,
+   "alto": 28
+  },
+  "rotulos": [
+   "Frente al escalón",
+   "Sube un pie al escalón"
+  ],
+  "poses": [
+   {
+    "hombro": [
+     20,
+     20
+    ],
+    "codo": [
+     20,
+     20
+    ]
+   },
+   {
+    "tronco": 8,
+    "cadera": [
+     62,
+     0
+    ],
+    "rodilla": [
+     62,
+     0
+    ],
+    "hombro": [
+     20,
+     20
+    ],
+    "codo": [
+     20,
+     20
+    ]
+   }
+  ],
+  "flechas": []
+ },
+ "walking_plan": {
+  "vista": "perfil",
+  "poses": [
+   {
+    "tronco": 3,
+    "cadera": [
+     26,
+     -20
+    ],
+    "rodilla": [
+     0,
+     12
+    ],
+    "pie": [
+     0,
+     0
+    ],
+    "hombro": [
+     -20,
+     22
+    ],
+    "codo": [
+     8,
+     18
+    ]
+   },
+   {
+    "tronco": 3,
+    "cadera": [
+     -20,
+     26
+    ],
+    "rodilla": [
+     12,
+     0
+    ],
+    "pie": [
+     0,
+     0
+    ],
+    "hombro": [
+     22,
+     -20
+    ],
+    "codo": [
+     18,
+     8
+    ]
+   }
+  ],
+  "rotulos": [
+   "Camina a paso cómodo",
+   "Sin detenerte"
+  ],
+  "flechas": [
+   [
+    70,
+    252,
+    130,
+    252
+   ]
+  ]
+ },
+ "sit_to_stand": {
+  "vista": "perfil",
+  "silla": true,
+  "ancla": 0,
+  "rotulos": [
+   "Sentado, un poco inclinado",
+   "Párate derecho"
+  ],
+  "poses": [
+   {
+    "tronco": 24,
+    "cabeza": -10,
+    "cadera": [
+     90,
+     90
+    ],
+    "rodilla": [
+     90,
+     90
+    ],
+    "hombro": [
+     40,
+     40
+    ],
+    "codo": [
+     50,
+     50
+    ]
+   },
+   {
+    "hombro": [
+     5,
+     5
+    ],
+    "codo": [
+     10,
+     10
+    ]
+   }
+  ],
+  "flechas": []
+ },
+ "knee_extension": {
+  "vista": "perfil",
+  "silla": true,
+  "rotulos": [
+   "Sentado, rodilla doblada",
+   "Estira la rodilla"
+  ],
+  "poses": [
+   {
+    "fija": 1,
+    "tronco": 0,
+    "cadera": [
+     90,
+     90
+    ],
+    "rodilla": [
+     90,
+     90
+    ],
+    "hombro": [
+     10,
+     10
+    ],
+    "codo": [
+     40,
+     40
+    ]
+   },
+   {
+    "fija": 1,
+    "tronco": 0,
+    "cadera": [
+     90,
+     90
+    ],
+    "rodilla": [
+     0,
+     90
+    ],
+    "hombro": [
+     10,
+     10
+    ],
+    "codo": [
+     40,
+     40
+    ]
+   }
+  ],
+  "flechas": []
+ }
+}

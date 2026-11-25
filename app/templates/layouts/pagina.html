@@ -23,6 +23,7 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='css/components.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/diseno.css') }}">
     {% endif %}
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/figura.css') }}">
     {% for archivo in css %}<link rel="stylesheet" href="{{ url_for('static', filename=archivo) }}">{% endfor %}
 </head>
 <body class="{{ 'px' if layout == 'paciente' else '' }}">

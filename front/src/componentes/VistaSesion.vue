@@ -8,6 +8,7 @@
 -->
 <script setup>
 import { computed, nextTick, ref, shallowRef } from "vue";
+import FiguraEjercicio from "./FiguraEjercicio.vue";
 
 const props = defineProps({
   marca: { type: String, required: true },
@@ -143,6 +144,7 @@ defineExpose({
   <section data-pantalla="presentando" :hidden="pantalla !== 'presentando'">
     <h1 class="px-titulo" tabindex="-1" data-titulo data-campo="nombre">{{ paso ? paso.nombre : "" }}</h1>
     <p class="px-chip"><i class="fa-solid fa-rotate-right" aria-hidden="true"></i><span data-campo="dosis">{{ paso ? paso.dosis_texto : "" }}</span></p>
+    <FiguraEjercicio v-if="paso && paso.tipo_evaluacion" :tipo="paso.tipo_evaluacion" :nombre="paso.nombre" />
     <p class="px-texto px-suave" data-campo="detalles" :hidden="!detalles">{{ detalles }}</p>
     <p class="px-mensaje px-mensaje--aviso" data-campo="aviso" :hidden="!aviso">{{ aviso }}</p>
     <ol class="px-instrucciones" data-campo="instrucciones">

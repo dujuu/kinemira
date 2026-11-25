@@ -2,6 +2,7 @@
 <script setup>
 import { inject } from "vue";
 import EncabezadoPagina from "../componentes/EncabezadoPagina.vue";
+import FiguraEjercicio from "../componentes/FiguraEjercicio.vue";
 import FormularioEjercicio from "../componentes/FormularioEjercicio.vue";
 import { urlFor } from "../lib/rutas.js";
 
@@ -22,6 +23,11 @@ const pagina = inject("pagina");
   <div class="gt-container gt-container--narrow">
     <EncabezadoPagina titulo="Editar ejercicio" :descripcion="ejercicio.nombre"
                       :migas="[{ etiqueta: 'Inicio', url: urlFor('admin.inicio') }, { etiqueta: 'Ejercicios', url: urlFor('ejercicios.listar') }, { etiqueta: 'Editar ejercicio' }]" />
+    <div v-if="valores.tipoEvaluacion || ejercicio.tipo_evaluacion" class="gt-card mb-4" aria-labelledby="titulo-demostracion">
+      <h2 class="h5" id="titulo-demostracion">Demostración</h2>
+      <p class="gt-text-muted">Así se le muestra el ejercicio a la persona antes de empezar.</p>
+      <FiguraEjercicio :tipo="valores.tipoEvaluacion || ejercicio.tipo_evaluacion" :nombre="ejercicio.nombre" />
+    </div>
     <div class="gt-card">
       <FormularioEjercicio :accion="urlFor('ejercicios.editar', { id_ejercicio: ejercicio.id })" :valores="valores" :errores="errores"
                            :opciones_categoria="opciones_categoria" :opciones_unidad="opciones_unidad" :opciones_evaluacion="opciones_evaluacion"
