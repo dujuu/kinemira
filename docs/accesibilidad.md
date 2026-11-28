@@ -16,7 +16,7 @@ nivel AA porque el público es de baja visión y poca destreza:
 | Tamaño del texto base | **24 px** (1,5 rem sobre una base de 16 px) | Legible a distancia de brazo extendido (RFN-9) |
 | Dato más importante de la pantalla | en el mayor tamaño: 48 px el título, 112 px el contador | RFN-9 |
 | Tamaño de lo que se toca | **72 px** de alto (mínimo exigido en pruebas: 64 px) | WCAG 2.5.8 pide 24 px y 2.5.5 (AAA), 44 px |
-| Acciones visibles por pantalla | como máximo **dos acciones**, «Detener» incluida | RFN-9 |
+| Acciones visibles por pantalla | como máximo **dos acciones**, «Detener» incluida. En la ejecución, «Terminé», «Ver ejemplo» y «Seguir con el ejercicio» comparten **un solo botón** (cambia según el momento) para respetar ese máximo | RFN-9 |
 | Foco | visible en todo control, trazo de 6 px | WCAG 2.4.7 y 2.4.13 |
 | Vocabulario | sin términos técnicos ni códigos de error (token, servidor, 404, ángulo...) | RFN-6 |
 | Movimiento | se respeta `prefers-reduced-motion` | WCAG 2.3.3 |
