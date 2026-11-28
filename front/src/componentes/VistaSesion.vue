@@ -10,6 +10,7 @@
 import { computed, nextTick, ref, shallowRef } from "vue";
 import FiguraEjercicio from "./FiguraEjercicio.vue";
 import { tieneFigura } from "../lib/tiene_figura.js";
+import { accionSecundaria as papelDelBoton } from "../lib/accion_ejecucion.js";
 
 const props = defineProps({
   marca: { type: String, required: true },
@@ -48,6 +49,12 @@ let esqueleto = null;
 let tipoMedido = null;
 let faseVisible = null;
 let temporizadorRefuerzo = null;
+// Al pausar o seguir, la pantalla cambia de forma y los botones se mueven: con un doble toque (o un temblor) el segundo toque
+// podría caer sobre «Detener», que quedó justo debajo, y cortar la sesión sin querer. Por eso, durante un instante después de
+// cada cambio de pausa, los dos botones del ejercicio no hacen nada. La guarda va aquí y no en el ejecutor, que también
+// recibe las acciones del kinesiólogo.
+const ESPERA_TRAS_PAUSA_MS = 700;
+let quietoHasta = 0;
 
 const terminal = computed(() => vm.value.fase === "terminada" || vm.value.fase === "detenida");
 const pantalla = computed(() => (vm.value.fase === "inicial" ? "presentando" : vm.value.fase));
@@ -58,12 +65,7 @@ const tipo = computed(() => (paso.value ? (vm.value.sinCamara ? "declarado" : pa
 // La pausa se lee siempre del modelo (la máquina la quita sin avisar al detener, saltar o perder la cámara): nada se guarda aparte.
 const pausado = computed(() => vm.value.pausado === true);
 const hayFigura = computed(() => Boolean(paso.value) && tieneFigura(paso.value.tipo_evaluacion));
-const accionSecundaria = computed(() => {
-  if (pausado.value) return "reanudar";
-  if (tipo.value === "declarado") return "termine";
-  if ((tipo.value === "camara" || tipo.value === "tiempo") && hayFigura.value) return "ver-ejemplo";
-  return null;
-});
+const accionSecundaria = computed(() => papelDelBoton({ tipo: tipo.value, pausado: pausado.value, hayFigura: hayFigura.value }));
 const secundaria = computed(() => SECUNDARIA[accionSecundaria.value] || null);
 const detalles = computed(() => {
   const p = paso.value;
@@ -91,8 +93,24 @@ function render(nuevo) {
   tipoMedido = tipo.value === "camara" ? (paso.value && paso.value.tipo_evaluacion) : null;
   if (tipo.value !== "camara" && esqueleto) esqueleto.limpiar();
   enfocar(pantalla.value);
-  // Al pausar o seguir, el foco vuelve al título (que cambia de texto): quien usa lector de pantalla oye en qué quedó el ejercicio.
-  if (pausado.value !== estabaPausado && pantalla.value === "ejecutando") enfocarTitulo("ejecutando");
+  if (pausado.value !== estabaPausado) {
+    quietoHasta = performance.now() + ESPERA_TRAS_PAUSA_MS;
+    // Lo último que mostró la cámara antes de pausar no debe reaparecer al seguir (el trazo y el «Sigue así.» ya no valen).
+    if (pausado.value) {
+      estadoCamara.value = "";
+      estadoEscenario.value = "espera";
+      if (esqueleto) esqueleto.limpiar();
+    }
+    // La pantalla cambia de alto: se vuelve arriba para que el título y la figura queden a la vista.
+    if (typeof window !== "undefined") window.scrollTo(0, 0);
+    // Al pausar o seguir, el foco vuelve al título (que cambia de texto): quien usa lector de pantalla oye en qué quedó el ejercicio.
+    if (pantalla.value === "ejecutando") enfocarTitulo("ejecutando");
+  }
+}
+
+function accionEjecucion(nombre) {
+  if (performance.now() < quietoHasta) return;
+  emit("accion", nombre);
 }
 
 // Al cambiar de pantalla el foco va a su título: quien usa lector de pantalla oye de qué trata la nueva.
@@ -143,7 +161,7 @@ defineExpose({
 </script>
 
 <template>
-  <header class="px-cabecera">
+  <header class="px-cabecera" :class="{ 'px-cabecera--en-pausa': pausado }">
     <span class="px-marca"><span class="px-marca__sello" aria-hidden="true"></span>{{ props.marca }}</span>
     <p class="px-etiqueta-paso" data-campo="encabezado" aria-live="polite">{{ encabezado }}</p>
     <div class="px-puntos" data-campo="puntos" aria-hidden="true" :hidden="!hayPuntos">
@@ -168,7 +186,7 @@ defineExpose({
   <section data-pantalla="presentando" :hidden="pantalla !== 'presentando'">
     <h1 class="px-titulo" tabindex="-1" data-titulo data-campo="nombre">{{ paso ? paso.nombre : "" }}</h1>
     <p class="px-chip"><i class="fa-solid fa-rotate-right" aria-hidden="true"></i><span data-campo="dosis">{{ paso ? paso.dosis_texto : "" }}</span></p>
-    <FiguraEjercicio v-if="paso && paso.tipo_evaluacion" :tipo="paso.tipo_evaluacion" :nombre="paso.nombre" />
+    <FiguraEjercicio v-if="pantalla === 'presentando' && paso && paso.tipo_evaluacion" :tipo="paso.tipo_evaluacion" :nombre="paso.nombre" />
     <p class="px-texto px-suave" data-campo="detalles" :hidden="!detalles">{{ detalles }}</p>
     <p class="px-mensaje px-mensaje--aviso" data-campo="aviso" :hidden="!aviso">{{ aviso }}</p>
     <ol class="px-instrucciones" data-campo="instrucciones">
@@ -180,8 +198,8 @@ defineExpose({
     </div>
   </section>
 
-  <section data-pantalla="ejecutando" :hidden="pantalla !== 'ejecutando'">
-    <h1 class="px-visualmente-oculto" tabindex="-1" data-titulo>{{ pausado ? "Ejercicio en pausa" : "Haz el ejercicio" }}</h1>
+  <section data-pantalla="ejecutando" :class="{ 'px-en-pausa': pausado }" :hidden="pantalla !== 'ejecutando'">
+    <h1 :class="pausado ? 'px-grande px-centro' : 'px-visualmente-oculto'" tabindex="-1" data-titulo>{{ pausado ? "Ejercicio en pausa" : "Haz el ejercicio" }}</h1>
     <p class="px-chip px-chip--centro" data-campo="serie">{{ serie }}</p>
     <div data-bloque="camara" :hidden="tipo !== 'camara' || pausado">
       <div class="px-escenario" data-campo="escenario" :data-estado="estadoEscenario">
@@ -202,7 +220,7 @@ defineExpose({
       </div>
     </div>
     <div data-bloque="declarado" :hidden="tipo !== 'declarado'">
-      <FiguraEjercicio v-if="tipo === 'declarado' && hayFigura" :tipo="paso.tipo_evaluacion" :nombre="paso.nombre" />
+      <FiguraEjercicio v-if="pantalla === 'ejecutando' && tipo === 'declarado' && hayFigura" :tipo="paso.tipo_evaluacion" :nombre="paso.nombre" />
       <div class="px-marcador">
         <p class="px-titulo px-centro" data-campo="dosis-ejecucion">{{ paso ? paso.dosis_texto : "" }}</p>
         <p class="px-grande px-centro" data-campo="aviso-ejecucion">{{ aviso }}</p>
@@ -211,11 +229,10 @@ defineExpose({
     <!-- En pausa se ve la figura grande (la cámara queda conectada pero oculta: ya no hay nada que tapar). -->
     <div class="px-ejemplo" data-bloque="ejemplo" :hidden="!pausado">
       <FiguraEjercicio v-if="pausado && hayFigura" :tipo="paso.tipo_evaluacion" :nombre="paso.nombre" />
-      <p class="px-texto px-centro">El ejercicio está en pausa. Cuando quieras, sigue.</p>
     </div>
     <div class="px-acciones">
-      <button type="button" class="px-boton" :class="{ 'px-boton--secundario': accionSecundaria === 'ver-ejemplo' }" :data-accion="accionSecundaria" :hidden="!accionSecundaria" @click="emit('accion', accionSecundaria)"><i v-if="secundaria" class="fa-solid" :class="secundaria.icono" aria-hidden="true"></i>{{ secundaria ? secundaria.texto : "" }}</button>
-      <button type="button" class="px-boton px-boton--peligro" data-accion="detener" @click="emit('accion', 'detener')">Detener</button>
+      <button type="button" class="px-boton" :class="{ 'px-boton--secundario': accionSecundaria === 'ver-ejemplo' }" :data-accion="accionSecundaria" :hidden="!accionSecundaria" @click="accionEjecucion(accionSecundaria)"><i v-if="secundaria" class="fa-solid" :class="secundaria.icono" aria-hidden="true"></i>{{ secundaria ? secundaria.texto : "" }}</button>
+      <button type="button" class="px-boton px-boton--peligro" data-accion="detener" @click="accionEjecucion('detener')">Detener</button>
     </div>
   </section>
 

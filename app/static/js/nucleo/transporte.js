@@ -238,6 +238,9 @@
     /** Retoma el envío tras pausarEnvio(). Si aún se espera «sesion_lista», no sale nada: ese manejador arranca el envío. */
     reanudarEnvio() {
       this._pausaPersona = false;
+      // Algunos navegadores (Safari) detienen un <video> que estuvo oculto y no lo vuelven a poner en marcha: los cuadros
+      // quedarían congelados tras «Seguir» y no contaría nada, en silencio. Se le pide seguir por si acaso.
+      if (this.video && this.video.srcObject && this.video.paused && typeof this.video.play === "function") this.video.play().catch(() => {});
       if (!this._pausado && this.conectado) this._programar(0);
     }
 

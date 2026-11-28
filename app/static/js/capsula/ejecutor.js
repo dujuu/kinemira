@@ -9,6 +9,9 @@
  * La vista implementa: render(vm), alCuadro(datos) [opcional, datos tecnicos], error(texto), alTerminar(), alDetener() y, si
  * quiere, alIniciarSerie() / alCerrarSerie({logro, ultima}) para la guia (voz, correccion y refuerzo) y alPausar() /
  * alReanudar() para saber cuando el ejercicio en curso se pauso o siguio (p. ej. al mirar el ejemplo).
+ * Ojo: alReanudar() NO se llama cuando la pausa se va sola porque la maquina la limpia al detener, al saltar el ejercicio
+ * (saltar_paso) o al perder la camara (camara_no_disponible). Por eso la vista debe leer `vm.pausado` en cada render() y no
+ * llevar la cuenta de la pausa con alPausar()/alReanudar().
  */
 (function (raiz, fabrica) {
   if (typeof module === "object" && module.exports) {
@@ -162,8 +165,8 @@
         return this._camaraNoDisponible();
       }
       if (this._cerrado || this.estado.fase !== FASE.EJECUTANDO) return;
-      // Una pausa pedida mientras se abria la camara se respeta, y una pausa vieja (la maquina la quita sin avisar al
-      // saltar o detener) no deja congelada la serie nueva.
+      // Sobre todo: una pausa vencida (la maquina la limpio sin avisar al saltar el ejercicio o al detener, mientras el
+      // envio seguia en pausa) no deja congelada la serie nueva. Ademas, una pausa pedida mientras se abria la camara se respeta.
       this._sincronizarPausa();
       if (this.transporte.socket) this.transporte.iniciarSesion();
       else this.transporte.conectar();

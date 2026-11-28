@@ -36,10 +36,12 @@ const escenas = computed(() => {
   return [{ tr: dibujar(i, t), n: 0 }];
 });
 
-const rotulo = computed(() => {
+// Índice del rótulo que toca ahora. Se dibujan todos, uno encima del otro, y solo se ve el actual: así el pie de la figura
+// mide siempre lo que mide el rótulo más largo y los botones de debajo no saltan cada vez que cambia el texto.
+const rotuloActual = computed(() => {
   const f = figura.value;
-  if (!f || !f.rotulos) return "";
-  return f.rotulos[enBucle(f, ms.value).rotulo] || "";
+  if (!f || !f.rotulos) return -1;
+  return enBucle(f, ms.value).rotulo;
 });
 const vista = computed(() => (figura.value && figura.value.vista === "frente" ? "Se ve de frente" : "Se ve de lado"));
 const descripcion = computed(() => {
@@ -94,7 +96,9 @@ onBeforeUnmount(() => {
       </svg>
     </div>
     <figcaption v-if="!compacta" class="fe__pie" aria-hidden="true">
-      <span v-if="!pares" class="fe__rotulo">{{ rotulo }}</span>
+      <span v-if="!pares" class="fe__rotulos">
+        <span v-for="(t, n) in figura.rotulos || []" :key="n" class="fe__rotulo" :class="{ 'fe__rotulo--oculto': n !== rotuloActual }">{{ t }}</span>
+      </span>
       <span v-else class="fe__rotulo">{{ (figura.rotulos || []).slice(0, 2).map((t, n) => `${n + 1}. ${t}`).join("  ·  ") }}</span>
       <span class="fe__vista">{{ vista }}</span>
     </figcaption>

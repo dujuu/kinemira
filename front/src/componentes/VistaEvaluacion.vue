@@ -138,7 +138,7 @@ const anchoGauge = computed(() => `${props.ui.gauge}%`);
       vectorial y 3) <img> con el frame anotado del servidor, solo cuando el modo overlay está apagado (comparación en vivo).
     -->
     <div class="row g-3">
-      <div class="col-12" :class="{ 'col-xl-8': figuraEnVivo }">
+      <div class="col-12" :class="{ 'col-lg-8': figuraEnVivo }">
         <div id="escenarioVideo" class="escenario mx-auto">
           <video id="camaraLocal" autoplay playsinline muted class="escenario-capa" :hidden="!ui.modoOverlay"></video>
           <canvas id="canvasOverlay" class="escenario-capa" aria-hidden="true" :hidden="!ui.modoOverlay"></canvas>
@@ -170,7 +170,7 @@ const anchoGauge = computed(() => `${props.ui.gauge}%`);
         </div>
       </div>
       <!-- Demostración junto a la cámara: cambia sola con el selector, porque depende de `ui.tipo`. -->
-      <div v-if="figuraEnVivo" class="col-12 col-xl-4">
+      <div v-if="figuraEnVivo" class="col-12 col-lg-4">
         <section class="gt-card" aria-labelledby="titulo-demostracion-vivo">
           <h3 class="h5" id="titulo-demostracion-vivo">Demostración</h3>
           <FiguraEjercicio :tipo="ui.tipo" :nombre="tituloEjercicio" />
@@ -197,7 +197,7 @@ const anchoGauge = computed(() => `${props.ui.gauge}%`);
   </section>
 
   <section id="videoTutorial" class="gt-card" :hidden="ui.enVivo" aria-labelledby="titulo-tutorial">
-    <h2 class="h3" id="titulo-tutorial">Video tutorial</h2>
+    <h2 class="h3" id="titulo-tutorial">{{ hayFigura ? "Demostración" : "Video tutorial" }}</h2>
     <FiguraEjercicio v-if="hayFigura && !ui.enVivo" :tipo="ui.tipo" :nombre="tituloEjercicio" />
     <template v-else-if="!hayFigura">
       <video id="videoTutorialPlayer" ref="reproductor" controls class="video-tutorial" :src="videoTutorial || undefined" :hidden="!videoTutorial"></video>

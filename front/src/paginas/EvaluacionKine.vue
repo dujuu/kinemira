@@ -9,6 +9,7 @@ import EncabezadoPagina from "../componentes/EncabezadoPagina.vue";
 import VistaEvaluacion from "../componentes/VistaEvaluacion.vue";
 import { conectarEvaluacion } from "../conexiones/evaluacion.js";
 import { urlFor } from "../lib/rutas.js";
+import { tieneFigura } from "../lib/tiene_figura.js";
 
 const props = defineProps({
   contexto: { type: Object, default: null },
@@ -43,7 +44,7 @@ onMounted(() => {
     <EncabezadoPagina :titulo="contexto ? `Evaluar: ${contexto.ejercicio.nombre}` : 'Retroalimentación en tiempo real'"
                       :descripcion="contexto ? `Paciente: ${contexto.paciente.nombre_completo} · Rutina: ${contexto.rutina.titulo}.` : 'Cuenta las repeticiones y avisa cuando la postura no es la correcta, usando solo la cámara.'"
                       :migas="migas">
-      <button class="btn btn-primary" type="button" id="toggleButton" @click="ui.enVivo = !ui.enVivo">{{ ui.enVivo ? "Ver video tutorial" : "Ver retroalimentación en vivo" }}</button>
+      <button class="btn btn-primary" type="button" id="toggleButton" @click="ui.enVivo = !ui.enVivo">{{ ui.enVivo ? (tieneFigura(ui.tipo) ? "Ver demostración" : "Ver video tutorial") : "Ver retroalimentación en vivo" }}</button>
     </EncabezadoPagina>
     <p v-if="!contexto" class="gt-text-muted" role="note">Modo libre: sirve para probar la cámara, pero no se asocia a ningún paciente ni se guarda.
       Para evaluar a un paciente, abre el ejercicio desde su rutina.</p>

@@ -38,6 +38,7 @@ body.px {
   margin: 0 auto;
   padding: 1.25rem 1.25rem 3rem;
   min-height: 100vh;
+  min-height: 100svh; /* svh y no dvh: el alto no cambia cuando la barra del navegador aparece o se esconde */
   display: flex;
   flex-direction: column;
   gap: 1.5rem;

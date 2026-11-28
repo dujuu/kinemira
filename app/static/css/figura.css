@@ -17,7 +17,33 @@
 .fe__numero { fill: var(--gt-p-ink-500); font: 700 18px sans-serif; }
 .fe__pie { display: flex; flex-direction: column; align-items: center; gap: 0.15rem; margin-top: 0.4rem; text-align: center; }
 .fe__rotulo { font-weight: 700; }
+/* Todos los rótulos ocupan la misma celda y solo se ve el actual: el pie mide lo del más largo y no salta al cambiar. */
+.fe__rotulos { display: grid; }
+.fe__rotulos > * { grid-area: 1 / 1; }
+.fe__rotulo--oculto { visibility: hidden; }
 .fe__vista { font-size: 0.85em; }
 .px .fe:not(.fe--pares) { max-width: 11rem; }
+
+/* ---- la figura dentro de la pantalla del ejercicio (pausa con «Ver ejemplo» y paso declarado) ---- */
+/* Columna centrada: la figura y lo que la acompaña, en orden y con aire. ([hidden] sigue ganando: paciente-app.css lo fuerza.) */
+.px .px-ejemplo, .px [data-bloque="declarado"] { display: flex; flex-direction: column; align-items: center; gap: 1rem; }
 /* En pausa la figura se ve más grande: la pantalla del teléfono es chica y ya no hay cámara que tapar. */
 .px .px-ejemplo .fe:not(.fe--pares) { max-width: min(20rem, 80vw); }
+/* El dibujo nunca pide más alto del que queda tras la cabecera, el título, el pie y los dos botones (--px-reserva-figura), para
+   que «Seguir» y «Detener» se vean sin desplazarse. Se usa svh (el alto con la barra del navegador a la vista) y no dvh: dvh
+   cambia cuando la barra aparece o se esconde, y la figura cambiaría de tamaño moviendo los botones bajo el dedo. La línea en vh
+   es el respaldo para navegadores sin svh. */
+.px .px-ejemplo .fe__svg, .px [data-bloque="declarado"] .fe__svg {
+  max-height: max(7rem, calc(100vh - var(--px-reserva-figura, 39rem)));
+  max-height: max(7rem, calc(100svh - var(--px-reserva-figura, 39rem)));
+}
+/* Reservas medidas a 390×844 (ver docs/registro_cambios.md). El paso declarado suma la tarjeta con la dosis bajo la figura. */
+.px [data-bloque="declarado"] { --px-reserva-figura: 40rem; }
+/* Con texto grande todo lo demás ocupa más: la figura cede más alto. */
+.px-sesion[data-texto-grande] { --px-reserva-figura: 47rem; }
+.px-sesion[data-texto-grande] [data-bloque="declarado"] { --px-reserva-figura: 50rem; }
+/* En pausa los puntos de avance se esconden: en pantallas bajas ese alto es para la figura (el número sigue escrito arriba). */
+.px-cabecera--en-pausa .px-puntos { display: none; }
+/* Red de seguridad solo en pausa (pantallas muy bajas, teléfono en horizontal, texto grande): los dos botones quedan pegados
+   abajo, sobre el fondo de la página. Mientras se hace el ejercicio no: ahí los botones no deben tapar la cámara. */
+.px-en-pausa .px-acciones { position: sticky; bottom: 0; background: var(--px-fondo); padding-block: 0.75rem; z-index: 1; }
