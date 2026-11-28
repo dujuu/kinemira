@@ -181,6 +181,21 @@ historial de sesiones por día y las observaciones.
 La opción **«Tiempo real»** del menú abre la evaluación de un ejercicio con la cámara, con retroalimentación inmediata, para probar el
 motor de visión o corregir a un paciente en la consulta.
 
+- **Solo probar.** Con **«Paciente (opcional)»** en **«Ninguno (solo probar la cámara)»**, que es como abre la pantalla, la evaluación no se
+  asocia a nadie y **no se guarda nada**.
+- **Evaluar a un paciente en la consulta.** Elija al paciente en **«Paciente (opcional)»** (aparecen solo sus pacientes activos, por orden
+  alfabético). La pantalla avisa **«Se guardará en la ficha de …»**. Elija el movimiento, pulse **«Iniciar»** y, al **«Detener»**, el
+  resultado queda en el **Historial** de ese paciente como **«Presencial»**, igual que una evaluación hecha desde su rutina. Si el paciente
+  autorizó el video, también se graba (la pantalla muestra «Se está grabando este ejercicio»).
+- **El movimiento tiene que estar en la biblioteca.** El sistema usa el ejercicio de la biblioteca que tiene asociado ese movimiento. Si no
+  hay ninguno, la pantalla dice **«Ese movimiento aún no está en la biblioteca de ejercicios»** y no arranca; un administrador puede asociarlo
+  en **Ejercicios**. «Solo articulaciones (depuración)» no se puede guardar a un paciente.
+- **No cuenta para el plan del día.** Una sesión presencial no es una serie de la cápsula de hoy: no marca ejercicios como hechos en el plan
+  de la persona mayor. Sí aparece en su historial y en su actividad (días «presencial» del panel).
+- **Si se corta la conexión.** Lo hecho hasta ese momento queda guardado una sola vez; al reconectar, la cuenta empieza de nuevo y, si hay más
+  repeticiones, quedan como otra sesión del mismo paciente.
+- Cada vez que se prepara una sesión para un paciente queda anotado en la auditoría (también los intentos rechazados).
+
 ## 10. Si algo no funciona
 
 | Situación | Qué hacer |

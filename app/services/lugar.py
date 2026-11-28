@@ -7,6 +7,7 @@ Sirve para ver si una persona solo entrena cuando viene al centro («cuando lleg
 * ``supervisado`` (el kinesiólogo la acompaña en la sesión supervisada)  →  **presencial**
 * ``rutina`` (el kinesiólogo evalúa un ejercicio con la cámara) y lo anterior a las cápsulas, que no traía ``modo`` y siempre lo
   hacía el kinesiólogo desde su pantalla  →  **presencial**
+* ``presencial`` (el kinesiólogo mide a un paciente en la pantalla de tiempo real, sin rutina ni cápsula)  →  **presencial**
 
 SUPUESTO QUE HAY QUE DECIR: «en casa» es «sola, desde su propia pantalla». Una persona que usa una pantalla del centro SIN el
 kinesiólogo también cuenta como «en casa». Si eso pasa en la práctica, el siguiente paso es que el kinesiólogo marque el acceso como

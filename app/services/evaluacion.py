@@ -9,6 +9,7 @@ paciente pertenece el resultado que guardará (HU-04).
 from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
 
 SAL = "evaluacion-camara"
+MODO_PRESENCIAL = "presencial"   # ``Registros.modo`` de la evaluacion en vivo que el kinesiologo asigna a un paciente (sin rutina ni capsula)
 VIGENCIA_SEGUNDOS = 6 * 3600   # una sesion de evaluacion no dura horas; esto cubre una jornada corta
 CLAVES = ("usuario", "paciente", "ejercicio", "tipo")      # las que todo token trae
 # Solo las sesiones de una capsula (HU-15 / HU-17) agregan estas: de que capsula y asignacion viene la serie, cual,

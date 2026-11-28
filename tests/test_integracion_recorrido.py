@@ -57,7 +57,7 @@ def test_modo_medicion_y_serie_solo_admiten_valores_validos(escenario, campo, va
     assert r.status_code == 400 and "23514" in r.text
 
 
-@pytest.mark.parametrize("modo", ["rutina", "autoguiado", "supervisado"])
+@pytest.mark.parametrize("modo", ["rutina", "autoguiado", "supervisado", "presencial"])      # «presencial»: migración 20261128110000
 @pytest.mark.parametrize("medicion", ["camara", "tiempo", "declarada"])
 def test_todas_las_combinaciones_validas_se_guardan(escenario, modo, medicion):
     assert registro(escenario, modo=modo, medicion=medicion, serie=2).status_code == 201

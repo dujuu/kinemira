@@ -9,19 +9,26 @@
  */
 import { crearOverlay } from "../lib/overlay.js";
 import { grabacionDelNavegador } from "../lib/grabacion.js";
+import { pacienteElegido, pedirSesionAsignada } from "../lib/evaluacion_presencial.js";
 
 const CLAVE_VOZ = "kinemira.guia_por_voz";
 
 /**
  * @param {object} ui  estado reactivo de la pantalla (lo crea la página)
  * @param {string|null} tokenEvaluacion  sesión ligada a una rutina: el servidor fija el ejercicio y firma un token; sin él es el modo libre
+ * @param {object[]} pacientes  los pacientes activos del kinesiólogo (`{id_paciente, nombre_completo}`): con uno elegido en `ui.pacienteId`, el modo
+ *        libre deja de serlo y al pulsar «Iniciar» se pide al servidor la sesión de ESE paciente (queda guardada como «presencial»)
  * @param {object} frases  frases de la guía
+ * @param {string} urlSesion  de dónde se pide esa sesión asignada (POST JSON)
  * @param {string} urlGrabacion  a dónde se sube el video del ejercicio (solo se graba una sesión ligada a un paciente que lo autorizó)
- * @param {string} csrf  token CSRF de la pantalla, para la subida
+ * @param {string} csrf  token CSRF de la pantalla, para la subida y para pedir la sesión
  */
-export function conectarEvaluacion({ ui, tokenEvaluacion, frases, urlGrabacion, csrf }) {
+export function conectarEvaluacion({ ui, tokenEvaluacion, pacientes = [], frases, urlSesion, urlGrabacion, csrf }) {
   const K = window.Kinemira;
-  const tipoFijo = Boolean(tokenEvaluacion);
+  // El token de la sesión en curso: el de la rutina (fijo) o el que el servidor firma al pulsar «Iniciar» con un paciente elegido. Sin token
+  // es el modo libre y el servidor no guarda nada.
+  let token = tokenEvaluacion || null;
+  let iniciando = false;              // `iniciar` espera al servidor y a la cámara: un segundo clic no puede arrancar otra sesión
 
   const video = document.getElementById("camaraLocal");
   const canvasEntrada = document.getElementById("canvasEntrada");
@@ -110,11 +117,37 @@ export function conectarEvaluacion({ ui, tokenEvaluacion, frases, urlGrabacion, 
   }
 
   async function iniciar() {
+    if (iniciando) return;
+    iniciando = true;
+    try {
+      await arrancar();
+    } finally {
+      iniciando = false;
+    }
+  }
+
+  async function arrancar() {
     // Guarda de reentrada: `iniciar` es asíncrona (espera el permiso de cámara), así que sin esto un doble clic —o un clic
     // mientras el navegador todavía pide permiso— abriría dos streams y dos sockets.
     if (transporte.stream || transporte.socket) return;
     ui.iniciarDeshabilitado = true;
     deteniendo = false;
+
+    // Con un paciente elegido, el servidor firma la sesión de ESE paciente con el movimiento de ahora (y decide qué ejercicio de la biblioteca es).
+    // Si no la da, no se arranca: seguir como modo libre haría creer que el resultado queda en su ficha, y no se guardaría nada.
+    if (!tokenEvaluacion) {
+      token = null;
+      const paciente = pacienteElegido(pacientes, ui.pacienteId);
+      if (paciente) {
+        try {
+          ({ token } = await pedirSesionAsignada({ fetch: window.fetch.bind(window), url: urlSesion, csrf, idPaciente: paciente.id_paciente, tipo: ui.tipo }));
+        } catch (err) {
+          ui.estadoTexto = err.message;
+          ui.iniciarDeshabilitado = false;
+          return;
+        }
+      }
+    }
 
     // Estado limpio en cada arranque (arregla «detener e iniciar deja la imagen congelada»).
     marcasTiempoFrames = [];
@@ -210,11 +243,11 @@ export function conectarEvaluacion({ ui, tokenEvaluacion, frases, urlGrabacion, 
   const transporte = new K.Transporte({
     video,
     canvas: canvasEntrada,
-    // El modo libre no tiene paciente y el servidor no le da ticket: ni siquiera se arma el grabador. Con paciente, la grabación es
-    // por cuenta del transporte y nunca toca los cuadros que van al análisis.
-    grabacion: tokenEvaluacion ? grabacionDelNavegador(urlGrabacion, csrf) : null,
+    // Solo se graba si el servidor da un ticket al iniciar la sesión, y solo lo da con un token de un paciente que autorizó el video: el modo
+    // libre (sin paciente, sin token) nunca lo recibe. La grabación es por cuenta del transporte y nunca toca los cuadros que van al análisis.
+    grabacion: grabacionDelNavegador(urlGrabacion, csrf),
     payloadIniciar: () => ({
-      token: tokenEvaluacion || undefined,
+      token: token || undefined,
       tipo_ejercicio: ui.tipo,
       usar_filtro: ui.filtro,
       modo_overlay: modoOverlayActivo,
@@ -310,7 +343,7 @@ export function conectarEvaluacion({ ui, tokenEvaluacion, frases, urlGrabacion, 
   // (máx. 2 s; si no llega, la desconexión lo guarda igual).
   async function detener() {
     if (deteniendo) return;
-    if (tokenEvaluacion && transporte.conectado) {
+    if (token && transporte.conectado) {
       deteniendo = true;
       const { error, respuesta } = await transporte.finalizarSesion();
       cerrarLocal();

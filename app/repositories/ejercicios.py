@@ -31,6 +31,12 @@ class EjerciciosMixin:
             return None
         return _primera(self._tabla("Ejercicios").select("*").eq("id", id).limit(1).execute())
 
+    def get_ejercicio_de_movimiento(self, tipo_evaluacion):
+        """El ejercicio de la biblioteca que la camara mide como ``tipo_evaluacion`` (el de menor id si hay varios); None si ninguno."""
+        if not tipo_evaluacion:
+            return None
+        return _primera(self._tabla("Ejercicios").select("*").eq("tipo_evaluacion", tipo_evaluacion).order("id").limit(1).execute())
+
     def crear_ejercicio(self, datos):
         fila = _solo_permitidos(datos, CAMPOS_EJERCICIO)
         return _primera(self._tabla("Ejercicios").insert(fila).execute())

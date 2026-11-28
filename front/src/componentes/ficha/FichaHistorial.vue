@@ -20,7 +20,7 @@ const columnas = computed(() => (props.historial && props.historial.filas.some((
 const LUGAR = { casa: { texto: "En casa", icono: "fa-solid fa-house" }, presencial: { texto: "Presencial", icono: "fa-solid fa-user-doctor" } };
 const vacio = {
   icono: "fa-solid fa-clock-rotate-left", titulo: "Aún no hay evaluaciones con cámara", nivel: 3,
-  texto: "Cuando evalúes un ejercicio de una rutina con la cámara, el resultado quedará guardado aquí.",
+  texto: "Cuando evalúes a este paciente con la cámara (desde una rutina, o en «Tiempo real» eligiendo su nombre), el resultado quedará guardado aquí.",
   accion: { etiqueta: "Ir a las rutinas", url: urlFor("pacientes.ficha", { id_paciente: props.id_paciente, pestana: "rutinas" }) },
 };
 </script>

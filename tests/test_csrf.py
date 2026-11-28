@@ -77,6 +77,7 @@ CASOS = [
     ("capsulas.duplicar", {"id_capsula": 1}, "kinea", {}),
     ("capsulas.eliminar", {"id_capsula": 1}, "kinea", {}),
     ("vision.camara", {}, "kinea", {}),
+    ("vision.sesion_asignada", {}, "kinea", {"id_paciente": "1", "tipo": "squat"}),
     ("grabaciones.subir", {}, "kinea", {"ticket": "x", "duracion": "10"}),
 ]
 

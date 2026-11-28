@@ -11,6 +11,7 @@ from tests.test_panel import HOY, estado, paciente, reg
     ("autoguiado", "casa"),            # la persona la hizo sola, desde su pantalla
     ("supervisado", "presencial"),     # el kinesiologo la acompañó
     ("rutina", "presencial"),          # el kinesiologo evaluó un ejercicio con la camara
+    ("presencial", "presencial"),      # el kinesiologo midió al paciente en la pantalla de tiempo real
     (None, "presencial"),              # lo anterior a las capsulas no traia modo y siempre lo hacia el kinesiologo
     ("otro", "presencial"),            # un valor desconocido nunca se cuenta como «en casa»: la duda no infla lo que hizo sola
 ])

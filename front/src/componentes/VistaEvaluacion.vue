@@ -16,6 +16,7 @@ const props = defineProps({
   ui: { type: Object, required: true },
   tipoFijo: { type: Boolean, default: false },
   nombreFijo: { type: String, default: "" },
+  pacientes: { type: Array, default: () => [] },     // si hay, se ofrece «Paciente (opcional)»: asigna la evaluación en vivo a la ficha de uno
   videos: { type: Object, default: () => ({}) },
 });
 const emit = defineEmits(["iniciar", "detener", "detectar-camaras", "cambio-filtro", "cambio-voz", "pantalla-completa"]);
@@ -65,7 +66,8 @@ const videoTutorial = computed(() => props.videos[props.ui.tipo] || "");
 const reproductor = ref(null);
 watch(videoTutorial, (src) => { if (!src && reproductor.value) reproductor.value.pause(); });
 
-const bloqueado = computed(() => props.ui.activa);
+// Los selectores no cambian mientras corre la sesión ni mientras arranca: el token (con paciente) se pidió con el movimiento y el paciente de ese momento.
+const bloqueado = computed(() => props.ui.activa || props.ui.iniciarDeshabilitado);
 const anchoGauge = computed(() => `${props.ui.gauge}%`);
 </script>
 
@@ -101,6 +103,16 @@ const anchoGauge = computed(() => `${props.ui.gauge}%`);
             <i class="fa-solid fa-rotate" aria-hidden="true"></i> Detectar cámaras
           </button>
         </div>
+      </div>
+    </div>
+    <!-- Sin paciente (lo que siempre hubo) la evaluación solo prueba la cámara; con uno, se guarda en su ficha. Se fija al pulsar «Iniciar». -->
+    <div v-if="pacientes.length" class="row g-3 mt-0">
+      <div class="col-12 col-md-5">
+        <label class="gt-field__label" for="selectorPaciente">Paciente (opcional)</label>
+        <select id="selectorPaciente" class="form-select form-select-lg" v-model="ui.pacienteId" :disabled="bloqueado">
+          <option value="">Ninguno (solo probar la cámara)</option>
+          <option v-for="p in pacientes" :key="p.id_paciente" :value="p.id_paciente">{{ p.nombre_completo }}</option>
+        </select>
       </div>
     </div>
     <!--

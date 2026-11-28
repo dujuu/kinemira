@@ -22,6 +22,9 @@ log = logging.getLogger("auditoria")
 BLUEPRINTS_AUDITADOS = frozenset(
     {"auth", "perfil", "usuarios", "pacientes", "panel", "sesiones", "rutinas", "capsulas", "programa", "seguimiento", "ingreso", "mi", "ejercicios", "auditoria", "grabaciones"}
 )
+# Rutas sueltas de un blueprint que NO se audita entero: ``vision`` es el modo libre del profesional (abrir la pantalla no toca a ningun
+# paciente y una prueba de ``test_auditoria`` lo exige), pero asignar la evaluacion en vivo a un paciente si: queda con el paciente.
+ENDPOINTS_AUDITADOS = frozenset({"vision.sesion_asignada"})
 _METODOS_IGNORADOS = frozenset({"HEAD", "OPTIONS"})
 _MAX_USERNAME, _MAX_AGENTE = 100, 200
 
@@ -71,6 +74,7 @@ ETIQUETAS = {
     "rutinas.mover_ejercicio": "Reordenar ejercicios de una rutina",
     "rutinas.evaluar": "Abrir la evaluación con cámara de un ejercicio",
     "evaluacion.guardada": "Guardar el resultado de una evaluación con cámara",
+    "vision.sesion_asignada": "Preparar una evaluación en vivo a nombre de un paciente",
     "rutinas.seleccionar_ejercicio": "Ver rutina y ejercicios",
     "usuarios.listar": "Lista de usuarios",
     "usuarios.nuevo": "Crear usuario",
@@ -121,7 +125,7 @@ def registrar_cambio(accion, id_paciente):
 
 
 def _auditable():
-    if request.method in _METODOS_IGNORADOS or request.blueprint not in BLUEPRINTS_AUDITADOS:
+    if request.method in _METODOS_IGNORADOS or (request.blueprint not in BLUEPRINTS_AUDITADOS and request.endpoint not in ENDPOINTS_AUDITADOS):
         return False
     # Entrar a la pantalla de login no es un acceso; sí lo es intentar ingresar.
     return not (request.endpoint == "auth.login" and request.method == "GET")
