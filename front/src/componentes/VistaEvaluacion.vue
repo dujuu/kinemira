@@ -9,6 +9,8 @@
 -->
 <script setup>
 import { computed, ref, watch } from "vue";
+import FiguraEjercicio from "./FiguraEjercicio.vue";
+import { tieneFigura } from "../lib/tiene_figura.js";
 
 const props = defineProps({
   ui: { type: Object, required: true },
@@ -54,6 +56,10 @@ const OTAGO = ["ankle_pump", "knee_flexion", "heel_raise", "toe_raise", "knee_be
   "head_turn", "neck_retraction", "back_extension", "trunk_rotation", "tandem_stand", "one_leg_stand", "side_walk", "walk_backward", "tandem_walk", "tandem_walk_backward", "heel_walk", "toe_walk", "figure_eight", "stair_step", "walking_plan"];
 
 const tituloEjercicio = computed(() => NOMBRES_EJERCICIO[props.ui.tipo] || "");
+// La figura reemplaza al video: con figura se muestra la figura; sin figura pero con video, el video; sin ninguno, el aviso.
+// Se monta solo donde se ve (tutorial o evaluación en vivo, nunca las dos a la vez): anima en cada cuadro aunque su contenedor esté `hidden`.
+const hayFigura = computed(() => tieneFigura(props.ui.tipo));
+const figuraEnVivo = computed(() => hayFigura.value && props.ui.enVivo);
 // sit_to_stand y los de Otago no tienen video propio: se avisa en vez de mostrar uno equivocado o roto.
 const videoTutorial = computed(() => props.videos[props.ui.tipo] || "");
 const reproductor = ref(null);
@@ -131,34 +137,45 @@ const anchoGauge = computed(() => `${props.ui.gauge}%`);
       Escenario: tres capas del mismo tamaño. 1) <video> de la cámara local (fps nativos), 2) <canvas> con el esqueleto
       vectorial y 3) <img> con el frame anotado del servidor, solo cuando el modo overlay está apagado (comparación en vivo).
     -->
-    <div id="escenarioVideo" class="escenario mx-auto">
-      <video id="camaraLocal" autoplay playsinline muted class="escenario-capa" :hidden="!ui.modoOverlay"></video>
-      <canvas id="canvasOverlay" class="escenario-capa" aria-hidden="true" :hidden="!ui.modoOverlay"></canvas>
-      <img id="imagenProcesada" class="escenario-capa" alt="Imagen de la cámara con el esqueleto dibujado" :hidden="ui.modoOverlay">
+    <div class="row g-3">
+      <div class="col-12" :class="{ 'col-xl-8': figuraEnVivo }">
+        <div id="escenarioVideo" class="escenario mx-auto">
+          <video id="camaraLocal" autoplay playsinline muted class="escenario-capa" :hidden="!ui.modoOverlay"></video>
+          <canvas id="canvasOverlay" class="escenario-capa" aria-hidden="true" :hidden="!ui.modoOverlay"></canvas>
+          <img id="imagenProcesada" class="escenario-capa" alt="Imagen de la cámara con el esqueleto dibujado" :hidden="ui.modoOverlay">
 
-      <div class="hud hud-arriba">
-        <div class="marcador" id="marcador" role="group" :aria-label="UNIDAD_LARGA[ui.unidadCuenta] || 'Repeticiones'">
-          <span class="marcador-num" id="contadorTexto">{{ ui.contador }}</span>
-          <span class="marcador-lbl">{{ UNIDAD_CORTA[ui.unidadCuenta] || "reps" }}</span>
+          <div class="hud hud-arriba">
+            <div class="marcador" id="marcador" role="group" :aria-label="UNIDAD_LARGA[ui.unidadCuenta] || 'Repeticiones'">
+              <span class="marcador-num" id="contadorTexto">{{ ui.contador }}</span>
+              <span class="marcador-lbl">{{ UNIDAD_CORTA[ui.unidadCuenta] || "reps" }}</span>
+            </div>
+            <!-- Semáforo de la máquina de estados: gris detenido, rojo sin persona, amarillo validando postura, verde contando. -->
+            <div class="estado-pill">
+              <span :class="['semaforo', ui.semaforo]" id="semaforoEstado" aria-hidden="true"></span>
+              <span id="estadoTexto" role="status" aria-live="polite">{{ ui.estadoTexto }}</span>
+            </div>
+            <button id="botonPantallaCompleta" class="btn btn-sm btn-light" type="button"
+                    title="Pantalla completa (modo paciente)" aria-label="Pantalla completa (modo paciente)" @click="emit('pantalla-completa')">
+              <i class="fa-solid fa-expand" aria-hidden="true"></i>
+            </button>
+          </div>
+
+          <div class="hud hud-abajo">
+            <div class="gauge-txt">Ángulo <strong id="anguloTexto">{{ ui.angulo }}</strong>°</div>
+            <div class="gauge" aria-hidden="true"><div class="gauge-barra" id="gaugeAngulo" :style="{ width: anchoGauge }"></div></div>
+          </div>
+
+          <!-- Destello verde al completar una repetición (refuerzo positivo). -->
+          <div class="flash-rep" id="flashRep" aria-hidden="true"></div>
         </div>
-        <!-- Semáforo de la máquina de estados: gris detenido, rojo sin persona, amarillo validando postura, verde contando. -->
-        <div class="estado-pill">
-          <span :class="['semaforo', ui.semaforo]" id="semaforoEstado" aria-hidden="true"></span>
-          <span id="estadoTexto" role="status" aria-live="polite">{{ ui.estadoTexto }}</span>
-        </div>
-        <button id="botonPantallaCompleta" class="btn btn-sm btn-light" type="button"
-                title="Pantalla completa (modo paciente)" aria-label="Pantalla completa (modo paciente)" @click="emit('pantalla-completa')">
-          <i class="fa-solid fa-expand" aria-hidden="true"></i>
-        </button>
       </div>
-
-      <div class="hud hud-abajo">
-        <div class="gauge-txt">Ángulo <strong id="anguloTexto">{{ ui.angulo }}</strong>°</div>
-        <div class="gauge" aria-hidden="true"><div class="gauge-barra" id="gaugeAngulo" :style="{ width: anchoGauge }"></div></div>
+      <!-- Demostración junto a la cámara: cambia sola con el selector, porque depende de `ui.tipo`. -->
+      <div v-if="figuraEnVivo" class="col-12 col-xl-4">
+        <section class="gt-card" aria-labelledby="titulo-demostracion-vivo">
+          <h3 class="h5" id="titulo-demostracion-vivo">Demostración</h3>
+          <FiguraEjercicio :tipo="ui.tipo" :nombre="tituloEjercicio" />
+        </section>
       </div>
-
-      <!-- Destello verde al completar una repetición (refuerzo positivo). -->
-      <div class="flash-rep" id="flashRep" aria-hidden="true"></div>
     </div>
 
     <div class="gt-actions-row justify-content-center my-3">
@@ -181,9 +198,12 @@ const anchoGauge = computed(() => `${props.ui.gauge}%`);
 
   <section id="videoTutorial" class="gt-card" :hidden="ui.enVivo" aria-labelledby="titulo-tutorial">
     <h2 class="h3" id="titulo-tutorial">Video tutorial</h2>
-    <video id="videoTutorialPlayer" ref="reproductor" controls class="video-tutorial" :src="videoTutorial || undefined" :hidden="!videoTutorial"></video>
-    <p id="videoTutorialAviso" class="gt-text-muted" :hidden="Boolean(videoTutorial)">
-      Video tutorial pendiente de grabar para este ejercicio.
-    </p>
+    <FiguraEjercicio v-if="hayFigura && !ui.enVivo" :tipo="ui.tipo" :nombre="tituloEjercicio" />
+    <template v-else-if="!hayFigura">
+      <video id="videoTutorialPlayer" ref="reproductor" controls class="video-tutorial" :src="videoTutorial || undefined" :hidden="!videoTutorial"></video>
+      <p id="videoTutorialAviso" class="gt-text-muted" :hidden="Boolean(videoTutorial)">
+        Video tutorial pendiente de grabar para este ejercicio.
+      </p>
+    </template>
   </section>
 </template>

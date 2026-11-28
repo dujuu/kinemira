@@ -5,6 +5,8 @@
 -->
 <script setup>
 import { computed, shallowRef, ref } from "vue";
+import FiguraEjercicio from "./FiguraEjercicio.vue";
+import { tieneFigura } from "../lib/tiene_figura.js";
 
 const props = defineProps({
   plan: { type: Object, required: true },
@@ -120,22 +122,30 @@ defineExpose({ render, alCuadro, mostrarCorreccion, mostrarRefuerzo, alConexion,
       <button type="button" class="btn btn-primary mt-3" data-accion="empezar" @click="emit('accion', 'empezar')">Empezar la cápsula</button>
     </section>
 
-    <section class="col-12 col-lg-5 gt-card" aria-labelledby="titulo-tecnico">
-      <h2 class="h5" id="titulo-tecnico">Detalle técnico</h2>
-      <dl class="gt-dl">
-        <dt>Detección</dt><dd data-campo="estado-deteccion">{{ deteccion }}</dd>
-        <dt>Ángulo principal</dt><dd data-campo="angulo">{{ angulo }}</dd>
-        <dt>Alertas</dt><dd data-campo="alertas">{{ alertas }}</dd>
-        <dt>Corrección que ve la persona</dt><dd data-campo="correccion">{{ correccion }}</dd>
-        <dt>Último refuerzo</dt><dd data-campo="refuerzo">{{ refuerzo }}</dd>
-      </dl>
-      <div class="form-check form-switch mb-3">
-        <input class="form-check-input" type="checkbox" role="switch" id="interruptor-voz" data-accion="voz" :checked="vozActiva" @change="cambiarVoz">
-        <label class="form-check-label" for="interruptor-voz">Guía por voz</label>
-        <div class="form-text">Cambia en vivo y queda guardado para {{ props.nombrePila }}.</div>
-      </div>
-      <h3 class="h6">Secuencia</h3>
-      <ol class="mb-0"><li v-for="(p, i) in props.plan.pasos" :key="i">{{ p.nombre }} <span class="gt-text-muted">· {{ p.dosis_texto }}</span></li></ol>
-    </section>
+    <!-- Columna derecha: la demostración (la misma figura que ve la persona) arriba, y el detalle técnico debajo. -->
+    <div class="col-12 col-lg-5">
+      <section v-if="paso && tieneFigura(paso.tipo_evaluacion)" class="gt-card mb-4" aria-labelledby="titulo-demostracion">
+        <h2 class="h5" id="titulo-demostracion">Demostración</h2>
+        <FiguraEjercicio :tipo="paso.tipo_evaluacion" :nombre="paso.nombre" />
+      </section>
+
+      <section class="gt-card" aria-labelledby="titulo-tecnico">
+        <h2 class="h5" id="titulo-tecnico">Detalle técnico</h2>
+        <dl class="gt-dl">
+          <dt>Detección</dt><dd data-campo="estado-deteccion">{{ deteccion }}</dd>
+          <dt>Ángulo principal</dt><dd data-campo="angulo">{{ angulo }}</dd>
+          <dt>Alertas</dt><dd data-campo="alertas">{{ alertas }}</dd>
+          <dt>Corrección que ve la persona</dt><dd data-campo="correccion">{{ correccion }}</dd>
+          <dt>Último refuerzo</dt><dd data-campo="refuerzo">{{ refuerzo }}</dd>
+        </dl>
+        <div class="form-check form-switch mb-3">
+          <input class="form-check-input" type="checkbox" role="switch" id="interruptor-voz" data-accion="voz" :checked="vozActiva" @change="cambiarVoz">
+          <label class="form-check-label" for="interruptor-voz">Guía por voz</label>
+          <div class="form-text">Cambia en vivo y queda guardado para {{ props.nombrePila }}.</div>
+        </div>
+        <h3 class="h6">Secuencia</h3>
+        <ol class="mb-0"><li v-for="(p, i) in props.plan.pasos" :key="i">{{ p.nombre }} <span class="gt-text-muted">· {{ p.dosis_texto }}</span></li></ol>
+      </section>
+    </div>
   </div>
 </template>
