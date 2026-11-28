@@ -209,3 +209,87 @@ test("saltar un ejercicio solo existe en la sesion supervisada y no guarda nada 
   const ultimo = correr(e, [{ tipo: "saltar_paso" }, 2]);
   assert.equal(ultimo.e.fase, M.FASE.TERMINADA);
 });
+
+test("pausar congela la cuenta regresiva y reanudar la retoma con lo que faltaba", () => {
+  const { e, efectos } = correr(M.crear(plan(tiempo({ cantidad: 10 }))),
+    [{ tipo: "empezar" }], [{ tipo: "comenzar" }, 1000], [{ tipo: "pausar" }, 4000]);
+  assert.equal(e.pausadoDesde, 4000);
+  assert.deepEqual(tipos(efectos).slice(-1), [M.EFECTO.PAUSAR]);
+  assert.equal(M.transicion(e, { tipo: "tick" }, 20000).estado.fase, M.FASE.EJECUTANDO);   // ni con el reloj adelantado termina (pestaña en segundo plano)
+  assert.equal(M.vista(e, 20000).segundosTiempo, 7);                                       // 7 s quedaban al pausar
+  assert.equal(M.vista(e, 20000).pausado, true);
+  const r = M.transicion(e, { tipo: "reanudar" }, 20000);
+  assert.equal(r.estado.tiempoFin, 27000);                                                 // 11000 + 16000 de pausa
+  assert.equal(r.estado.pausadoDesde, null);
+  assert.deepEqual(tipos(r.efectos), [M.EFECTO.REANUDAR]);
+  assert.equal(M.transicion(r.estado, { tipo: "tick" }, 26999).estado.fase, M.FASE.EJECUTANDO);
+  assert.equal(M.transicion(r.estado, { tipo: "tick" }, 27000).estado.fase, M.FASE.TERMINADA);
+});
+
+test("en pausa los cuadros de la cámara no cuentan; al reanudar el conteo sigue donde iba", () => {
+  let { e } = correr(M.crear(plan(camara())), [{ tipo: "empezar" }], [{ tipo: "comenzar" }, 1000],
+    [{ tipo: "cuadro", conteo: 2 }, 1100], [{ tipo: "pausar" }, 1200]);
+  ({ e } = correr(e, [{ tipo: "cuadro", conteo: 5 }, 1300]));          // objetivo 5: sin pausa cerraría la serie
+  assert.equal(e.conteo, 2);
+  assert.equal(e.fase, M.FASE.EJECUTANDO);
+  ({ e } = correr(e, [{ tipo: "reanudar" }, 1400], [{ tipo: "cuadro", conteo: 5 }, 1500]));
+  assert.equal(e.fase, M.FASE.DESCANSANDO);
+});
+
+test("pausar con el tiempo ya cumplido: al reanudar termina en el primer tick", () => {
+  const { e } = correr(M.crear(plan(tiempo({ cantidad: 10 }))),
+    [{ tipo: "empezar" }], [{ tipo: "comenzar" }, 1000], [{ tipo: "pausar" }, 12000]);   // fin 11000: ya se cumplió
+  const r = M.transicion(e, { tipo: "reanudar" }, 20000);
+  assert.equal(r.estado.tiempoFin, 19000);                                                // 11000 + 8000 de pausa
+  assert.equal(M.transicion(r.estado, { tipo: "tick" }, 20000).estado.fase, M.FASE.TERMINADA);
+});
+
+test("pausar o reanudar repetido no hace nada la segunda vez", () => {
+  const base = correr(M.crear(plan(tiempo())), [{ tipo: "empezar" }], [{ tipo: "comenzar" }, 1000]);
+  const dosPausas = correr(base.e, [{ tipo: "pausar" }, 2000], [{ tipo: "pausar" }, 3000]);
+  assert.deepEqual(tipos(dosPausas.efectos), [M.EFECTO.PAUSAR]);
+  assert.equal(dosPausas.e.pausadoDesde, 2000);
+  const dosReanudar = correr(dosPausas.e, [{ tipo: "reanudar" }, 4000], [{ tipo: "reanudar" }, 5000]);
+  assert.deepEqual(tipos(dosReanudar.efectos), [M.EFECTO.REANUDAR]);
+  assert.equal(dosReanudar.e.tiempoFin, 13000);                                           // 11000 + 2000 de pausa, una sola vez
+  const sinPausa = M.transicion(base.e, { tipo: "reanudar" }, 2000);
+  assert.deepEqual(sinPausa.efectos, []);
+  assert.deepEqual(sinPausa.estado, base.e);
+});
+
+test("un ejercicio declarado no se pausa y fuera de ejecutando tampoco", () => {
+  const presentando = correr(M.crear(plan(declarado())), [{ tipo: "empezar" }]);
+  const enPresentando = M.transicion(presentando.e, { tipo: "pausar" }, 500);
+  assert.equal(enPresentando.estado.pausadoDesde, null);
+  assert.deepEqual(enPresentando.efectos, []);
+  const ejecutando = correr(presentando.e, [{ tipo: "comenzar" }, 1000]);
+  assert.equal(ejecutando.e.fase, M.FASE.EJECUTANDO);
+  const enEjecutando = M.transicion(ejecutando.e, { tipo: "pausar" }, 2000);
+  assert.equal(enEjecutando.estado.pausadoDesde, null);
+  assert.deepEqual(enEjecutando.efectos, []);
+});
+
+test("detener en pausa corta el recorrido y limpia la pausa", () => {
+  const { e } = correr(M.crear(plan(camara())), [{ tipo: "empezar" }], [{ tipo: "comenzar" }, 1000], [{ tipo: "pausar" }, 2000]);
+  const r = M.transicion(e, { tipo: "detener" }, 3000);
+  assert.equal(r.estado.fase, M.FASE.DETENIDA);
+  assert.equal(r.estado.pausadoDesde, null);
+  assert.deepEqual(tipos(r.efectos), [M.EFECTO.DETENER]);
+  assert.equal(r.efectos[0].enSerie, true);
+});
+
+test("saltar el ejercicio en pausa deja el siguiente sin pausa", () => {
+  const supervisado = { ...plan(camara(), camara()), permite_saltar: true };
+  const { e } = correr(M.crear(supervisado), [{ tipo: "empezar" }], [{ tipo: "comenzar" }, 1000], [{ tipo: "pausar" }, 2000]);
+  const r = M.transicion(e, { tipo: "saltar_paso" }, 3000);
+  assert.equal(r.estado.fase, M.FASE.PRESENTANDO);
+  assert.equal(r.estado.paso, 1);
+  assert.equal(r.estado.pausadoDesde, null);
+});
+
+test("si la cámara deja de servir en pausa, se quita la pausa y el paso sigue como declarado", () => {
+  const { e } = correr(M.crear(plan(camara())), [{ tipo: "empezar" }], [{ tipo: "comenzar" }, 1000], [{ tipo: "pausar" }, 2000]);
+  const r = M.transicion(e, { tipo: "camara_no_disponible" }, 3000);
+  assert.equal(r.estado.pausadoDesde, null);
+  assert.equal(r.estado.sinCamara[0], true);
+});

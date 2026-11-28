@@ -43,6 +43,8 @@
     CERRAR_SERIE: "cerrar_serie",      // la serie llego a su fin: { paso, serie, lado, resultado }  (resultado: ver abajo)
     DETENER: "detener",                // el recorrido se corto: { paso, serie, lado, haciaSerie }
     TERMINAR: "terminar",              // se completo toda la capsula
+    PAUSAR: "pausar",                  // el ejercicio en ejecucion se pauso (la camara deja de enviar cuadros)
+    REANUDAR: "reanudar",              // el ejercicio pausado sigue (la camara vuelve a enviar cuadros)
   };
 
   const MS = 1000;
@@ -57,6 +59,7 @@
       lado: 1,                // lado actual (desde 1; solo pasos de tiempo y declarados con dos lados)
       conteo: 0,              // repeticiones contadas por la camara en la serie en curso
       tiempoFin: null,        // marca de tiempo en que termina la cuenta regresiva de un paso de tiempo
+      pausadoDesde: null,     // marca de tiempo en que se pauso el ejercicio en ejecucion (null = no esta en pausa)
       descansoFin: null,      // marca de tiempo en que termina el descanso
       extensiones: 0,         // veces que se pidio «mas tiempo» en este descanso
       aviso: null,            // texto corto para la pantalla («otro_lado», ...)
@@ -86,7 +89,7 @@
     const p = efectivo(e, paso);
     const nuevo = copiar(e, {
       fase: FASE.EJECUTANDO, paso, serie, lado, conteo: 0, descansoFin: null, extensiones: 0, aviso: null, siguiente: null,
-      tiempoFin: p.tipo === "tiempo" ? ahora + duracionMs(p) : null, ...extra,
+      tiempoFin: p.tipo === "tiempo" ? ahora + duracionMs(p) : null, pausadoDesde: null, ...extra,
     });
     efectos.push({ tipo: EFECTO.ABRIR_SERIE, paso, serie, lado });
     return nuevo;
@@ -97,8 +100,8 @@
     const p = efectivo(e, paso);
     const conVideo = Boolean(p.video) && serie === 1 && lado === 1;
     return copiar(e, {
-      fase: conVideo ? FASE.VIDEO : FASE.PRESENTANDO, paso, serie, lado, conteo: 0, tiempoFin: null, descansoFin: null,
-      extensiones: 0, aviso, siguiente: null,
+      fase: conVideo ? FASE.VIDEO : FASE.PRESENTANDO, paso, serie, lado, conteo: 0, tiempoFin: null, pausadoDesde: null,
+      descansoFin: null, extensiones: 0, aviso, siguiente: null,
     });
   }
 
@@ -115,7 +118,7 @@
   function saltarPaso(e, ahora, efectos) {
     if (e.paso + 1 >= e.plan.pasos.length) {
       efectos.push({ tipo: EFECTO.TERMINAR });
-      return copiar(e, { fase: FASE.TERMINADA, tiempoFin: null, descansoFin: null, aviso: null });
+      return copiar(e, { fase: FASE.TERMINADA, tiempoFin: null, pausadoDesde: null, descansoFin: null, aviso: null });
     }
     return presentar(e, e.paso + 1, 1, 1);
   }
@@ -145,7 +148,9 @@
 
   /**
    * Una transicion: (estado, evento, ahora) -> { estado, efectos }.
-   * Eventos: empezar | saltar_video | comenzar | cuadro{conteo} | termine | mas_tiempo | tick | detener
+   * Eventos: empezar | saltar_video | comenzar | cuadro{conteo} | termine | mas_tiempo | tick | detener | pausar | reanudar
+   * (pausar/reanudar solo actuan en `ejecutando` de pasos de camara o tiempo; en pausa solo se atiende reanudar, detener,
+   * saltar_paso y camara_no_disponible)
    */
   function transicion(estado, evento, ahora) {
     const efectos = [];
@@ -155,13 +160,13 @@
     if (evento.tipo === "detener") {
       if (fase === FASE.TERMINADA || fase === FASE.DETENIDA) return { estado: e, efectos };
       efectos.push({ tipo: EFECTO.DETENER, paso: e.paso, serie: e.serie, lado: e.lado, enSerie: fase === FASE.EJECUTANDO });
-      return { estado: copiar(e, { fase: FASE.DETENIDA, tiempoFin: null, descansoFin: null }), efectos };
+      return { estado: copiar(e, { fase: FASE.DETENIDA, tiempoFin: null, pausadoDesde: null, descansoFin: null }), efectos };
     }
 
     if (evento.tipo === "camara_no_disponible" && fase === FASE.EJECUTANDO && pasoActual(e).tipo === "camara") {
       // La camara no sirvio: este ejercicio sigue como declarado (la persona pulsa «Termine»).
       const sinCamara = { ...e.sinCamara, [e.paso]: true };
-      return { estado: copiar(e, { sinCamara, conteo: 0, aviso: "sin_camara" }), efectos };
+      return { estado: copiar(e, { sinCamara, conteo: 0, pausadoDesde: null, aviso: "sin_camara" }), efectos };
     }
     if (evento.tipo === "saltar_paso" && e.plan.permite_saltar && fase !== FASE.INICIAL) {
       if (fase === FASE.EJECUTANDO) efectos.push({ tipo: EFECTO.DETENER, paso: e.paso, serie: e.serie, lado: e.lado, enSerie: true, saltar: true });
@@ -188,6 +193,18 @@
 
       case FASE.EJECUTANDO: {
         const p = pasoActual(e);
+        if (e.pausadoDesde !== null) {
+          // En pausa solo se reanuda; cuadros, ticks y «Termine» se ignoran. La cuenta regresiva se corre lo que duro la
+          // pausa (por marca de tiempo, no sumando intervalos), asi retoma con lo que faltaba.
+          if (evento.tipo !== "reanudar") break;
+          const tiempoFin = e.tiempoFin === null ? null : e.tiempoFin + (ahora - e.pausadoDesde);
+          efectos.push({ tipo: EFECTO.REANUDAR });
+          return { estado: copiar(e, { tiempoFin, pausadoDesde: null }), efectos };
+        }
+        if (evento.tipo === "pausar" && p.tipo !== "declarado") {
+          efectos.push({ tipo: EFECTO.PAUSAR });
+          return { estado: copiar(e, { pausadoDesde: ahora }), efectos };
+        }
         if (p.tipo === "camara" && evento.tipo === "cuadro") {
           const conteo = Math.max(e.conteo, Number(evento.conteo) || 0);      // el conteo del motor solo sube
           if (conteo >= p.objetivo_camara) {
@@ -225,7 +242,7 @@
   function vista(estado, ahora) {
     const pasos = estado.plan.pasos;
     const p = pasos.length ? efectivo(estado, estado.paso) : null;
-    const restante = (fin) => (fin === null ? null : Math.max(0, Math.ceil((fin - ahora) / MS)));
+    const restante = (fin, desde = ahora) => (fin === null ? null : Math.max(0, Math.ceil((fin - desde) / MS)));
     const total = pasos.length;
     const hechosCompletos = new Set();
     const porPaso = {};
@@ -242,7 +259,8 @@
       lados: p ? lados(p) : 1,
       conteo: estado.conteo,
       objetivo: p && p.tipo === "camara" ? p.objetivo_camara : null,
-      segundosTiempo: restante(estado.tiempoFin),
+      segundosTiempo: restante(estado.tiempoFin, estado.pausadoDesde ?? ahora),   // en pausa la cuenta queda congelada
+      pausado: estado.pausadoDesde !== null,
       segundosDescanso: restante(estado.descansoFin),
       puedeExtender: estado.fase === FASE.DESCANSANDO && estado.extensiones < (estado.plan.max_extensiones ?? 3),
       aviso: estado.aviso,
