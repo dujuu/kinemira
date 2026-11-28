@@ -1,8 +1,9 @@
 # Calibración de los ejercicios de Otago medidos por cámara
 
 **Estado: los 23 ejercicios tienen medición por cámara y los umbrales de todos están SIN CALIBRAR.** Son una heurística de partida, sacada de la geometría del movimiento que
-describe el manual de Otago, **no de mediciones sobre personas**, y no hay literatura que los respalde. Sirven para que el sistema cuente y para
-tener dónde ajustar; **no** deben leerse como una medición clínica hasta que se calibren con personas y los valide el kinesiólogo.
+describe el manual de Otago, y no hay literatura que los respalde. El 28/11/2026 se probaron los 23 con videos públicos de demostración y se ajustaron
+8 perfiles (sección 6); eso mejora el conteo en esos videos, pero **no** es una calibración. Sirven para que el sistema cuente y para
+tener dónde ajustar; **no** deben leerse como una medición clínica hasta que los valide el kinesiólogo.
 
 Este documento deja todo listo para calibrar: qué parámetros hay, qué se mide con la cámara y qué no (y por qué), cómo grabar, cómo correr
 `scripts/calibrar_ejercicio.py` y qué hacer con el resultado.
@@ -18,7 +19,7 @@ Este documento deja todo listo para calibrar: qué parámetros hay, qué se mide
 Hasta el 12/11/2026 se medían 8; ese día se agregaron los 15 que faltaban (posturas que se sostienen, caminatas y movimientos de cabeza,
 cuello, espalda y tronco). **No son igual de sólidos**: los 8 primeros miden un ángulo claro de una articulación; los 15 nuevos son
 aproximaciones con una sola cámara 2D, varias con limitaciones de fondo que la calibración no quita (están escritas una por una más abajo
-y resumidas en la sección 5). Ninguno se ha probado todavía con un video real del ejercicio: solo con poses sintéticas.
+y resumidas en la sección 5). Se probaron con poses sintéticas y, el 28/11/2026, con 1 a 4 videos públicos de demostración por ejercicio (sección 6).
 
 ### 1.1 Perfiles de Otago (procesador genérico)
 
@@ -37,24 +38,24 @@ dependan de la distancia a la cámara.
 
 | Clave | Ejercicio (biblioteca) | Qué se mide | Cómo cuenta | Cuenta | Vista | Reposo | Llegada | Recorrido mín. | Calibrado |
 |---|---|---|---|---|---|---|---|---|---|
-| `ankle_pump` | Movimientos del tobillo | ángulo del tobillo | ir y volver | repeticiones | perfil | ≤ 100° | ≥ 120° | 20° | **no** |
-| `knee_flexion` | Fortalecimiento del posterior de la rodilla | ángulo de la rodilla | ir y volver | repeticiones | perfil | ≥ 150° | ≤ 100° | 40° | **no** |
-| `heel_raise` | Elevaciones de talón | inclinación del pie | ir y volver | repeticiones | perfil | ≤ 8° | ≥ 20° | 12° | **no** |
+| `ankle_pump` | Movimientos del tobillo | ángulo del tobillo | ir y volver | repeticiones | perfil | ≤ 117° | ≥ 128° | 20° | **no** |
+| `knee_flexion` | Fortalecimiento del posterior de la rodilla | ángulo de la rodilla | ir y volver | repeticiones | perfil | ≥ 150° | ≤ 120° | 40° | **no** |
+| `heel_raise` | Elevaciones de talón | inclinación del pie | ir y volver | repeticiones | perfil | ≤ 2° | ≥ 6° | 5° | **no** |
 | `toe_raise` | Levantar las puntillas de los pies | inclinación del pie | ir y volver | repeticiones | perfil | ≥ -3° | ≤ -10° | 8° | **no** |
 | `knee_bend` | Flexión de rodillas | ángulo de la rodilla | ir y volver | repeticiones | perfil | ≥ 165° | ≤ 145° | 15° | **no** |
-| `hip_abduction` | Fortalecimiento de la cadera | separación de la pierna de la vertical | ir y volver | repeticiones | frente | ≤ 8° | ≥ 20° | 12° | **no** |
-| `head_turn` | Movimientos de cabeza | desvío de la nariz (% del ancho de hombros) | ir y volver | repeticiones | frente | ≤ 6 % | ≥ 14 % | 8 % | **no** |
+| `hip_abduction` | Fortalecimiento de la cadera | separación de la pierna de la vertical | ir y volver | repeticiones | frente | ≤ 11° | ≥ 20° | 12° | **no** |
+| `head_turn` | Movimientos de cabeza | desvío de la nariz (% del ancho de hombros) | ir y volver | repeticiones | frente | ≤ 9 % | ≥ 12 % | 8 % | **no** |
 | `neck_retraction` | Movimientos del cuello | adelanto de la oreja (% del tronco) | ir y volver | repeticiones | perfil | ≥ 4 % | ≤ 0 % | 3 % | **no** |
 | `back_extension` | Extensión de la espalda | inclinación del tronco hacia atrás | ir y volver | repeticiones | perfil | ≤ 3° | ≥ 10° | 7° | **no** |
-| `trunk_rotation` | Movimientos del tronco | ancho de hombros (% del tronco) | ir y volver | repeticiones | frente | ≥ 65 % | ≤ 50 % | 12 % | **no** |
+| `trunk_rotation` | Movimientos del tronco | ancho de hombros (% del tronco) | ir y volver | repeticiones | frente | ≥ 58 % | ≤ 50 % | 12 % | **no** |
 | `tandem_stand` | Pararse de talón a puntas de los pies | separación de los tobillos (% de la pierna) | tiempo en la postura | segundos | perfil | ≤ 8 % | ≥ 15 % | 5 % | **no** |
 | `one_leg_stand` | Pararse sobre una pierna | desnivel entre tobillos (% de la pierna) | tiempo en la postura | segundos | frente | ≤ 6 % | ≥ 12 % | 6 % | **no** |
 | `side_walk` | Caminar hacia los lados | separación de los tobillos (% de la pierna) | ir y volver | pasos | frente | ≤ 30 % | ≥ 45 % | 15 % | **no** |
 | `walk_backward` | Caminar hacia atrás | separación de los tobillos con signo (% de la pierna) | cambios de lado | pasos | perfil | ≤ ±8 % | ≥ ±18 % | 10 % | **no** |
 | `tandem_walk` | Caminar de talón a puntas de los pies | separación de los tobillos con signo (% de la pierna) | cambios de lado | pasos | perfil | ≤ ±6 % | ≥ ±12 % | 6 % | **no** |
 | `tandem_walk_backward` | Caminar hacia atrás de talón a puntas de los pies | separación de los tobillos con signo (% de la pierna) | cambios de lado | pasos | perfil | ≤ ±6 % | ≥ ±12 % | 6 % | **no** |
-| `heel_walk` | Caminar con el talón | separación de los tobillos con signo (% de la pierna) | cambios de lado | pasos | perfil | ≤ ±8 % | ≥ ±15 % | 8 % | **no** |
-| `toe_walk` | Caminar de puntas de los pies | separación de los tobillos con signo (% de la pierna) | cambios de lado | pasos | perfil | ≤ ±8 % | ≥ ±15 % | 8 % | **no** |
+| `heel_walk` | Caminar con el talón | separación de los tobillos con signo (% de la pierna) | cambios de lado | pasos | perfil | ≤ ±6 % | ≥ ±10 % | 8 % | **no** |
+| `toe_walk` | Caminar de puntas de los pies | separación de los tobillos con signo (% de la pierna) | cambios de lado | pasos | perfil | ≤ ±6 % | ≥ ±10 % | 8 % | **no** |
 | `figure_eight` | Caminar y dar la vuelta | hacia dónde mira (nariz respecto de las orejas, % del tronco) | cambios de lado | vueltas | perfil | ≤ ±5 % | ≥ ±10 % | 5 % | **no** |
 | `stair_step` | Caminar en escalones | ángulo de la rodilla | ir y volver | pasos | perfil | ≥ 155° | ≤ 125° | 25° | **no** |
 | `walking_plan` | Plan de caminata | separación de los tobillos con signo (% de la pierna) | tiempo con pasos | minutos | perfil | ≤ ±8 % | ≥ ±18 % | 10 % | **no** |
@@ -72,24 +73,24 @@ mínimo general, sobre `squat2.mp4` solo se podían medir 14 de 395 cuadros.
 
 **Por qué esos números (cada uno es una suposición a comprobar):**
 
-- **`ankle_pump`** (Movimientos del tobillo): El pie en neutro forma ~90° con la pierna; apuntarlo hacia abajo lo lleva sobre 120°. Se sigue el pie que más se mueve (el manual pide un pie a la vez). Con el modelo «lite» el punto del pie es el más ruidoso del cuerpo.
-- **`knee_flexion`** (Fortalecimiento del posterior de la rodilla): De pie la rodilla está cerca de 180°; llevar el talón hacia el glúteo la baja bajo 100°. Se sigue la rodilla más flexionada (un lado a la vez), igual que la extensión de rodilla sigue la más extendida.
-- **`heel_raise`** (Elevaciones de talón): Con el pie plano la inclinación talón→punta es ~0°; al alzarse sobre las puntas supera 20°. Es un ángulo pequeño y sensible al ruido de los puntos del talón y la punta: el que más depende de la calibración.
+- **`ankle_pump`** (Movimientos del tobillo): Con el modelo «lite» el pie con la punta arriba mide ~112° y apuntado ~138° a 142°: el «neutro de 90°» que se suponía no calza (el modelo mide 13° a 25° de más). Ajustado el 28/11/2026 con un video de perfil de cuerpo entero (9 de 9) y otro de menor confianza (6 de 6); con ≤100°/≥120° la sesión nunca se armaba. Se sigue el pie que más se mueve (el manual pide un pie a la vez). Con el modelo «lite» el punto del pie es el más ruidoso del cuerpo.
+- **`knee_flexion`** (Fortalecimiento del posterior de la rodilla): De pie la rodilla está cerca de 180°; llevar el talón hacia el glúteo la baja bajo ~100°, pero con el modelo «lite» una flexión que se ve de ~90° mide 108° a 120°. Llegada ajustada a ≤120° el 28/11/2026 con 2 videos: 6 de 6 y 12 contadas de 11 reales (una maniobra de rodilla hacia adelante, a 111°, también se cuenta); con ≤100° daba 0 de 6 en uno. Es un borde sin meseta: con ≤122° ya cuenta de más. Se sigue la rodilla más flexionada (un lado a la vez), igual que la extensión de rodilla sigue la más extendida.
+- **`heel_raise`** (Elevaciones de talón): Con el pie plano la inclinación talón→punta es ~0°; al alzarse sobre las puntas debería superar 20°, pero con el modelo «lite» y zapatillas 7 de 11 elevaciones completas no llegaron a 20° (varias no pasaron de ~8°). Ajustado el 28/11/2026 a ≤2°/≥6° con 3 videos de perfil (11 de 11 elevaciones). Son valores del tamaño del ruido del modelo: cuentan también levantar las puntillas, que mueve el mismo ángulo. Es un ángulo pequeño y sensible al ruido de los puntos del talón y la punta: el que más depende de la calibración.
 - **`toe_raise`** (Levantar las puntillas de los pies): Contraparte de las elevaciones de talón: la punta sube y la inclinación se vuelve negativa. El recorrido es corto (el pie es pequeño en el cuadro); el umbral es el más incierto de la tabla.
 - **`knee_bend`** (Flexión de rodillas): El manual pide agacharse «a medio camino», hasta que los talones empiezan a levantarse: una flexión corta de rodilla, no una sentadilla. Por eso el umbral de llegada es mucho más alto que el de la flexión de rodilla de pie.
-- **`hip_abduction`** (Fortalecimiento de la cadera): De pie con la pierna recta la separación de la vertical es ~0°; llevarla hacia el lado de forma controlada la lleva a 20° o más. Se sigue la pierna que más se aleja; se mide de frente, no de perfil.
-- **`head_turn`** (Movimientos de cabeza): Mirando al frente la nariz queda sobre el centro de los hombros; al girar la cabeza se desplaza unos centímetros (estimado: más del 14 % del ancho de hombros). No distingue izquierda de derecha: cada giro cuenta una repetición. Si la persona mueve los hombros junto con la cabeza, el valor no sube.
+- **`hip_abduction`** (Fortalecimiento de la cadera): De pie con la pierna recta la separación de la vertical es ~0°; llevarla hacia el lado de forma controlada la lleva a 20° o más (24° a 31° en los videos). Reposo ajustado a ≤11° el 28/11/2026: una mujer mayor de pie, con los pies a la anchura de caderas, mide 8° a 10° y con ≤8° contaba 4 de 8; con ≤11° contaron bien 5 videos (8, 5, 3, 5 y 5). Se sigue la pierna que más se aleja; se mide de frente, no de perfil.
+- **`head_turn`** (Movimientos de cabeza): Mirando al frente la nariz queda sobre el centro de los hombros; al girar la cabeza se desplaza unos centímetros (en los videos 38 % a 47 %). Ajustado el 28/11/2026 a ≤9 %/≥12 % con 4 videos (3, 2, 4 y 1 giros, todos bien): una persona quieta de frente marca 7 % a 10 % y con ≤6 % la sesión se armaba tarde o no se armaba. No distingue izquierda de derecha: cada giro cuenta una repetición. Si la persona mueve los hombros junto con la cabeza, el valor no sube.
 - **`neck_retraction`** (Movimientos del cuello): De perfil la oreja queda algo por delante del hombro; al llevar la barbilla hacia atrás retrocede 2 a 4 cm. Es un recorrido del orden del ruido del modelo «lite»: el perfil más dudoso de la tabla, puede necesitar otro enfoque.
 - **`back_extension`** (Extensión de la espalda): De pie el tronco está vertical (~0°); al arquear la espalda con las manos en la cintura los hombros se van unos 10° o más hacia atrás. El signo sale de hacia dónde mira la persona (nariz delante de la oreja).
-- **`trunk_rotation`** (Movimientos del tronco): De frente el ancho de hombros es ~75 % del largo del tronco; al girar 45° se ve ~0,7 veces más angosto. Depende de la contextura de cada persona: es probable que haya que medir el reposo de cada una. No distingue izquierda de derecha.
+- **`trunk_rotation`** (Movimientos del tronco): De frente el ancho de hombros es ~75 % del largo del tronco; al girar 45° se ve ~0,7 veces más angosto. En 3 videos de frente el ancho de pie midió 60 % a 68 % (63 % como máximo en uno, con los brazos al frente), así que con ≥65 % la sesión no se armaba. Reposo ajustado a ≥58 % el 28/11/2026: coinciden 3 de 4 videos (el cuarto cuenta 1 de 2). Depende de la contextura de cada persona y de la posición de los brazos: es probable que haya que medir el reposo de cada una. No distingue izquierda de derecha.
 - **`tandem_stand`** (Pararse de talón a puntas de los pies): De perfil, con los pies juntos los tobillos se superponen (~0 %); con un pie justo delante del otro quedan separados cerca de un largo de pie (~25 % de la pierna). Se cuentan los segundos en esa postura. No comprueba que el talón toque la punta, ni distingue esta postura de un paso corto detenido.
 - **`one_leg_stand`** (Pararse sobre una pierna): Con los dos pies en el suelo los tobillos están a la misma altura; al levantar un pie unos 10 cm o más la diferencia supera el 12 % del largo de la pierna. Se cuentan los segundos con el pie arriba, sin distinguir cuál. Solo de frente: de perfil la perspectiva ya separa los tobillos 5 a 15 % (medido en squat2.mp4) y contaría segundos que no son.
 - **`side_walk`** (Caminar hacia los lados): De frente, de pie los tobillos están a ~25 % del largo de la pierna; un paso hacia el lado los separa a más del 45 % y al juntar el otro pie vuelven. Cada abrir y juntar es un paso. Hay que caminar a lo ancho del cuadro.
 - **`walk_backward`** (Caminar hacia atrás): De perfil, en cada paso el pie que va delante se alterna y la separación de los tobillos cambia de signo. Cuenta pasos; **no comprueba que sean hacia atrás** (el motor no sabe hacia dónde avanza la persona).
 - **`tandem_walk`** (Caminar de talón a puntas de los pies): Igual que caminar, con pasos de un largo de pie (~25 % de la pierna): el umbral es más bajo. No comprueba que el talón toque la punta del otro pie.
 - **`tandem_walk_backward`** (Caminar hacia atrás de talón a puntas de los pies): Mismos números que los pasos de talón a punta hacia adelante: el motor cuenta pasos sin saber el sentido.
-- **`heel_walk`** (Caminar con el talón): Pasos más cortos que al caminar normal. Cuenta pasos; **no comprueba que la punta vaya levantada** (la inclinación de un pie en movimiento es demasiado ruidosa con el modelo «lite»).
-- **`toe_walk`** (Caminar de puntas de los pies): Pasos más cortos que al caminar normal. Cuenta pasos; **no comprueba que el talón vaya levantado**.
+- **`heel_walk`** (Caminar con el talón): Pasos más cortos que al caminar normal: en el video un paso corto llegó solo a 9 %, bajo el ±15 % anterior, y se perdían 2 de 8. Llegada ajustada a ≥±10 % el 28/11/2026 (8 de 8; con ≥±11 % vuelve a perder 2) y reposo a ≤±6 % para que quien ya camina no arme la sesión (el conteo es el mismo entre ±4 % y ±8 %). Un solo video de demostración. Cuenta pasos; **no comprueba que la punta vaya levantada** (la inclinación de un pie en movimiento es demasiado ruidosa con el modelo «lite»).
+- **`toe_walk`** (Caminar de puntas de los pies): Pasos más cortos que al caminar normal: algunos pasos no llegaban a ±15 % (uno marcó 14,6 %). Llegada ajustada a ≥±10 % el 28/11/2026 con 2 videos de demostración: de 3 de 6 y 5 de 7 pasa a 5 de 6 y 7 de 7; reposo a ≤±6 % para que quien ya camina no arme la sesión (el conteo es el mismo entre ±4 % y ±8 %). Cuenta pasos; **no comprueba que el talón vaya levantado**.
 - **`figure_eight`** (Caminar y dar la vuelta): Vista de lado, quien recorre un ocho mira hacia un lado del cuadro y luego hacia el otro: dos cambios de orientación son una vuelta completa. Exige que todo el recorrido quepa en el cuadro; si la persona sale, la vuelta en curso se pierde.
 - **`stair_step`** (Caminar en escalones): Al subir un escalón la rodilla que sube se dobla bajo 125° y vuelve a estirarse: cada doblar y estirar es un paso. El pasamanos o la baranda pueden tapar las piernas; ejercicio avanzado que el manual pide hacer con apoyo.
 - **`walking_plan`** (Plan de caminata): Suma el tiempo en que se siguen detectando pasos (el último hace menos de 3 s) y lo informa en minutos. Solo sirve si la persona camina a la vista de la cámara (de un lado a otro, o marchando en el lugar); la caminata al aire libre del manual queda fuera de su alcance.
@@ -213,3 +214,19 @@ Los ejercicios con procesador propio (`sit_to_stand`, `knee_extension`) se calib
 - **`neck_retraction`** mide un recorrido de 2 a 4 cm, del orden del ruido del modelo; **`trunk_rotation`** depende de la contextura de cada persona; **`figure_eight`** pierde la vuelta si la persona sale del cuadro o queda de espaldas un rato. Son los primeros candidatos a quedar fuera si la calibración no los sostiene.
 - En la pantalla de la persona mayor, si la cámara no reconoce el movimiento la cuenta no avanza: el ejercicio no termina solo. Mientras un perfil esté sin calibrar conviene usarlo en sesión supervisada (el kinesiólogo puede saltar el ejercicio).
 - Si la cámara no está disponible, estos ejercicios se hacen como «declarados» (la persona pulsa «Terminé»), incluidos los de segundos y minutos, que antes tenían cuenta regresiva.
+
+## 6. Pruebas con videos públicos de demostración (28/11/2026)
+
+Se probaron los 23 ejercicios con 1 a 4 videos públicos de demostración cada uno (programa Otago de Farewell to Falls y canales de fisioterapia). El conteo real de cada video salió de cuadros revisados a mano, con un nivel de confianza; el motor se corrió con `scripts/calibrar_ejercicio.py`. Los videos no se guardan en el repositorio. **No es una calibración**: son pocos videos, de demostradores en su mayoría jóvenes, y el conteo real es una lectura humana de cuadros.
+
+**Resultado con los umbrales anteriores (real → motor):** coincidieron `back_extension` (4→4, 2→2, 1→1, 1→1), `tandem_stand` (11 s→11, 4,9 s→4), y con reservas `side_walk` (3→2; 3 con 2 s quietos antepuestos) y `figure_eight` (3→3, 1→1). Casi coincidieron `sit_to_stand` (10→10, 5→5, 10→9 por convención de cuenta), `knee_bend` (5→5, 3→3, 6→5, 5→4) y `one_leg_stand` (22→22, 17→17, 14→13 s). Difirieron los otros 16.
+
+**Qué se repitió y qué se hizo:**
+1. **Reposo mal puesto → la sesión no se arma o se arma tarde** (el modelo «lite» mide el pie neutro en 112–125°, no en 90°; una persona quieta de frente marca 7–10 % de desvío de nariz; una mujer mayor de pie con los pies a la anchura de caderas abre la pierna 8–10°; el ancho de hombros de frente es 60–68 %, no 75 %). Se corrigió en `ankle_pump`, `hip_abduction`, `head_turn` y `trunk_rotation`.
+2. **Llegada demasiado exigente** (el movimiento se ve completo y el valor medido no llega). Se corrigió en `knee_flexion`, `heel_raise`, `heel_walk` y `toe_walk`.
+3. **Partir ya en movimiento pierde la primera repetición** (`knee_bend`, `side_walk`, `stair_step`, `tandem_walk_backward`): la sesión pide unos cuadros quieta antes de contar; es el diseño y no se cambió.
+4. **Lo que no se arregló con umbrales:** `walk_backward`, `heel_walk` y `toe_walk` cuentan igual un caminar normal; `walk_backward` suma pasos dobles si la persona queda cortada en el borde del cuadro; `stair_step` cuenta cada subida o bajada completa como un paso (la mitad de los apoyos de pie); `neck_retraction` mide un recorrido del tamaño del ruido y ningún par de umbrales deja bien los tres videos; en `head_turn` perder a la persona 3 cuadros reinicia la sesión (la gracia de 15 cuadros no lo evita); `walking_plan` no pudo compararse bien por falta de videos de cámara fija de 1 a 3 minutos; `knee_extension` y `sit_to_stand` tienen sus umbrales en `app/functions.py` (no se modifican), y en `knee_extension` el ángulo máximo medido (152°) no llega a 160°.
+
+**Ajustes (28/11/2026), con la evidencia en cada `supuesto` de `app/vision_perfiles.py`:** `ankle_pump` ≤117°/≥128°; `knee_flexion` llegada ≤120°; `heel_raise` ≤2°/≥6°; `hip_abduction` reposo ≤11°; `head_turn` ≤9 %/≥12 %; `trunk_rotation` reposo ≥58 %; `heel_walk` y `toe_walk` ≤±6 %/≥±10 %. En los 10 ejercicios revisados, de 26 videos comparables coincidieron 8 antes y 21 después. Se eligió el centro de la meseta de valores que coinciden, no el mejor punto aislado, y se comprobó con el motor real sobre un video por perfil.
+
+**Límites:** se ajustó y se verificó con los mismos videos (no hay un conjunto aparte); `heel_raise` y `ankle_pump` quedan con umbrales cercanos al ruido del modelo y cuentan también el mismo movimiento hecho a propósito en otro ejercicio de la misma articulación (la app le pide a la persona un ejercicio concreto); `knee_flexion` queda en un borde sin meseta (con ≤122° ya cuenta de más); `heel_walk` tiene un solo video comparable; `tandem_walk` y `toe_raise` no se cambiaron por falta de evidencia repetida. Siguen **sin calibrar** y los valida el kinesiólogo.

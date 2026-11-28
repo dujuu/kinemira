@@ -342,18 +342,26 @@ class Perfil:
 
 PERFILES = {p.clave: p for p in (
     Perfil("ankle_pump", "Movimientos del tobillo", "Movimientos del tobillo (sentado)", "angulo_tobillo", "max", "sube",
-           reposo=100.0, llegada=120.0, rango_minimo=20.0, vista="perfil", cue_llegada="apuntar", cue_reposo="volver",
-           supuesto="El pie en neutro forma ~90° con la pierna; apuntarlo hacia abajo lo lleva sobre 120°. Se sigue el pie que más se mueve "
-                    "(el manual pide un pie a la vez). Con el modelo «lite» el punto del pie es el más ruidoso del cuerpo."),
+           reposo=117.0, llegada=128.0, rango_minimo=20.0, vista="perfil", cue_llegada="apuntar", cue_reposo="volver",
+           supuesto="Con el modelo «lite» el pie con la punta arriba mide ~112° y apuntado ~138° a 142°: el «neutro de 90°» que se suponía no "
+                    "calza (el modelo mide 13° a 25° de más). Ajustado el 28/11/2026 con un video de perfil de cuerpo entero (9 de 9) y otro "
+                    "de menor confianza (6 de 6); con ≤100°/≥120° la sesión nunca se armaba. Se sigue el pie que más se mueve (el manual "
+                    "pide un pie a la vez). Con el modelo «lite» el punto del pie es el más ruidoso del cuerpo."),
     Perfil("knee_flexion", "Fortalecimiento del posterior de la rodilla", "Flexión de rodilla de pie (posterior del muslo)",
-           "angulo_rodilla", "min", "baja", reposo=150.0, llegada=100.0, rango_minimo=40.0, vista="perfil",
+           "angulo_rodilla", "min", "baja", reposo=150.0, llegada=120.0, rango_minimo=40.0, vista="perfil",
            cue_llegada="doblar", cue_reposo="estirar",
-           supuesto="De pie la rodilla está cerca de 180°; llevar el talón hacia el glúteo la baja bajo 100°. Se sigue la rodilla más "
-                    "flexionada (un lado a la vez), igual que la extensión de rodilla sigue la más extendida."),
+           supuesto="De pie la rodilla está cerca de 180°; llevar el talón hacia el glúteo la baja bajo ~100°, pero con el modelo «lite» una "
+                    "flexión que se ve de ~90° mide 108° a 120°. Llegada ajustada a ≤120° el 28/11/2026 con 2 videos: 6 de 6 y 12 contadas "
+                    "de 11 reales (una maniobra de rodilla hacia adelante, a 111°, también se cuenta); con ≤100° daba 0 de 6 en uno. Es un "
+                    "borde sin meseta: con ≤122° ya cuenta de más. Se sigue la rodilla más flexionada (un lado a la vez), igual que la "
+                    "extensión de rodilla sigue la más extendida."),
     Perfil("heel_raise", "Elevaciones de talón", "Elevaciones de talón (sobre las puntas)", "inclinacion_pie", "media", "sube",
-           reposo=8.0, llegada=20.0, rango_minimo=12.0, vista="perfil", cue_llegada="subir", cue_reposo="bajar",
-           supuesto="Con el pie plano la inclinación talón→punta es ~0°; al alzarse sobre las puntas supera 20°. Es un ángulo pequeño y "
-                    "sensible al ruido de los puntos del talón y la punta: el que más depende de la calibración."),
+           reposo=2.0, llegada=6.0, rango_minimo=5.0, vista="perfil", cue_llegada="subir", cue_reposo="bajar",
+           supuesto="Con el pie plano la inclinación talón→punta es ~0°; al alzarse sobre las puntas debería superar 20°, pero con el modelo "
+                    "«lite» y zapatillas 7 de 11 elevaciones completas no llegaron a 20° (varias no pasaron de ~8°). Ajustado el 28/11/2026 a ≤2°/≥6° con 3 videos de "
+                    "perfil (11 de 11 elevaciones). Son valores del tamaño del ruido del modelo: cuentan también levantar las puntillas, que "
+                    "mueve el mismo ángulo. Es un ángulo pequeño y sensible al ruido de los puntos del talón y la punta: el que más depende de "
+                    "la calibración."),
     Perfil("toe_raise", "Levantar las puntillas de los pies", "Levantar las puntillas (apoyado en los talones)", "inclinacion_pie",
            "media", "baja", reposo=-3.0, llegada=-10.0, rango_minimo=8.0, vista="perfil", cue_llegada="subir", cue_reposo="bajar",
            supuesto="Contraparte de las elevaciones de talón: la punta sube y la inclinación se vuelve negativa. El recorrido es "
@@ -363,15 +371,18 @@ PERFILES = {p.clave: p for p in (
            supuesto="El manual pide agacharse «a medio camino», hasta que los talones empiezan a levantarse: una flexión corta de rodilla, "
                     "no una sentadilla. Por eso el umbral de llegada es mucho más alto que el de la flexión de rodilla de pie."),
     Perfil("hip_abduction", "Fortalecimiento de la cadera", "Elevación lateral de la pierna (cadera)", "abduccion_pierna", "max",
-           "sube", reposo=8.0, llegada=20.0, rango_minimo=12.0, vista="frente", cue_llegada="levantar", cue_reposo="bajar",
+           "sube", reposo=11.0, llegada=20.0, rango_minimo=12.0, vista="frente", cue_llegada="levantar", cue_reposo="bajar",
            supuesto="De pie con la pierna recta la separación de la vertical es ~0°; llevarla hacia el lado de forma controlada la lleva a "
-                    "20° o más. Se sigue la pierna que más se aleja; se mide de frente, no de perfil."),
+                    "20° o más (24° a 31° en los videos). Reposo ajustado a ≤11° el 28/11/2026: una mujer mayor de pie, con los pies a la "
+                    "anchura de caderas, mide 8° a 10° y con ≤8° contaba 4 de 8; con ≤11° contaron bien 5 videos (8, 5, 3, 5 y 5). Se sigue "
+                    "la pierna que más se aleja; se mide de frente, no de perfil."),
     # ---- Agregados el 12/11/2026: los 15 ejercicios que faltaban. Todos SIN CALIBRAR y con una aproximación 2D más débil que los de arriba.
     Perfil("head_turn", "Movimientos de cabeza", "Giro de cabeza (a cada lado)", "giro_cabeza", "media", "sube",
-           reposo=6.0, llegada=14.0, rango_minimo=8.0, vista="frente", cue_llegada="girar_cabeza", cue_reposo="al_frente", unidad="%",
+           reposo=9.0, llegada=12.0, rango_minimo=8.0, vista="frente", cue_llegada="girar_cabeza", cue_reposo="al_frente", unidad="%",
            supuesto="Mirando al frente la nariz queda sobre el centro de los hombros; al girar la cabeza se desplaza unos centímetros "
-                    "(estimado: más del 14 % del ancho de hombros). No distingue izquierda de derecha: cada giro cuenta una repetición. "
-                    "Si la persona mueve los hombros junto con la cabeza, el valor no sube."),
+                    "(en los videos 38 % a 47 %). Ajustado el 28/11/2026 a ≤9 %/≥12 % con 4 videos (3, 2, 4 y 1 giros, todos bien): una "
+                    "persona quieta de frente marca 7 % a 10 % y con ≤6 % la sesión se armaba tarde o no se armaba. No distingue izquierda "
+                    "de derecha: cada giro cuenta una repetición. Si la persona mueve los hombros junto con la cabeza, el valor no sube."),
     Perfil("neck_retraction", "Movimientos del cuello", "Barbilla hacia atrás (cuello)", "retraccion_cuello", "media", "baja",
            reposo=4.0, llegada=0.0, rango_minimo=3.0, vista="perfil", cue_llegada="barbilla_atras", cue_reposo="soltar", unidad="%",
            supuesto="De perfil la oreja queda algo por delante del hombro; al llevar la barbilla hacia atrás retrocede 2 a 4 cm. Es un "
@@ -381,9 +392,12 @@ PERFILES = {p.clave: p for p in (
            supuesto="De pie el tronco está vertical (~0°); al arquear la espalda con las manos en la cintura los hombros se van unos 10° "
                     "o más hacia atrás. El signo sale de hacia dónde mira la persona (nariz delante de la oreja)."),
     Perfil("trunk_rotation", "Movimientos del tronco", "Giro del tronco (a cada lado)", "giro_tronco", "media", "baja",
-           reposo=65.0, llegada=50.0, rango_minimo=12.0, vista="frente", cue_llegada="girar_tronco", cue_reposo="al_frente", unidad="%",
-           supuesto="De frente el ancho de hombros es ~75 % del largo del tronco; al girar 45° se ve ~0,7 veces más angosto. Depende de "
-                    "la contextura de cada persona: es probable que haya que medir el reposo de cada una. No distingue izquierda de derecha."),
+           reposo=58.0, llegada=50.0, rango_minimo=12.0, vista="frente", cue_llegada="girar_tronco", cue_reposo="al_frente", unidad="%",
+           supuesto="De frente el ancho de hombros es ~75 % del largo del tronco; al girar 45° se ve ~0,7 veces más angosto. En 3 videos de "
+                    "frente el ancho de pie midió 60 % a 68 % (63 % como máximo en uno, con los brazos al frente), así que con ≥65 % la "
+                    "sesión no se armaba. Reposo ajustado a ≥58 % el 28/11/2026: coinciden 3 de 4 videos (el cuarto cuenta 1 de 2). Depende "
+                    "de la contextura de cada persona y de la posición de los brazos: es probable que haya que medir el reposo de cada una. "
+                    "No distingue izquierda de derecha."),
     Perfil("tandem_stand", "Pararse de talón a puntas de los pies", "Postura de talón a punta (sostenida)", "separacion_pies_abs",
            "media", "sube", reposo=8.0, llegada=15.0, rango_minimo=5.0, vista="perfil", cue_llegada="pie_delante", cue_reposo="mantener",
            unidad="%", modo="sostenida", cuenta="segundos", armado="visible",
@@ -416,14 +430,20 @@ PERFILES = {p.clave: p for p in (
            cue_reposo="paso", unidad="%", modo="alternancia", cuenta="pasos",
            supuesto="Mismos números que los pasos de talón a punta hacia adelante: el motor cuenta pasos sin saber el sentido."),
     Perfil("heel_walk", "Caminar con el talón", "Pasos sobre los talones", "separacion_pies", "media", "sube",
-           reposo=8.0, llegada=15.0, rango_minimo=8.0, vista="perfil", cue_llegada="paso", cue_reposo="paso", unidad="%",
+           reposo=6.0, llegada=10.0, rango_minimo=8.0, vista="perfil", cue_llegada="paso", cue_reposo="paso", unidad="%",
            modo="alternancia", cuenta="pasos",
-           supuesto="Pasos más cortos que al caminar normal. Cuenta pasos; **no comprueba que la punta vaya levantada** (la inclinación "
-                    "de un pie en movimiento es demasiado ruidosa con el modelo «lite»)."),
+           supuesto="Pasos más cortos que al caminar normal: en el video un paso corto llegó solo a 9 %, bajo el ±15 % anterior, y se "
+                    "perdían 2 de 8. Llegada ajustada a ≥±10 % el 28/11/2026 (8 de 8; con ≥±11 % vuelve a perder 2) y reposo a ≤±6 % para "
+                    "que quien ya camina no arme la sesión (el conteo es el mismo entre ±4 % y ±8 %). Un solo video de "
+                    "demostración. Cuenta pasos; **no comprueba que la punta vaya levantada** (la inclinación de un pie en movimiento es "
+                    "demasiado ruidosa con el modelo «lite»)."),
     Perfil("toe_walk", "Caminar de puntas de los pies", "Pasos sobre las puntas", "separacion_pies", "media", "sube",
-           reposo=8.0, llegada=15.0, rango_minimo=8.0, vista="perfil", cue_llegada="paso", cue_reposo="paso", unidad="%",
+           reposo=6.0, llegada=10.0, rango_minimo=8.0, vista="perfil", cue_llegada="paso", cue_reposo="paso", unidad="%",
            modo="alternancia", cuenta="pasos",
-           supuesto="Pasos más cortos que al caminar normal. Cuenta pasos; **no comprueba que el talón vaya levantado**."),
+           supuesto="Pasos más cortos que al caminar normal: algunos pasos no llegaban a ±15 % (uno marcó 14,6 %). Llegada ajustada a "
+                    "≥±10 % el 28/11/2026 con 2 videos de demostración: de 3 de 6 y 5 de 7 pasa a 5 de 6 y 7 de 7; reposo a ≤±6 % para "
+                    "que quien ya camina no arme la sesión (el conteo es el mismo entre ±4 % y ±8 %). Cuenta pasos; "
+                    "**no comprueba que el talón vaya levantado**."),
     Perfil("figure_eight", "Caminar y dar la vuelta", "Caminar en ocho (vueltas)", "orientacion", "media", "sube",
            reposo=5.0, llegada=10.0, rango_minimo=5.0, vista="perfil", cue_llegada="seguir", cue_reposo="seguir", unidad="%",
            modo="alternancia", cuenta="vueltas", por_cuenta=2, armado="visible",

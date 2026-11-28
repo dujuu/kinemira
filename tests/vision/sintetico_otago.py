@@ -21,9 +21,9 @@ from tests.vision import sintetico as S
 
 # (valor en reposo natural, valor al llegar con margen sobre el umbral) de cada perfil.
 CICLO = {
-    "ankle_pump": (90.0, 130.0),
+    "ankle_pump": (100.0, 140.0),      # umbrales ajustados el 28/11/2026 con videos: reposo ≤117°, llegada ≥128°
     "knee_flexion": (175.0, 80.0),
-    "heel_raise": (0.0, 28.0),
+    "heel_raise": (0.0, 14.0),         # umbrales ajustados el 28/11/2026 con videos: reposo ≤2°, llegada ≥6°
     "toe_raise": (0.0, -18.0),
     "knee_bend": (175.0, 130.0),
     "hip_abduction": (2.0, 30.0),
