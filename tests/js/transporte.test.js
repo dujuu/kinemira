@@ -288,6 +288,29 @@ test("un cuadro que se estaba codificando cuando se pausó el envío no sale", a
   assert.ok(socket.enviados("frame").length >= 1);            // y al reanudar el envío no queda trabado
 });
 
+test("reanudarEnvio vuelve a poner en marcha un <video> que el navegador dejó detenido mientras estuvo oculto", async () => {
+  let llamadas = 0;
+  const { t, socket } = armar({ video: { paused: true, srcObject: {}, videoWidth: 640, videoHeight: 480, play: () => { llamadas++; return Promise.resolve(); } } });
+  t.conectar(); socket.recibir("connect"); socket.recibir("sesion_lista", {}); await esperar();
+  t.pausarEnvio();
+  assert.equal(llamadas, 0);
+  t.reanudarEnvio(); await esperar();
+  assert.equal(llamadas, 1);
+});
+
+test("tras pausar y reanudar, la respuesta del cuadro que estaba en vuelo se descarta y la siguiente sí cuenta", async () => {
+  const { t, socket, avisos } = armar();
+  t.conectar(); socket.recibir("connect"); socket.recibir("sesion_lista", {}); await esperar();
+  assert.equal(socket.enviados("frame").length, 1);          // un cuadro en vuelo
+  t.pausarEnvio();
+  t.reanudarEnvio(); await esperar();
+  socket.recibir("frame_procesado", { count: 1 });          // respuesta del cuadro de antes de la pausa: se ignora
+  socket.recibir("frame_procesado", { count: 2 });          // respuesta del cuadro nuevo
+  const frames = avisos.filter((a) => a[0] === "onFrame");
+  assert.equal(frames.length, 1);
+  assert.equal(frames[0][1].count, 2);
+});
+
 test("con el envío en pausa ni siquiera se dibuja ni se codifica un cuadro", async () => {
   const { t, socket } = armar();
   let dibujados = 0;

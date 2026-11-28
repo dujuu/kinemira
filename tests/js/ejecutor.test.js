@@ -24,7 +24,7 @@ function armar(planObjeto, opciones = {}) {
     conectar() { this.conexiones++; this.socket = {}; this.payload = this.payloadIniciar(); },
     iniciarSesion() { this.reinicios++; this.payload = this.payloadIniciar(); return true; },
     async finalizarSesion() { this.finalizaciones++; return { error: null, respuesta: { guardado: true, logro: opciones.logro || null } }; },
-    cerrarTodo() { this.cierres++; this.socket = null; }, cerrarConexion() { this.cierresConexion++; this.socket = null; },
+    cerrarTodo() { this.cierres++; this.socket = null; }, cerrarConexion() { this.cierresConexion++; this.socket = null; this.enPausa = false; },
     pausarEnvio() { this.enPausa = true; this.pausasEnvio++; }, reanudarEnvio() { this.enPausa = false; this.reanudaciones++; },
   };
   const relojes = [];
@@ -218,6 +218,7 @@ test("pausar un paso de tiempo detiene el temporizador y reanudar lo vuelve a ar
   assert.equal(vista.pausas, 1);
   assert.equal(e.vm.pausado, true);
   poner(9000); await e.reanudar();
+  assert.equal(e.vm.segundosTiempo, 10);                                 // los 8 s de pausa no se descuentan
   assert.equal(relojes.length, 2);
   assert.equal(relojes[1].activo, true);
   assert.equal(vista.reanudadas, 1);
@@ -300,6 +301,20 @@ test("volver a la pestaña durante la pausa no termina ni cuenta", async () => {
   poner(60000); await e.tick();
   assert.equal(e.estado.fase, "ejecutando");
   assert.equal(vista.terminada, 0);
+  assert.equal(e.vm.segundosTiempo, 7);                                  // quedan los 7 s que faltaban al pausar
+});
+
+test("perder la cámara en pausa quita la pausa, cierra la conexión y sigue como declarado", async () => {
+  const { e, vista, transporte } = armar(plan(camara()));
+  await e.empezar(); await e.comenzar(); await reposo();
+  await e.pausar();
+  assert.equal(transporte.enPausa, true);
+  transporte.hooks.onCamaraPerdida(); await reposo();
+  assert.equal(e.vm.pausado, false);
+  assert.equal(vista.errores.length, 1);
+  assert.equal(transporte.cierresConexion, 1);
+  assert.equal(transporte.enPausa, false);
+  assert.equal(e.vm.sinCamara, true);
 });
 
 test("pausar un paso de tiempo no toca el envío de la cámara (no usa cámara)", async () => {

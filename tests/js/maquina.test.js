@@ -191,6 +191,9 @@ test("si la camara no sirve el ejercicio sigue como declarado, con el total de a
   assert.equal(e.fase, M.FASE.EJECUTANDO);
   assert.equal(e.aviso, "sin_camara");
   assert.equal(M.vista(e, 1).sinCamara, true);
+  const pausa = M.transicion(e, { tipo: "pausar" }, 2);                         // sin camara es declarado: no se pausa
+  assert.deepEqual(pausa.efectos, []);
+  assert.equal(pausa.estado.pausadoDesde, null);
   assert.equal(correr(e, [{ tipo: "cuadro", conteo: 99 }, 2]).e.fase, M.FASE.EJECUTANDO);   // ya no cuenta con camara
   const r = correr(e, [{ tipo: "termine" }, 3]);
   assert.equal(r.e.fase, M.FASE.TERMINADA);

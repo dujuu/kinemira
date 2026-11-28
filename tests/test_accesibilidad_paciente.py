@@ -136,6 +136,8 @@ def test_la_ejecucion_tiene_su_bloque_de_ejemplo_y_sigue_con_dos_acciones(login_
     html = login_as("paciente").get("/mi/sesion").get_data(as_text=True)
     ejecutando = re.search(r"<section data-pantalla=\"ejecutando\".*?</section>", html, re.S).group(0)
     assert 'data-bloque="ejemplo"' in ejecutando
+    bloque = re.search(r"<div[^>]*data-bloque=\"ejemplo\"[^>]*>", ejecutando).group(0)
+    assert re.search(r"\shidden(\s|=|>)", bloque), bloque         # sin pausa el ejemplo no se ve, ni antes de que cargue la página
     assert _acciones_posibles(ejecutando) == 2      # «Terminé», «Ver ejemplo» y «Seguir» comparten un solo botón + «Detener»
 
 
