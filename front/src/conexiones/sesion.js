@@ -40,6 +40,9 @@ export function conectarSesion({ vista, plan, frases, voz: vozActiva, ayudas = {
     alConexion: (lenta) => vista.alConexion(lenta),
     alCuadro: (datos) => { vista.alCuadro(datos); guia.alCuadro(datos); },
     alIniciarSerie: () => guia.reiniciar(),
+    // «Ver ejemplo»: se corta lo que se esté diciendo y, al seguir, la guía arranca de cero (sin corregir con datos viejos).
+    alPausar: () => voz.detener(),
+    alReanudar: () => guia.reiniciar(),
     alCerrarSerie: (resultado) => guia.alCerrarSerie(resultado),
     alTerminar: (vm) => vista.alTerminar(vm),
     alDetener: (vm) => { guia.alCerrar(); vista.alDetener(vm); },
@@ -71,6 +74,8 @@ export function conectarSesion({ vista, plan, frases, voz: vozActiva, ayudas = {
     "empezar": () => ejecutor.comenzar(),
     "saltar-video": () => ejecutor.saltarVideo(),
     "termine": () => ejecutor.termine(),
+    "ver-ejemplo": () => ejecutor.pausar(),
+    "reanudar": () => ejecutor.reanudar(),
     "mas-tiempo": () => ejecutor.masTiempo(),
     "detener": () => ejecutor.detener(),
   };

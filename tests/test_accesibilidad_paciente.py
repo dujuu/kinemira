@@ -132,6 +132,13 @@ def test_ninguna_pantalla_de_la_sesion_tiene_mas_de_dos_acciones(login_as, mundo
     assert cuenta["ejecutando"] == 2 and cuenta["video"] == 2 and cuenta["terminada"] == 1
 
 
+def test_la_ejecucion_tiene_su_bloque_de_ejemplo_y_sigue_con_dos_acciones(login_as, mundo):
+    html = login_as("paciente").get("/mi/sesion").get_data(as_text=True)
+    ejecutando = re.search(r"<section data-pantalla=\"ejecutando\".*?</section>", html, re.S).group(0)
+    assert 'data-bloque="ejemplo"' in ejecutando
+    assert _acciones_posibles(ejecutando) == 2      # «Terminé», «Ver ejemplo» y «Seguir» comparten un solo botón + «Detener»
+
+
 def _paginas(login_as, mundo, client):
     c = login_as("paciente")
     sin_plan_antes = list(mundo.rows("AsignacionesCapsula"))

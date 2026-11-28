@@ -19,3 +19,5 @@
 .fe__rotulo { font-weight: 700; }
 .fe__vista { font-size: 0.85em; }
 .px .fe:not(.fe--pares) { max-width: 11rem; }
+/* En pausa la figura se ve más grande: la pantalla del teléfono es chica y ya no hay cámara que tapar. */
+.px .px-ejemplo .fe:not(.fe--pares) { max-width: min(20rem, 80vw); }

@@ -9,6 +9,7 @@
 <script setup>
 import { computed, nextTick, ref, shallowRef } from "vue";
 import FiguraEjercicio from "./FiguraEjercicio.vue";
+import { tieneFigura } from "../lib/tiene_figura.js";
 
 const props = defineProps({
   marca: { type: String, required: true },
@@ -28,6 +29,12 @@ const AVISO = {
   sin_camara: "No usaremos la cámara en este ejercicio.",
 };
 const TIEMPO_REFUERZO_MS = 8000;
+// El botón junto a «Detener» en la ejecución es uno solo (HU-16: dos acciones como máximo) y cambia de papel según el momento.
+const SECUNDARIA = {
+  "termine": { texto: "Terminé", icono: "fa-check" },
+  "ver-ejemplo": { texto: "Ver ejemplo", icono: "fa-eye" },
+  "reanudar": { texto: "Seguir con el ejercicio", icono: "fa-play" },
+};
 
 const vm = shallowRef({ fase: "inicial" });
 const mensajeError = ref("");
@@ -48,6 +55,16 @@ const paso = computed(() => vm.value.paso || null);
 const encabezado = computed(() => (paso.value && !terminal.value ? `Ejercicio ${vm.value.numero} de ${vm.value.total}` : ""));
 const hayPuntos = computed(() => Boolean(vm.value.total) && !terminal.value);
 const tipo = computed(() => (paso.value ? (vm.value.sinCamara ? "declarado" : paso.value.tipo) : null));
+// La pausa se lee siempre del modelo (la máquina la quita sin avisar al detener, saltar o perder la cámara): nada se guarda aparte.
+const pausado = computed(() => vm.value.pausado === true);
+const hayFigura = computed(() => Boolean(paso.value) && tieneFigura(paso.value.tipo_evaluacion));
+const accionSecundaria = computed(() => {
+  if (pausado.value) return "reanudar";
+  if (tipo.value === "declarado") return "termine";
+  if ((tipo.value === "camara" || tipo.value === "tiempo") && hayFigura.value) return "ver-ejemplo";
+  return null;
+});
+const secundaria = computed(() => SECUNDARIA[accionSecundaria.value] || null);
 const detalles = computed(() => {
   const p = paso.value;
   if (!p) return "";
@@ -68,17 +85,24 @@ function claseDelPunto(i) {
 
 // ---- Interfaz que usan el ejecutor y la guía (la misma que tenía VistaPaciente) ----------------------------------
 function render(nuevo) {
+  const estabaPausado = pausado.value;
   vm.value = { ...nuevo };
-  if (terminal.value) ocultarAvisosDeGuia();
+  if (terminal.value || pausado.value) ocultarAvisosDeGuia();
   tipoMedido = tipo.value === "camara" ? (paso.value && paso.value.tipo_evaluacion) : null;
   if (tipo.value !== "camara" && esqueleto) esqueleto.limpiar();
   enfocar(pantalla.value);
+  // Al pausar o seguir, el foco vuelve al título (que cambia de texto): quien usa lector de pantalla oye en qué quedó el ejercicio.
+  if (pausado.value !== estabaPausado && pantalla.value === "ejecutando") enfocarTitulo("ejecutando");
 }
 
 // Al cambiar de pantalla el foco va a su título: quien usa lector de pantalla oye de qué trata la nueva.
 function enfocar(nombre) {
   if (faseVisible === nombre) return;
   faseVisible = nombre;
+  enfocarTitulo(nombre);
+}
+
+function enfocarTitulo(nombre) {
   nextTick(() => {
     const titulo = document.querySelector(`#sesion [data-pantalla="${nombre}"] [data-titulo]`);
     if (titulo) titulo.focus({ preventScroll: true });
@@ -157,9 +181,9 @@ defineExpose({
   </section>
 
   <section data-pantalla="ejecutando" :hidden="pantalla !== 'ejecutando'">
-    <h1 class="px-visualmente-oculto" tabindex="-1" data-titulo>Haz el ejercicio</h1>
+    <h1 class="px-visualmente-oculto" tabindex="-1" data-titulo>{{ pausado ? "Ejercicio en pausa" : "Haz el ejercicio" }}</h1>
     <p class="px-chip px-chip--centro" data-campo="serie">{{ serie }}</p>
-    <div data-bloque="camara" :hidden="tipo !== 'camara'">
+    <div data-bloque="camara" :hidden="tipo !== 'camara' || pausado">
       <div class="px-escenario" data-campo="escenario" :data-estado="estadoEscenario">
         <video id="px-camara" autoplay muted playsinline aria-label="Tu imagen en la cámara"></video>
         <canvas id="px-esqueleto" class="px-escenario__capa" aria-hidden="true"></canvas>
@@ -171,20 +195,26 @@ defineExpose({
       </div>
       <p class="px-mensaje px-mensaje--aviso px-centro" data-campo="conexion" role="status" :hidden="!conexionLenta">Tu conexión está lenta. Puede que el conteo se retrase un poco; sigue con calma.</p>
     </div>
-    <div data-bloque="tiempo" :hidden="tipo !== 'tiempo'">
+    <div data-bloque="tiempo" :hidden="tipo !== 'tiempo' || pausado">
       <div class="px-anillo">
         <p class="px-numero px-centro" data-campo="segundos-tiempo" aria-live="off">{{ vm.segundosTiempo ?? 0 }}</p>
         <p class="px-grande px-centro">segundos</p>
       </div>
     </div>
     <div data-bloque="declarado" :hidden="tipo !== 'declarado'">
+      <FiguraEjercicio v-if="tipo === 'declarado' && hayFigura" :tipo="paso.tipo_evaluacion" :nombre="paso.nombre" />
       <div class="px-marcador">
         <p class="px-titulo px-centro" data-campo="dosis-ejecucion">{{ paso ? paso.dosis_texto : "" }}</p>
         <p class="px-grande px-centro" data-campo="aviso-ejecucion">{{ aviso }}</p>
       </div>
     </div>
+    <!-- En pausa se ve la figura grande (la cámara queda conectada pero oculta: ya no hay nada que tapar). -->
+    <div class="px-ejemplo" data-bloque="ejemplo" :hidden="!pausado">
+      <FiguraEjercicio v-if="pausado && hayFigura" :tipo="paso.tipo_evaluacion" :nombre="paso.nombre" />
+      <p class="px-texto px-centro">El ejercicio está en pausa. Cuando quieras, sigue.</p>
+    </div>
     <div class="px-acciones">
-      <button type="button" class="px-boton" data-accion="termine" :hidden="tipo !== 'declarado'" @click="emit('accion', 'termine')"><i class="fa-solid fa-check" aria-hidden="true"></i>Terminé</button>
+      <button type="button" class="px-boton" :class="{ 'px-boton--secundario': accionSecundaria === 'ver-ejemplo' }" :data-accion="accionSecundaria" :hidden="!accionSecundaria" @click="emit('accion', accionSecundaria)"><i v-if="secundaria" class="fa-solid" :class="secundaria.icono" aria-hidden="true"></i>{{ secundaria ? secundaria.texto : "" }}</button>
       <button type="button" class="px-boton px-boton--peligro" data-accion="detener" @click="emit('accion', 'detener')">Detener</button>
     </div>
   </section>
