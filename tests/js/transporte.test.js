@@ -230,3 +230,71 @@ test("al achicar la imagen por la conexion, el cuadro que sale es mas chico", as
   } finally { performance.now = reloj; }
   assert.deepEqual([canvas.width, canvas.height], [320, 240]);
 });
+
+// ---- Pausa reversible del envío de cuadros (p. ej. «Ver ejemplo»): no cierra ni reinicia la sesión del servidor
+test("pausarEnvio detiene los cuadros sin cerrar la sesión y reanudarEnvio los retoma", async () => {
+  const { t, socket } = armar();
+  t.conectar(); socket.recibir("connect"); socket.recibir("sesion_lista", {}); await esperar();
+  const antes = socket.enviados("frame").length;
+  assert.ok(antes >= 1);
+  t.pausarEnvio(); await esperar(40);
+  assert.equal(socket.enviados("frame").length, antes);
+  assert.equal(socket.enviados("finalizar_sesion").length, 0);
+  assert.equal(socket.desconectado, false);
+  t.reanudarEnvio(); await esperar(40);
+  assert.ok(socket.enviados("frame").length > antes);
+});
+
+test("si «sesion_lista» llega con el envío en pausa, no salen cuadros hasta reanudar", async () => {
+  const { t, socket } = armar();
+  t.conectar(); socket.recibir("connect");
+  t.pausarEnvio(); socket.recibir("sesion_lista", {}); await esperar(40);
+  assert.equal(socket.enviados("frame").length, 0);
+  t.reanudarEnvio(); await esperar(40);
+  assert.ok(socket.enviados("frame").length >= 1);
+});
+
+test("reanudarEnvio antes de «sesion_lista» no manda cuadros: espera la confirmación del servidor", async () => {
+  const { t, socket } = armar();
+  t.conectar(); socket.recibir("connect");
+  t.pausarEnvio(); t.reanudarEnvio(); await esperar(40);
+  assert.equal(socket.enviados("frame").length, 0);
+  socket.recibir("sesion_lista", {}); await esperar(40);
+  assert.ok(socket.enviados("frame").length >= 1);
+});
+
+test("cerrarConexion quita la pausa: una conexión nueva envía cuadros", async () => {
+  const { t, socket } = armar();
+  t.conectar(); socket.recibir("connect"); socket.recibir("sesion_lista", {});
+  t.pausarEnvio(); t.cerrarConexion();
+  socket.connected = true;                                    // el socket falso queda desconectado tras cerrarConexion; aquí se simula la conexión nueva
+  t.conectar(); socket.recibir("connect"); socket.recibir("sesion_lista", {}); await esperar(40);
+  assert.ok(socket.enviados("frame").length >= 1);
+});
+
+test("un cuadro que se estaba codificando cuando se pausó el envío no sale", async () => {
+  const { t, socket, canvas } = armar();
+  const toBlobSincrono = canvas.toBlob;
+  let terminarCodificacion;
+  canvas.toBlob = (callback) => { terminarCodificacion = () => callback({ size: 1000 }); };
+  t.conectar(); socket.recibir("connect"); socket.recibir("sesion_lista", {}); await esperar();
+  assert.ok(terminarCodificacion);                            // hay un cuadro codificándose
+  t.pausarEnvio();
+  terminarCodificacion();
+  assert.equal(socket.enviados("frame").length, 0);
+  assert.equal(t._vuelo.length, 0);
+  canvas.toBlob = toBlobSincrono;
+  t.reanudarEnvio(); await esperar(40);
+  assert.ok(socket.enviados("frame").length >= 1);            // y al reanudar el envío no queda trabado
+});
+
+test("con el envío en pausa ni siquiera se dibuja ni se codifica un cuadro", async () => {
+  const { t, socket } = armar();
+  let dibujados = 0;
+  t.ctx.drawImage = () => { dibujados++; };
+  t.conectar(); socket.recibir("connect");
+  t.pausarEnvio(); socket.recibir("sesion_lista", {}); await esperar(40);   // «sesion_lista» programa el bucle, pero la pausa lo frena
+  assert.equal(dibujados, 0);
+  t.reanudarEnvio(); await esperar(40);
+  assert.ok(dibujados >= 1);
+});

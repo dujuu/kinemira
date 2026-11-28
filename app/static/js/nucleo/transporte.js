@@ -66,6 +66,7 @@
       this._lenta = false;
       this._ultimoEnvioTs = 0;
       this._pausado = true;      // no se envían cuadros hasta que el servidor confirma la sesión
+      this._pausaPersona = false; // pausa pedida desde fuera (pausarEnvio): independiente de _pausado, la sesión sigue abierta
     }
 
     get intervaloMinimoMs() {
@@ -207,6 +208,7 @@
       this._descartar = 0;
       this._codificando = false;
       this._pausado = true;
+      this._pausaPersona = false;
       if (this.adaptacion) {
         this.adaptacion.reiniciar();
         this.calidadJpeg = this.adaptacion.calidad;
@@ -223,6 +225,22 @@
     }
 
     // ------------------------------------------------------------- bucle de envío
+    /** Detiene el envío de cuadros SIN cerrar ni reiniciar la sesión del servidor (p. ej. mientras la persona mira
+     *  el ejemplo del ejercicio). No toca `_pausado` (el de «esperando sesion_lista»): se deshace con reanudarEnvio(). */
+    pausarEnvio() {
+      this._pausaPersona = true;
+      this._cancelarTemporizador();
+      // Igual que _pausar(): lo que está en vuelo se ignora al llegar, para que no se tome por respuesta de lo nuevo.
+      this._descartar += this._vuelo.length;
+      this._vuelo = [];
+    }
+
+    /** Retoma el envío tras pausarEnvio(). Si aún se espera «sesion_lista», no sale nada: ese manejador arranca el envío. */
+    reanudarEnvio() {
+      this._pausaPersona = false;
+      if (!this._pausado && this.conectado) this._programar(0);
+    }
+
     _pausar() {
       this._pausado = true;
       this._cancelarTemporizador();
@@ -271,7 +289,7 @@
     }
 
     _enviarCuadro() {
-      if (this._codificando || this._pausado || !this.conectado || this._vuelo.length >= this.enVueloMax) return;
+      if (this._codificando || this._pausado || this._pausaPersona || !this.conectado || this._vuelo.length >= this.enVueloMax) return;
       const inicio = performance.now();
       this.ctx.drawImage(this.video, 0, 0, this.canvas.width, this.canvas.height);
       this._codificando = true;
@@ -279,7 +297,7 @@
       // sin pasar por base64. `_codificando` evita reencolar mientras se codifica.
       this.canvas.toBlob((blob) => {
         this._codificando = false;
-        if (!blob || !this.conectado || this._pausado) return;
+        if (!blob || !this.conectado || this._pausado || this._pausaPersona) return;
         const enviado = performance.now();
         this._ultimoEnvioTs = enviado;
         this._vuelo.push({ inicio, enviado, bytes: blob.size });
