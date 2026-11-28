@@ -52,6 +52,17 @@ estilo que los demás avisos (`px-mensaje--aviso`, colores de los tokens ya revi
 evaluación (`.aviso-grabacion` en `camara.css`, colores de los tokens). Lo cubre `tests/test_accesibilidad_paciente.py`; grabar nunca puede
 cortar ni demorar el ejercicio, y si no se puede grabar la pantalla no muestra ningún error (solo la consola).
 
+**Ver el video (28/11/2026, módulo 3).** La página `/grabaciones/<id>` (`VerGrabacion.vue`) es del **kinesiólogo**, no de la persona mayor, y
+sigue el mismo criterio que sus demás pantallas: el reproductor es el nativo del navegador (`<video controls>`, que ya se maneja con el
+teclado y con lector de pantalla), **no arranca solo** (`preload="metadata"`, sin `autoplay`), lleva un `aria-label` con el ejercicio y el
+paciente y un texto alternativo si el navegador no lo puede mostrar. «Este video se elimina el dd/mm» es un aviso `role="note"` con
+texto (no depende del color) y las dos acciones son enlaces con texto («Descargar el video», «Volver al historial»). En el historial,
+«Ver video» lleva un texto oculto con el ejercicio y la fecha para que el lector de pantalla no lea veinte enlaces iguales. Una fila sin
+video, o con el video ya vencido, no dice nada. El texto de la casilla de autorización (`FormularioPaciente.vue`) es un `<label>` real
+unido a su ayuda con `aria-describedby`. Los videos **no tienen sonido**, así que no corresponde subtitularlos; lo que se ve en ellos
+también queda dicho en el historial (repeticiones, duración y alertas de la serie), que es la alternativa en texto (WCAG 1.2.1). Lo cubre
+`tests/test_ver_grabaciones.py`.
+
 ## Perfil sensorial (13/11/2026)
 
 El kinesiólogo registra cuánto ve y cuánto oye la persona (`normal`, `reducida` o `ausente`) y la pantalla de la persona se adapta; con los dos

@@ -1,0 +1,11 @@
+/* Video de un ejercicio: la página donde el kinesiólogo lo ve y lo descarga.
+   Usa solo tokens de tokens.css (sin colores literales). */
+
+.gt-video {
+  display: block;
+  width: 100%;
+  max-height: 70vh;
+  margin: 0 0 var(--gt-space-4);
+  background-color: var(--gt-surface-dark);
+  border-radius: var(--gt-radius-md);
+}

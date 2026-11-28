@@ -1,4 +1,4 @@
-from wtforms import Form, SelectField, StringField, TextAreaField
+from wtforms import BooleanField, Form, SelectField, StringField, TextAreaField
 from wtforms.validators import AnyOf, DataRequired, Length, NumberRange, Optional, Regexp, ValidationError
 
 from app.constants import (ANIO_NACIMIENTO_MINIMO, ESTATURA_RANGO, EVALUACIONES, GENEROS, LARGO_NOMBRE,
@@ -66,6 +66,9 @@ class PacienteForm(Form):
     estatura = NumeroField(msg_invalido=_MSG_ESTATURA, validators=[
         Optional(), NumberRange(*ESTATURA_RANGO, message=_MSG_ESTATURA),
     ])
+    # «Autoriza que se grabe video de sus ejercicios»: desmarcada (o ausente) es «no». NO va en ``datos()``: desde cuándo autoriza
+    # depende de cómo estaba antes, y eso lo resuelve ``services/grabaciones.autorizacion`` en la ruta.
+    autorizaVideo = BooleanField()
 
     @classmethod
     def con_limitaciones(cls, formdata, limitaciones):
@@ -73,6 +76,10 @@ class PacienteForm(Form):
         form = cls(formdata)
         form.fkIdLimitacion.choices = [(str(lim["id"]), lim["nombre"]) for lim in limitaciones]
         return form
+
+    def autoriza_video(self):
+        """Lo que dice la casilla de video (solo valida si ``validate()`` fue True)."""
+        return bool(self.autorizaVideo.data)
 
     def datos(self):
         """Fila lista para el repositorio (solo valida si ``validate()`` fue True)."""

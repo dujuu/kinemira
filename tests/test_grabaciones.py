@@ -43,6 +43,52 @@ def test_vence_a_los_catorce_dias():
     assert grabaciones.vence_en(AHORA.astimezone(chile), 14) == datetime(2026, 12, 12, 15, 0, tzinfo=timezone.utc)
 
 
+def test_esta_vigente_solo_si_vence_despues_de_ahora_en_el_borde_exacto():
+    """Misma regla que ``listar_grabaciones_de`` (``eliminar_en > ahora``) y la purga (``eliminar_en <= ahora``): en el instante en
+    que vence, el video ya no existe."""
+    vence = AHORA + timedelta(days=14)
+    fila = {"eliminar_en": vence.isoformat()}
+    micro = timedelta(microseconds=1)
+    assert grabaciones.esta_vigente(fila, vence - micro) is True
+    assert grabaciones.esta_vigente(fila, vence) is False                 # el borde: vence justo ahora
+    assert grabaciones.esta_vigente(fila, vence + micro) is False
+    assert grabaciones.esta_vigente({"eliminar_en": vence.isoformat().replace("+00:00", "Z")}, vence - micro) is True
+    assert grabaciones.esta_vigente({"eliminar_en": vence.astimezone(timezone(timedelta(hours=-3))).isoformat()}, vence) is False
+    assert grabaciones.esta_vigente({"eliminar_en": vence.replace(tzinfo=None).isoformat()}, vence - micro) is True     # sin zona = UTC
+
+
+@pytest.mark.parametrize("fila", [None, {}, {"eliminar_en": None}, {"eliminar_en": ""}, {"eliminar_en": "mañana"}, {"eliminar_en": 12}])
+def test_esta_vigente_no_adivina_si_la_fecha_no_se_entiende(fila):
+    assert grabaciones.esta_vigente(fila, AHORA) is False                 # ante la duda, no se sirve
+
+
+def test_esta_vigente_coincide_con_lo_que_lista_y_con_lo_que_purga(repo):
+    vence = AHORA + timedelta(days=14)
+    fila, _ = repo.guardar_grabacion({"fk_id_paciente": 1, "fk_id_usuario": KINE_A, "fk_id_ejercicio": 9, "sesion_camara": SESION,
+                                      "ruta": "1/x.webm", "mime": "video/webm", "bytes": 5, "duracion": 1,
+                                      "creado_en": AHORA.isoformat(), "eliminar_en": vence.isoformat()})
+    for ahora in (vence - timedelta(seconds=1), vence, vence + timedelta(seconds=1)):
+        listada = bool(repo.listar_grabaciones_de(1, ahora))
+        purgable = bool(repo.listar_grabaciones_vencidas(ahora, 10))
+        assert grabaciones.esta_vigente(fila, ahora) is listada is (not purgable), ahora
+
+
+def test_el_dia_en_que_se_elimina_va_en_hora_de_chile():
+    # 2026-12-12 01:30 UTC es el 11/12 a las 22:30 en Chile (verano, UTC-3): para la persona el video se va el 11.
+    assert grabaciones.dia_de_eliminacion({"eliminar_en": "2026-12-12T01:30:00+00:00"}) == "11/12"
+    assert grabaciones.dia_de_eliminacion({"eliminar_en": "2026-12-12T15:00:00+00:00"}) == "12/12"
+    assert grabaciones.dia_de_eliminacion({}) == ""
+
+
+def test_el_nombre_de_la_descarga_sale_solo_de_numeros_y_no_de_texto_de_nadie():
+    fila = {"fk_id_paciente": 7, "fk_id_ejercicio": 9, "creado_en": "2026-11-28T15:00:00+00:00", "mime": "video/webm",
+            "ruta": "../../etc/passwd", "sesion_camara": "<script>"}
+    assert grabaciones.nombre_de_descarga(fila) == "video-paciente-7-ejercicio-9-2026-11-28.webm"
+    assert grabaciones.nombre_de_descarga({**fila, "mime": "video/mp4; codecs=avc1"}) == "video-paciente-7-ejercicio-9-2026-11-28.mp4"
+    # un creado_en de madrugada UTC cae el dia anterior en Chile: el nombre dice la fecha en que la persona hizo el ejercicio
+    assert grabaciones.nombre_de_descarga({**fila, "creado_en": "2026-11-28T01:00:00+00:00"}).endswith("2026-11-27.webm")
+
+
 def test_lo_que_se_guarda_vence_a_los_catorce_dias_de_creado(repo, almacen_fake):
     fila, motivo = grabaciones.guardar(repo, almacen_fake, _ticket(), VIDEO, "video/webm", 41.6, AHORA)
     assert motivo is None

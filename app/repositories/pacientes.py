@@ -6,7 +6,7 @@ from app.repositories.base import _filas, _limpiar_busqueda, _primera, _solo_per
 
 CAMPOS_PACIENTE = (
     "fk_id_kinesiologo", "fk_id_limitacion", "fecha_nacimiento",
-    "nombre_completo", "genero", "peso", "estatura", "creado_por", "vision", "audicion",
+    "nombre_completo", "genero", "peso", "estatura", "creado_por", "vision", "audicion", "autoriza_video", "autoriza_video_en",
 )
 
 

@@ -26,8 +26,12 @@ _TEXTOS = {
     404: ("404: página no encontrada", "fa-solid fa-compass", "No encontramos esta página",
           "La dirección puede estar mal escrita o la página ya no existe.", True),
     405: ("405: acción no disponible", "fa-solid fa-ban", "Esta acción no está disponible", "Vuelve al inicio e inténtalo desde allí.", True),
+    410: ("410: video ya no disponible", "fa-solid fa-hourglass-end", "Este video ya no está disponible",
+          "Los videos de los ejercicios se borran solos pasado su plazo para cuidar la privacidad de la persona. Los resultados de la sesión siguen en el historial.", True),
     429: ("429: demasiados intentos", "fa-solid fa-hourglass-half", "Demasiados intentos",
           "Hiciste muchas solicitudes en poco tiempo. Espera un minuto e inténtalo de nuevo.", True),
+    503: ("503: servicio no disponible", "fa-solid fa-triangle-exclamation", "No pudimos traer el video",
+          "El lugar donde se guardan los videos no responde por ahora. Intenta de nuevo en unos minutos.", True),
     500: ("500: error del servidor", "fa-solid fa-triangle-exclamation", "Algo salió mal de nuestro lado",
           "No pudimos completar la solicitud. Intenta de nuevo en unos minutos. Si el problema continúa, avísale a un administrador.", False),
 }
@@ -58,6 +62,16 @@ def forbidden(e):
 @bp.app_errorhandler(404)
 def page_not_found(e):
     return _pagina(404)
+
+
+@bp.app_errorhandler(410)
+def gone(e):
+    return _pagina(410)
+
+
+@bp.app_errorhandler(503)
+def service_unavailable(e):
+    return _pagina(503)
 
 
 @bp.app_errorhandler(405)

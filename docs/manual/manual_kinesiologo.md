@@ -59,6 +59,9 @@ Use el cuadro **«Buscar por nombre»** para encontrar a un paciente.
 Pulse **«Nuevo paciente»** y complete: nombre completo, fecha de nacimiento, género, **limitación física**, peso y estatura. Los campos con
 asterisco (*) son obligatorios.
 
+Al final del formulario está la casilla **«Autoriza que se grabe video de sus ejercicios (se borra a los 14 días)»**. Márquela **solo si la
+persona lo aceptó**; viene apagada. Se explica en la sección «Video de los ejercicios» (más abajo).
+
 ### La ficha del paciente
 
 ![Ficha del paciente](img/k05_ficha.png)
@@ -142,6 +145,25 @@ La pestaña **Historial** lista las evaluaciones con cámara, de la más recient
 
 ![Pestaña Historial](img/k08_historial.png)
 
+### Video de los ejercicios
+
+Si el paciente **autorizó el video**, la cámara también guarda un video de cada ejercicio que hace con cámara (en casa o en la consulta). El
+video **no tiene sonido** y la persona ve un aviso de texto, «Se está grabando este ejercicio».
+
+- **Autorizar.** En **Editar datos** (o al registrar al paciente), marque **«Autoriza que se grabe video de sus ejercicios (se borra a los
+  14 días)»**. La ficha, en **Datos**, dice si el video está autorizado y desde cuándo. Sin la casilla no se graba nada.
+- **Retirar la autorización.** Desmárquela. Desde ese momento no se graba más, pero **los videos ya grabados no se borran**: siguen disponibles
+  hasta que se cumplen los 14 días.
+- **Ver.** En la pestaña **Historial**, las series que tienen video traen **«Ver video»** y «se elimina el dd/mm». Se abre una página con el
+  reproductor, el ejercicio, el paciente, la fecha y la duración. Una serie sin video, o cuyo video ya se eliminó, no muestra nada.
+- **Descargar.** El botón **«Descargar el video»** baja el archivo con un nombre que solo lleva números y la fecha, nunca el nombre del
+  paciente. Si lo necesita para su trabajo, descárguelo antes de que se cumpla el plazo: **después ya no se puede recuperar**.
+- **Quién lo ve.** Solo usted, como kinesiólogo del paciente. **Ni otro kinesiólogo ni el administrador ni el propio paciente** pueden abrirlo.
+  Cada vez que ve, reproduce o descarga un video queda anotado en la auditoría con su nombre y el del paciente. Un video descargado es un dato
+  de salud: trátelo como parte de la ficha clínica.
+- **Plazo.** El video se elimina solo a los 14 días de grabado. Pasado el plazo la página responde que el video ya no está disponible,
+  aunque el archivo todavía no se haya borrado del sistema.
+
 ## 8. Descargar el reporte de progreso
 
 En la pestaña **Evolución**, pulse **«Descargar reporte (PDF)»**. El archivo reúne:
@@ -197,5 +219,6 @@ video de referencia. Al editar un ejercicio, el administrador también define en
 ### Auditoría
 ![Auditoría](img/a05_auditoria.png)
 
-**Auditoría** muestra quién hizo qué, sobre qué paciente y cuándo (ingresos, aperturas de ficha, descargas de reportes). No guarda contraseñas ni
-el contenido de los formularios.
+**Auditoría** muestra quién hizo qué, sobre qué paciente y cuándo (ingresos, aperturas de ficha, descargas de reportes, ver o descargar un video de
+un ejercicio, autorizar o retirar el video de un paciente). No guarda contraseñas ni el contenido de los formularios. El administrador ve en
+la auditoría **que** un kinesiólogo abrió un video, pero no puede ver el video.

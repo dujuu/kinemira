@@ -11,7 +11,8 @@ from app.auth import puede_acceder_rutina, puede_acceder_sesion
 from app.pagina import pagina as _pantalla
 from app.constants import EVALUACIONES, GENEROS, MSG_CARGA_ERROR, OBJETIVOS_CAPSULA, OBJETIVOS_RUTINA
 from app.repositories import get_repo
-from app.services import acceso_paciente, adherencia, asignaciones, evolucion, panel, perfil_sensorial, progresion
+from app.services import (acceso_paciente, adherencia, almacen_video, asignaciones, evolucion, grabaciones, panel, perfil_sensorial,
+                          progresion)
 from app.services.historial import pagina_de_historial
 from app.settings import get_settings
 from app.utils import formato
@@ -20,7 +21,12 @@ from app.utils.formato import numero_texto
 log = logging.getLogger(__name__)
 
 PACIENTE_VACIO = {"nombrePaciente": "", "fechaNacimiento": "", "genero": "", "fkIdLimitacion": "", "peso": "",
-                  "estatura": "", "vision": "normal", "audicion": "normal"}
+                  "estatura": "", "vision": "normal", "audicion": "normal", "autorizaVideo": False}
+
+
+def opciones_video():
+    """Lo que el formulario necesita saber del video: a los cuántos días se borra (el texto de la casilla no puede mentir)."""
+    return {"video_dias": get_settings().grabaciones_dias}
 
 
 def opciones_sentidos():
@@ -74,7 +80,8 @@ def valores_de_paciente(paciente):
             "genero": (paciente.get("genero") or "").lower(),
             "fkIdLimitacion": str(paciente.get("fk_id_limitacion") or ""),
             "peso": numero_texto(paciente.get("peso")), "estatura": numero_texto(paciente.get("estatura")),
-            "vision": perfil_sensorial.nivel(paciente.get("vision")), "audicion": perfil_sensorial.nivel(paciente.get("audicion"))}
+            "vision": perfil_sensorial.nivel(paciente.get("vision")), "audicion": perfil_sensorial.nivel(paciente.get("audicion")),
+            "autorizaVideo": bool(paciente.get("autoriza_video"))}
 
 
 def valores_de_rutina(rutina):
@@ -150,8 +157,9 @@ _TITULO_PESTANA = {"sesiones": "Sesiones", "rutinas": "Rutinas", "programa": "Pr
 # --- Lo que sale al navegador: solo los campos que la pantalla muestra (las filas de la base traen más de lo necesario). ---
 def _paciente_visible(p):
     visible = {k: p.get(k) for k in ("id_paciente", "nombre_completo", "fecha_nacimiento", "genero", "fk_id_limitacion", "peso", "estatura",
-                                     "guia_por_voz")}
-    return {**visible, "vision": perfil_sensorial.nivel(p.get("vision")), "audicion": perfil_sensorial.nivel(p.get("audicion"))}
+                                     "guia_por_voz", "autoriza_video_en")}
+    return {**visible, "vision": perfil_sensorial.nivel(p.get("vision")), "audicion": perfil_sensorial.nivel(p.get("audicion")),
+            "autoriza_video": bool(p.get("autoriza_video"))}
 
 
 def _sesion_visible(s):
@@ -166,7 +174,7 @@ def _historial_visible(h):
     if h is None:
         return None
     return {"total": h.total, "pagina": h.pagina, "paginas_total": h.paginas_total,
-            "filas": [{k: f.get(k) for k in ("id", "fecha", "ejercicio", "categoria", "repeticiones", "duracion", "alertas", "motivo", "lugar")}
+            "filas": [{k: f.get(k) for k in ("id", "fecha", "ejercicio", "categoria", "repeticiones", "duracion", "alertas", "motivo", "lugar", "video")}
                       for f in h.filas]}
 
 
@@ -195,6 +203,14 @@ def _seguimiento_visible(seg):
             "vigente": _asignacion_visible(seg["vigente"]) if seg["vigente"] else None, "adherencia": seg["adherencia"]}
 
 
+def _liberar_videos_vencidos(repo, ahora):
+    """Al listar el historial se borra lo vencido (a lo más una vez por hora); nunca falla ni demora la pantalla más de lo debido."""
+    try:
+        grabaciones.purgar_si_toca(repo, almacen_video.get_almacen(), ahora)
+    except Exception:
+        log.exception("No se pudo liberar el espacio de los videos vencidos")
+
+
 def render_ficha(paciente, pestana="datos", edicion=False, status=200, val_paciente=None, err_paciente=None,
                  val_sesion=None, err_sesion=None, val_rutina=None, err_rutina=None, pagina=1,
                  val_asignacion=None, err_asignacion=None, acceso_nuevo=None, val_observacion=None, err_observacion=None):
@@ -209,7 +225,9 @@ def render_ficha(paciente, pestana="datos", edicion=False, status=200, val_pacie
         rutinas = repo.listar_rutinas_de(paciente["id_paciente"])
         ejercicios_por_rutina = repo.contar_ejercicios_por_rutina([r["id"] for r in rutinas])
         if pestana == "historial" and not edicion:
-            historial = pagina_de_historial(repo, paciente["id_paciente"], pagina)
+            ahora = datetime.now(timezone.utc)
+            historial = pagina_de_historial(repo, paciente["id_paciente"], pagina, ahora=ahora)
+            _liberar_videos_vencidos(repo, ahora)
         if pestana == "programa" and not edicion:
             programa = _programa_de(repo, paciente["id_paciente"])
             programa["advertencia"] = _advertencia_del_plan(repo, paciente, programa["vigente"])
@@ -246,7 +264,7 @@ def render_ficha(paciente, pestana="datos", edicion=False, status=200, val_pacie
         objetivos_rutina=opciones(OBJETIVOS_RUTINA), objetivo_texto=dict(OBJETIVOS_RUTINA),
         objetivo_capsula_texto=dict(OBJETIVOS_CAPSULA),
         genero_texto=dict(GENEROS), vision_texto=perfil_sensorial.TEXTO_VISION, audicion_texto=perfil_sensorial.TEXTO_AUDICION,
-        **opciones_sentidos(),
+        **opciones_sentidos(), **opciones_video(),
         val_paciente=val_paciente if val_paciente is not None else valores_de_paciente(paciente),
         err_paciente=err_paciente or {},
         val_sesion=val_sesion if val_sesion is not None else

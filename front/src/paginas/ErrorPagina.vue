@@ -1,4 +1,4 @@
-<!-- Páginas de error 400, 403, 404, 405, 429 y 500 (reemplaza a views/otros/<código>.html). No consulta nada: el servidor entrega los textos. -->
+<!-- Páginas de error 400, 403, 404, 405, 410, 429, 500 y 503 (reemplaza a views/otros/<código>.html). No consulta nada: el servidor entrega los textos. -->
 <script setup>
 import EstadoVacio from "../componentes/EstadoVacio.vue";
 

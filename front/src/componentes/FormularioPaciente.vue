@@ -12,6 +12,7 @@ defineProps({
   visiones: { type: Array, default: () => [] },
   audiciones: { type: Array, default: () => [] },
   hoy: { type: String, default: "" },
+  video_dias: { type: Number, default: 14 },
   enviar: { type: String, required: true },
   urlCancelar: { type: String, required: true },
 });
@@ -33,6 +34,16 @@ const pagina = inject("pagina");
                ayuda="Si no oye o oye poco, su pantalla agranda los avisos escritos y, si no oye, no usa la voz." />
     <CampoForm nombre="peso" etiqueta="Peso (kg)" :valor="valores.peso" :error="errores.peso" inputmode="decimal" autocomplete="off" ayuda="Entre 20 y 300 kg. Puedes usar coma." />
     <CampoForm nombre="estatura" etiqueta="Estatura (m)" :valor="valores.estatura" :error="errores.estatura" inputmode="decimal" autocomplete="off" ayuda="Entre 1,00 y 2,20 m. Puedes usar coma." />
+    <div class="gt-field">
+      <div class="form-check gt-casilla">
+        <input class="form-check-input" type="checkbox" id="autorizaVideo" name="autorizaVideo" value="y" :checked="Boolean(valores.autorizaVideo)" aria-describedby="autorizaVideo-ayuda">
+        <label class="form-check-label" for="autorizaVideo">Autoriza que se grabe video de sus ejercicios (se borra a los {{ video_dias }} días)</label>
+      </div>
+      <p class="gt-field__help" id="autorizaVideo-ayuda">
+        Marca esta casilla solo si la persona lo aceptó. Con ella marcada, la cámara también guarda un video de cada ejercicio, sin sonido, y solo tú puedes verlo y descargarlo.
+        Si la desmarcas, deja de grabarse, pero no borra los videos ya grabados: desaparecen solos a los {{ video_dias }} días.
+      </p>
+    </div>
     <div class="gt-actions-row">
       <button type="submit" class="btn btn-primary" data-loading-text="Guardando...">{{ enviar }}</button>
       <a class="btn btn-outline-secondary" :href="urlCancelar">Cancelar</a>

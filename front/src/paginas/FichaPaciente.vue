@@ -34,6 +34,7 @@ const props = defineProps({
   acceso_nuevo: { type: Object, default: null },
   error_carga: { type: Boolean, default: false },
   hoy: { type: String, default: "" },
+  video_dias: { type: Number, default: 14 },
   generos: { type: Array, default: () => [] },
   evaluaciones: { type: Array, default: () => [] },
   limitaciones: { type: Array, default: () => [] },
@@ -92,7 +93,7 @@ const pestanas = computed(() => [
 
     <FichaDatos v-if="pestana === 'datos'" :paciente="paciente" :nombre="nombre" :edicion="edicion" :genero_texto="genero_texto" :limitacion_texto="limitacion_texto"
                 :val_paciente="val_paciente" :err_paciente="err_paciente" :generos="generos" :limitaciones="limitaciones" :visiones="visiones" :audiciones="audiciones"
-                :vision_texto="vision_texto" :audicion_texto="audicion_texto" :hoy="hoy" />
+                :vision_texto="vision_texto" :audicion_texto="audicion_texto" :hoy="hoy" :video_dias="video_dias" />
     <FichaPrograma v-else-if="pestana === 'programa'" :programa="programa" :paciente="paciente" :nombre="nombre" :objetivo_capsula_texto="objetivo_capsula_texto"
                    :val_asignacion="val_asignacion" :err_asignacion="err_asignacion" :acceso_nuevo="acceso_nuevo" />
     <FichaHistorial v-else-if="pestana === 'historial'" :historial="historial" :urls_historial="urls_historial" :nombre="nombre" :id_paciente="idP" />

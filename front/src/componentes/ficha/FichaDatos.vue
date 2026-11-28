@@ -2,7 +2,7 @@
 <script setup>
 import Avatar from "../Avatar.vue";
 import FormularioPaciente from "../FormularioPaciente.vue";
-import { decimalEs, edadTexto, fechaDia } from "../../lib/formato.js";
+import { decimalEs, edadTexto, fechaDia, fechaHora } from "../../lib/formato.js";
 import { urlFor } from "../../lib/rutas.js";
 
 defineProps({
@@ -20,6 +20,7 @@ defineProps({
   vision_texto: { type: Object, default: () => ({}) },
   audicion_texto: { type: Object, default: () => ({}) },
   hoy: { type: String, default: "" },
+  video_dias: { type: Number, default: 14 },
 });
 const medida = (valor, unidad, vacio) => { const t = decimalEs(valor, ""); return t ? `${t} ${unidad}` : vacio; };
 </script>
@@ -29,7 +30,7 @@ const medida = (valor, unidad, vacio) => { const t = decimalEs(valor, ""); retur
     <template v-if="edicion">
       <h2 class="gt-section-head__title mb-4" id="titulo-pestana">Editar datos de {{ nombre }}</h2>
       <FormularioPaciente :accion="urlFor('pacientes.editar', { id_paciente: paciente.id_paciente })" :valores="val_paciente" :errores="err_paciente"
-                          :generos="generos" :limitaciones="limitaciones" :visiones="visiones" :audiciones="audiciones" :hoy="hoy" enviar="Guardar cambios"
+                          :generos="generos" :limitaciones="limitaciones" :visiones="visiones" :audiciones="audiciones" :hoy="hoy" :video_dias="video_dias" enviar="Guardar cambios"
                           :url-cancelar="urlFor('pacientes.ficha', { id_paciente: paciente.id_paciente })" />
     </template>
     <template v-else>
@@ -47,6 +48,8 @@ const medida = (valor, unidad, vacio) => { const t = decimalEs(valor, ""); retur
         <dt>Audición</dt><dd>{{ audicion_texto[paciente.audicion] || audicion_texto.normal }}</dd>
         <dt>Peso</dt><dd>{{ medida(paciente.peso, "kg", "No registrado") }}</dd>
         <dt>Estatura</dt><dd>{{ medida(paciente.estatura, "m", "No registrada") }}</dd>
+        <dt>Video de sus ejercicios</dt>
+        <dd><template v-if="paciente.autoriza_video">Autorizado<template v-if="paciente.autoriza_video_en"> desde el {{ fechaHora(paciente.autoriza_video_en) }}</template> (se borra a los {{ video_dias }} días)</template><template v-else>No autorizado</template></dd>
       </dl>
     </template>
   </section>

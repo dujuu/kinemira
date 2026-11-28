@@ -13,7 +13,7 @@ PLANTILLAS = os.path.join(RAIZ, "app", "templates")
 
 # Valores de ejemplo por argumento de ruta (existen en el fake y pertenecen al kine A).
 EJEMPLOS = {"id_paciente": 1, "id_sesion": 1, "id_rutina": 1, "id_kinesiologo": 2,
-            "id_usuario": 2, "id_ejercicio": 9, "id_item": 1, "id_capsula": 1, "id_asignacion": 1, "codigo": "ABCDEFGHJK", "filename": "css/base.css"}
+            "id_usuario": 2, "id_ejercicio": 9, "id_item": 1, "id_capsula": 1, "id_asignacion": 1, "id_grabacion": 1, "codigo": "ABCDEFGHJK", "filename": "css/base.css"}
 
 
 def reglas(metodo=None):
@@ -84,13 +84,21 @@ def test_cada_pantalla_que_piden_las_rutas_existe(app):
 
 # Rutas que solo abre quien trae un secreto valido (el enlace personal de la persona mayor).
 SOLO_CON_SECRETO = {"ingreso.enlace"}
+# Rutas que solo abre el kinesiologo DEL PACIENTE: todo otro rol recibe 404 a proposito (no se confirma que el video existe).
+SOLO_SU_KINESIOLOGO = {"grabaciones.ver", "grabaciones.archivo", "grabaciones.descargar"}
 
 
 @pytest.mark.parametrize("regla", _get_rutas(), ids=lambda r: r.endpoint)
-def test_get_no_responde_500_para_ningun_rol(app, login_as, regla):
+def test_get_no_responde_500_para_ningun_rol(app, login_as, regla, fake_db, almacen_fake):
     """GET sin 500 ni 404 para kine, admin y anonimo; al menos un rol puede entrar."""
     with app.test_request_context():
         url = url_for(regla.endpoint, **ejemplo(regla))
+    if regla.endpoint in SOLO_SU_KINESIOLOGO:
+        from tests.test_ver_grabaciones import _sembrar
+        _sembrar(fake_db, almacen_fake)
+        estados = {u: (login_as(u) if u else app.test_client()).get(url).status_code for u in ("kinea", "kineb", "admin", "paciente", None)}
+        assert estados == {"kinea": 200, "kineb": 404, "admin": 404, "paciente": 404, None: 302}, (url, estados)
+        return
     estados = {}
     for usuario in ("kinea", "admin", "paciente", None):
         c = login_as(usuario) if usuario else app.test_client()

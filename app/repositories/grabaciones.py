@@ -54,6 +54,17 @@ class GrabacionesMixin:
         return _filas(self._tabla("Grabaciones").select("*").eq("fk_id_paciente", id_paciente)
                       .gt("eliminar_en", _iso(ahora)).order("creado_en", desc=True).order("id", desc=True).execute())
 
+    def listar_grabaciones_de_sesiones(self, id_paciente, sesiones, ahora):
+        """Las grabaciones NO vencidas de esas sesiones de cámara del paciente (para marcar en el historial cuáles tienen video).
+
+        Una sola consulta para toda la página: ``id``, ``sesion_camara`` y ``eliminar_en``. Las sesiones se comparan como texto
+        (``Registros.sesion_camara`` es ``uuid`` y aquí es ``text``)."""
+        sesiones = sorted({str(s) for s in sesiones if s})
+        if not sesiones:
+            return []
+        return _filas(self._tabla("Grabaciones").select("id, fk_id_paciente, sesion_camara, eliminar_en").eq("fk_id_paciente", id_paciente)
+                      .in_("sesion_camara", sesiones).gt("eliminar_en", _iso(ahora)).execute())
+
     def listar_grabaciones_vencidas(self, ahora, limite):
         """Hasta ``limite`` grabaciones que ya vencieron (``eliminar_en <= ahora``), las más viejas primero (la purga)."""
         return _filas(self.como_servicio()._tabla("Grabaciones").select("*").lte("eliminar_en", _iso(ahora))

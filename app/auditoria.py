@@ -20,7 +20,7 @@ from flask_login import current_user
 log = logging.getLogger("auditoria")
 
 BLUEPRINTS_AUDITADOS = frozenset(
-    {"auth", "perfil", "usuarios", "pacientes", "panel", "sesiones", "rutinas", "capsulas", "programa", "seguimiento", "ingreso", "mi", "ejercicios", "auditoria"}
+    {"auth", "perfil", "usuarios", "pacientes", "panel", "sesiones", "rutinas", "capsulas", "programa", "seguimiento", "ingreso", "mi", "ejercicios", "auditoria", "grabaciones"}
 )
 _METODOS_IGNORADOS = frozenset({"HEAD", "OPTIONS"})
 _MAX_USERNAME, _MAX_AGENTE = 100, 200
@@ -83,6 +83,12 @@ ETIQUETAS = {
     "ejercicios.incompatibilidades": "Definir para qué limitaciones no es apto un ejercicio",
     "ejercicios.eliminar": "Eliminar ejercicio",
     "auditoria.listar": "Consultar la auditoría",
+    "grabaciones.subir": "Se guardó el video de un ejercicio",
+    "grabaciones.ver": "Ver el video de un ejercicio",
+    "grabaciones.archivo": "Reproducir el video de un ejercicio (el archivo)",
+    "grabaciones.descargar": "Descargar el video de un ejercicio",
+    "pacientes.video_autorizado": "Autorizar que se grabe video de los ejercicios de un paciente",
+    "pacientes.video_retirado": "Retirar la autorización de video de un paciente",
 }
 RESULTADOS = {"ok": "Correcto", "fallido": "Fallido", "denegado": "Denegado",
               "bloqueado": "Bloqueado", "error": "Error"}
@@ -96,6 +102,22 @@ def marcar_paciente(id_paciente):
     """Las vistas que resuelven el paciente desde otro id (sesión, rutina) lo anotan aquí."""
     if id_paciente is not None:
         g.auditoria_paciente_id = id_paciente
+
+
+def registrar_cambio(accion, id_paciente):
+    """Anota un cambio que la ruta ya hizo y que el nombre de la ruta no distingue (por ejemplo, autorizar o retirar el video).
+
+    La ruta (``pacientes.editar``) se audita igual al terminar la petición; esto agrega QUÉ cambió, con quién y sobre qué paciente.
+    Si no se puede escribir, la petición no falla: se deja el error en el log, como en el resto de la auditoría."""
+    try:
+        actor = g.get("auditoria_actor") or _actor() or {}
+        registrar({
+            "usuario_id": actor.get("usuario_id"), "username": actor.get("username"), "rol": actor.get("rol"), "accion": accion,
+            "metodo": request.method, "ruta": request.path, "paciente_id": id_paciente, "estado_http": 200, "resultado": "ok",
+            "ip": request.remote_addr, "agente": (request.user_agent.string or "")[:_MAX_AGENTE] or None,
+        })
+    except Exception:
+        log.exception("No se pudo registrar el cambio %s", accion)
 
 
 def _auditable():

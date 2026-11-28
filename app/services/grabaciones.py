@@ -10,12 +10,13 @@ haya corrido (``Repositorio.listar_grabaciones_de``); la purga solo libera el es
 import logging
 import math
 import threading
-from datetime import timedelta, timezone
+from datetime import datetime, timedelta, timezone
 
 from itsdangerous import BadData, URLSafeTimedSerializer
 
 from app.services import almacen_video
 from app.settings import get_settings
+from app.utils.formato import ZONA
 
 log = logging.getLogger("grabaciones")
 
@@ -79,6 +80,61 @@ def vence_en(ahora, dias=None):
     """Instante (UTC) en que vence una grabación hecha en ``ahora``: 14 días después por defecto (``GRABACIONES_DIAS``)."""
     dias = get_settings().grabaciones_dias if dias is None else dias
     return _utc(ahora) + timedelta(days=dias)
+
+
+def _instante(valor):
+    """Instante UTC de un ``timestamptz`` (texto ISO-8601, con «Z» o sin zona = UTC) o de un datetime; None si no se entiende."""
+    if isinstance(valor, str):
+        try:
+            valor = datetime.fromisoformat(valor.replace("Z", "+00:00"))
+        except ValueError:
+            return None
+    return _utc(valor) if isinstance(valor, datetime) else None
+
+
+def esta_vigente(fila, ahora):
+    """¿La grabación todavía se puede servir? Solo si ``eliminar_en`` es POSTERIOR a ``ahora``: en el instante en que vence ya no existe.
+
+    Es la misma regla que ``listar_grabaciones_de`` (``eliminar_en > ahora``) y la contraria de la purga (``eliminar_en <= ahora``).
+    ``get_grabacion`` devuelve las vencidas a propósito (para poder decir 410), así que quien sirva el archivo tiene que preguntar
+    aquí: un video vencido no se sirve aunque la purga no haya corrido. Si la fecha falta o no se entiende, no se sirve."""
+    vence = _instante((fila or {}).get("eliminar_en"))
+    return vence is not None and vence > _utc(ahora)
+
+
+def dia_de_eliminacion(fila):
+    """«dd/mm» en que se elimina el video, en hora de Chile (el día que la persona ve en su calendario); vacío si no hay fecha."""
+    vence = _instante((fila or {}).get("eliminar_en"))
+    return vence.astimezone(ZONA).strftime("%d/%m") if vence else ""
+
+
+def nombre_de_descarga(fila):
+    """Nombre del archivo que se descarga: ``video-paciente-<id>-ejercicio-<id>-<aaaa-mm-dd>.<webm|mp4>``.
+
+    Solo números, la fecha en que se hizo (en hora de Chile) y la extensión que corresponde al tipo permitido: ningún texto que
+    haya escrito una persona (nombre del paciente o del ejercicio, ruta, sesión) llega a la cabecera ``Content-Disposition``."""
+    creado = _instante((fila or {}).get("creado_en"))
+    dia = creado.astimezone(ZONA).strftime("%Y-%m-%d") if creado else "sin-fecha"
+    extension = almacen_video.EXTENSIONES.get(almacen_video.normalizar_mime(fila.get("mime")), "bin")
+    return f"video-paciente-{int(fila['fk_id_paciente'])}-ejercicio-{int(fila['fk_id_ejercicio'])}-{dia}.{extension}"
+
+
+def autorizacion(actual, quiere, ahora):
+    """La casilla «autoriza que se grabe video»: ``(campos, cambio)``.
+
+    ``actual`` es la ficha como está hoy (None si es un paciente nuevo) y ``quiere`` lo que dice la casilla. ``campos`` es lo que hay
+    que guardar en ``Pacientes`` (vacío si no cambió nada) y ``cambio`` es ``"autorizada"``, ``"retirada"`` o None.
+
+    ``autoriza_video_en`` es desde cuándo está autorizado: se pone al encender, se CONSERVA mientras siga encendida (guardar otros
+    datos de la ficha no lo mueve) y se BORRA al apagar, para que la ficha nunca diga «autoriza» y «desde» a la vez que «no». La
+    historia de cada cambio (quién y cuándo) queda en la auditoría. Apagarla no borra nada de lo ya grabado: esos videos siguen su
+    plazo de ``GRABACIONES_DIAS``."""
+    antes = bool((actual or {}).get("autoriza_video"))
+    if quiere and not antes:
+        return {"autoriza_video": True, "autoriza_video_en": _utc(ahora).isoformat()}, "autorizada"
+    if antes and not quiere:
+        return {"autoriza_video": False, "autoriza_video_en": None}, "retirada"
+    return {}, None
 
 
 def max_segundos():

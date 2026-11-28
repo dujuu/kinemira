@@ -1,5 +1,6 @@
 <!-- Pestaña «Historial» de la ficha: evaluaciones con cámara, de la más reciente a la más antigua. -->
 <script setup>
+import { computed } from "vue";
 import Chip from "../Chip.vue";
 import Paginacion from "../Paginacion.vue";
 import TablaDatos from "../TablaDatos.vue";
@@ -12,8 +13,10 @@ const props = defineProps({
   nombre: { type: String, required: true },
   id_paciente: { type: Number, required: true },
 });
-const columnas = [{ clave: "fecha", etiqueta: "Fecha" }, { clave: "ejercicio", etiqueta: "Ejercicio" }, { clave: "repeticiones", etiqueta: "Repeticiones" },
+const base = [{ clave: "fecha", etiqueta: "Fecha" }, { clave: "ejercicio", etiqueta: "Ejercicio" }, { clave: "repeticiones", etiqueta: "Repeticiones" },
   { clave: "duracion", etiqueta: "Duración" }, { clave: "lugar", etiqueta: "Dónde" }, { clave: "alertas", etiqueta: "Calidad" }];
+// La columna del video solo aparece si alguna serie de esta página tiene uno vigente; una serie sin video (o con el video ya vencido) no muestra nada.
+const columnas = computed(() => (props.historial && props.historial.filas.some((f) => f.video) ? [...base, { clave: "video", etiqueta: "Video" }] : base));
 const LUGAR = { casa: { texto: "En casa", icono: "fa-solid fa-house" }, presencial: { texto: "Presencial", icono: "fa-solid fa-user-doctor" } };
 const vacio = {
   icono: "fa-solid fa-clock-rotate-left", titulo: "Aún no hay evaluaciones con cámara", nivel: 3,
@@ -37,6 +40,12 @@ const vacio = {
           <template v-else-if="col.clave === 'alertas'">
             <template v-if="fila.alertas.length"><template v-for="a in fila.alertas" :key="a"><Chip tipo="etiqueta" :texto="a" icono="fa-solid fa-triangle-exclamation" /> </template></template>
             <span v-else class="gt-text-muted">Sin alertas</span>
+          </template>
+          <template v-else-if="col.clave === 'video'">
+            <template v-if="fila.video">
+              <a :href="urlFor('grabaciones.ver', { id_grabacion: fila.video.id })">Ver video<span class="visually-hidden"> de {{ fila.ejercicio }} del {{ fechaHora(fila.fecha) }}</span></a>
+              <span v-if="fila.video.elimina" class="gt-text-muted d-block">se elimina el {{ fila.video.elimina }}</span>
+            </template>
           </template>
         </template>
       </TablaDatos>
