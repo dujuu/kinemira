@@ -224,7 +224,8 @@ def evaluar(id_rutina, id_item):
     paciente = repo.get_paciente(rutina["fk_id_paciente"])
     token = evaluacion.emitir(
         current_app.secret_key, usuario=current_user.id, paciente=paciente["id_paciente"], rutina=id_rutina,
-        item=id_item, ejercicio=ejercicio["id"], tipo=tipo)
+        item=id_item, ejercicio=ejercicio["id"], tipo=tipo,
+        autoriza_video=True if paciente.get("autoriza_video") else None)       # ya cargo la ficha: la bandera evita leerla al iniciar la sesion
     contexto = {"paciente": {"id_paciente": paciente["id_paciente"], "nombre_completo": paciente.get("nombre_completo")},
                 "rutina": {"titulo": rutina.get("titulo")}, "ejercicio": {"nombre": ejercicio.get("nombre")}, "tipo": tipo,
                 "tipo_nombre": dict(EJERCICIOS_CAMARA)[tipo],

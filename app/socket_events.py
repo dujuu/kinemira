@@ -220,15 +220,15 @@ def _resumir_caudal(sid):
 def _ticket_de_grabacion(contexto):
     """``{ticket, max_segundos}`` para que el navegador suba el video de esta sesión, o None si no corresponde grabar.
 
-    Solo con una sesión de un paciente (el modo libre del profesional no lo tiene) que autoriza el video y con las grabaciones
-    encendidas. El ticket ata la sesión verificada: su usuario, paciente, ejercicio y sesión de cámara. Si algo falla se responde sin
-    ticket: grabar nunca puede impedir ni demorar el ejercicio."""
-    if not contexto or not get_settings().grabaciones_activas:
+    Solo con una sesión de un paciente (el modo libre del profesional no lo tiene) cuyo token dice que autoriza el video y con las
+    grabaciones encendidas. NO lee la base: la bandera viaja en el token firmado (la ruta que lo emitió ya tenía la ficha), así iniciar
+    una serie no espera un viaje a la base. Un token sin la bandera (anterior a este cambio) cuenta como «no autoriza». La bandera puede
+    estar desactualizada (la retiraron hace poco), pero es segura: ``grabaciones.guardar`` vuelve a comprobar la autorización al subir.
+    El ticket ata la sesión verificada: su usuario, paciente, ejercicio y sesión de cámara. Si algo falla se responde sin ticket: grabar
+    nunca puede impedir ni demorar el ejercicio."""
+    if not contexto or contexto.get("autoriza_video") is not True or not get_settings().grabaciones_activas:
         return None
     try:
-        paciente = get_repo().como_servicio().get_paciente(contexto.get("paciente"))
-        if not paciente or not paciente.get("autoriza_video"):
-            return None
         ticket = grabaciones.emitir_ticket(
             current_app.secret_key, usuario=current_user.id, paciente=contexto["paciente"], ejercicio=contexto["ejercicio"],
             sesion_camara=contexto["sesion_camara"])

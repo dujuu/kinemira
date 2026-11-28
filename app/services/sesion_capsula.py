@@ -32,8 +32,8 @@ def objetivo_de(paso):
     return paso["cantidad"]
 
 
-def emitir_token(secreto, plan, paso, serie, lado, *, usuario, modo):
-    """Token de una serie (y lado) de un paso del plan de hoy."""
+def emitir_token(secreto, plan, paso, serie, lado, *, usuario, modo, autoriza_video=False):
+    """Token de una serie (y lado) de un paso del plan de hoy. ``autoriza_video``: el paciente lo autoriza (solo cuenta en series con camara)."""
     if modo not in MODOS:
         raise ValueError(f"Modo no valido: {modo}")
     sin_camara = paso["tipo"] != "camara"
@@ -42,7 +42,8 @@ def emitir_token(secreto, plan, paso, serie, lado, *, usuario, modo):
         tipo=paso["tipo_evaluacion"] if paso["tipo"] == "camara" else paso["tipo"],
         capsula=plan["capsula"]["id"], item_capsula=paso["id_item"], asignacion=plan["asignacion"]["id"], serie=serie,
         modo=modo, objetivo=objetivo_de(paso), medicion=recorrido.MEDICION_POR_TIPO[paso["tipo"]],
-        sesion=str(uuid.uuid4()) if sin_camara else None, lado=lado if sin_camara else None)
+        sesion=str(uuid.uuid4()) if sin_camara else None, lado=lado if sin_camara else None,
+        autoriza_video=True if autoriza_video and not sin_camara else None)
 
 
 def registrar_sin_camara(repo, secreto, token, usuario, ahora=None):

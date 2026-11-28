@@ -40,8 +40,11 @@ def _entero(valor):
     return valor if isinstance(valor, int) and not isinstance(valor, bool) else None
 
 
-def responder_token(id_paciente, modo):
-    """POST JSON ``{indice, serie, lado}`` -> ``{token}``: el servidor decide que ejercicio se mide, a partir del plan de hoy."""
+def responder_token(id_paciente, modo, paciente=None):
+    """POST JSON ``{indice, serie, lado}`` -> ``{token}``: el servidor decide que ejercicio se mide, a partir del plan de hoy.
+
+    ``paciente`` es la ficha que la ruta YA cargo (la de la persona mayor): de ella sale si autoriza el video, que viaja en el token para
+    que el canal de tiempo real no tenga que leer la base al iniciar la serie. Sin ficha (la sesion supervisada, que no graba) no hay bandera."""
     datos = _json()
     plan = cargar_plan(id_paciente)
     if plan is None:
@@ -53,8 +56,8 @@ def responder_token(id_paciente, modo):
     if datos.get("sin_camara") is True and paso["tipo"] == "camara":
         # La camara no sirvio: el ejercicio se hace como declarado, con el total de repeticiones de ambos lados.
         paso = {**paso, "tipo": "declarado", "cantidad": paso["objetivo_camara"], "lados": 1}
-    token = sesion_capsula.emitir_token(current_app.secret_key, plan, paso, serie, lado,
-                                        usuario=current_user.get_id(), modo=modo)
+    token = sesion_capsula.emitir_token(current_app.secret_key, plan, paso, serie, lado, usuario=current_user.get_id(), modo=modo,
+                                        autoriza_video=bool(paciente and paciente.get("autoriza_video")))
     return jsonify({"token": token})
 
 

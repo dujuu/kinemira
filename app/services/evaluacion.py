@@ -13,7 +13,10 @@ VIGENCIA_SEGUNDOS = 6 * 3600   # una sesion de evaluacion no dura horas; esto cu
 CLAVES = ("usuario", "paciente", "ejercicio", "tipo")      # las que todo token trae
 # Solo las sesiones de una capsula (HU-15 / HU-17) agregan estas: de que capsula y asignacion viene la serie, cual,
 # quien la conduce y cuantas repeticiones se piden. Una evaluacion suelta desde una rutina no las lleva.
-EXTRAS = ("rutina", "item", "capsula", "item_capsula", "asignacion", "serie", "modo", "objetivo", "sesion", "lado", "medicion")
+# ``autoriza_video`` (solo si es True) dice que el paciente autorizaba el video cuando se emitio el token: asi el canal de tiempo real
+# decide si da el ticket de grabacion SIN leer la base al iniciar la sesion. Si falta, es «no autorizado».
+EXTRAS = ("rutina", "item", "capsula", "item_capsula", "asignacion", "serie", "modo", "objetivo", "sesion", "lado", "medicion",
+          "autoriza_video")
 
 
 def _serializador(secreto):

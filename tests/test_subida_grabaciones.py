@@ -66,36 +66,73 @@ def _limpiar():
 
 
 @pytest.fixture
-def abrir(app, login_as, monkeypatch):
-    """Abre una sesion de camara por el canal y devuelve ``(sesion_lista, cliente_socket)``."""
+def abrir(app, login_as, monkeypatch, fake_db):
+    """Abre una sesion de camara por el canal y devuelve ``(sesion_lista, cliente_socket)``.
+
+    ``autoriza_video``: lo que dice el TOKEN (lo emite la ruta que ya cargo la ficha del paciente); ``consultas``: una lista donde se
+    anota cada tabla que la base recibe mientras el canal atiende ``iniciar_sesion``."""
     _limpiar()
     monkeypatch.setattr(socket_events, "EjercicioSession", _SesionFalsa)
 
-    def _abrir(usuario="kinea", id_usuario=KINE_A, con_token=True, paciente=1, **cambios):
+    def token(id_usuario=KINE_A, paciente=1, autoriza_video=True):
+        return evaluacion.emitir(flask_app.secret_key, usuario=id_usuario, paciente=paciente, ejercicio=9, tipo="squat",
+                                 autoriza_video=True if autoriza_video else None)
+
+    def _abrir(usuario="kinea", id_usuario=KINE_A, con_token=True, paciente=1, autoriza_video=True, consultas=None):
         c = socketio.test_client(flask_app, flask_test_client=login_as(usuario))
         c.get_received()
-        carga = {"tipo_ejercicio": "squat"}
-        if con_token:
-            carga = {"token": evaluacion.emitir(flask_app.secret_key, usuario=id_usuario, paciente=paciente, ejercicio=9, tipo="squat",
-                                                **cambios)}
+        carga = {"token": token(id_usuario, paciente, autoriza_video)} if con_token else {"tipo_ejercicio": "squat"}
+        if consultas is not None:
+            original = fake_db.table
+            monkeypatch.setattr(fake_db, "table", lambda nombre: (consultas.append(nombre), original(nombre))[1])
         c.emit("iniciar_sesion", carga)
+        if consultas is not None:
+            monkeypatch.setattr(fake_db, "table", original)
         listas = [e["args"][0] for e in c.get_received() if e["name"] == "sesion_lista"]
         assert len(listas) == 1
         return listas[0], c
+    _abrir.token = token
     yield _abrir
     _limpiar()
 
 
 def test_sin_autorizacion_no_hay_ticket(abrir, fake_db):
-    lista, _ = abrir()                                              # el paciente 1 nace sin autorizar el video
+    lista, _ = abrir(autoriza_video=False)                          # la ruta que emitio el token vio que el paciente no autoriza
     assert "grabacion" not in lista and lista["tipo_ejercicio"] == "squat"
-    _autorizar(fake_db, 1, False)
-    lista, _ = abrir()
+
+
+def test_un_token_sin_la_bandera_cuenta_como_no_autorizado_aunque_la_ficha_hoy_si_autorice(abrir, fake_db):
+    """Cierra por defecto: un token de antes de este cambio (o sin la clave) no da ticket; el canal no mira la ficha para corregirlo."""
+    _autorizar(fake_db)
+    lista, _ = abrir(autoriza_video=False)
     assert "grabacion" not in lista
 
 
+def test_la_bandera_firmada_del_token_es_lo_unico_que_cuenta_no_la_ficha(abrir, fake_db):
+    _autorizar(fake_db, 1, False)                                   # la ficha YA no autoriza, pero el token se emitio cuando si
+    lista, _ = abrir(autoriza_video=True)
+    assert "grabacion" in lista                                     # una bandera vieja no es un riesgo: guardar() vuelve a comprobar al subir
+
+
+def test_iniciar_la_sesion_no_lee_los_datos_del_paciente_para_dar_el_ticket(abrir, fake_db, monkeypatch):
+    """El cliente no manda cuadros hasta «sesion_lista»: ninguna lectura de la ficha puede interponerse entre «iniciar_sesion» y ella."""
+    from app.repositories import Repositorio
+
+    def prohibido(self, *a, **k):
+        raise AssertionError("iniciar la sesion no debe leer la ficha del paciente")
+    monkeypatch.setattr(Repositorio, "get_paciente", prohibido)
+    lista, _ = abrir("kinea", KINE_A)
+    assert "grabacion" in lista
+
+    sin_video, con_video, modo_libre = [], [], []
+    _, _ = abrir(autoriza_video=False, consultas=sin_video)
+    _, _ = abrir(autoriza_video=True, consultas=con_video)
+    _, _ = abrir(con_token=False, consultas=modo_libre)
+    assert "Pacientes" not in con_video                              # (cargar al usuario de la sesion es de siempre; la ficha no)
+    assert sorted(con_video) == sorted(sin_video) == sorted(modo_libre)      # dar el ticket no suma ni una consulta a lo de siempre
+
+
 def test_con_autorizacion_la_sesion_lista_trae_un_ticket_del_usuario_y_del_paciente_de_la_sesion(abrir, fake_db):
-    _autorizar(fake_db)
     lista, c = abrir()
     grabacion = lista["grabacion"]
     assert set(grabacion) == {"ticket", "max_segundos"}
@@ -113,7 +150,6 @@ def test_con_autorizacion_la_sesion_lista_trae_un_ticket_del_usuario_y_del_pacie
 
 
 def test_el_ticket_es_de_la_persona_mayor_cuando_es_ella_quien_hace_el_ejercicio(abrir, fake_db):
-    _autorizar(fake_db)
     lista, _ = abrir("paciente", str(PACIENTE_USUARIO))             # el token de la persona mayor lleva su id como texto
     datos = grabaciones.verificar_ticket(flask_app.secret_key, lista["grabacion"]["ticket"], PACIENTE_USUARIO)
     assert datos["paciente"] == 1 and datos["usuario"] == PACIENTE_USUARIO
@@ -121,9 +157,8 @@ def test_el_ticket_es_de_la_persona_mayor_cuando_es_ella_quien_hace_el_ejercicio
 
 
 def test_cada_serie_tiene_su_propio_ticket_y_su_propia_sesion(abrir, fake_db):
-    _autorizar(fake_db)
     primera, c = abrir()
-    c.emit("iniciar_sesion", {"token": evaluacion.emitir(flask_app.secret_key, usuario=KINE_A, paciente=1, ejercicio=9, tipo="squat")})
+    c.emit("iniciar_sesion", {"token": abrir.token()})
     segunda = [e["args"][0] for e in c.get_received() if e["name"] == "sesion_lista"][0]
     a = grabaciones.verificar_ticket(flask_app.secret_key, primera["grabacion"]["ticket"], KINE_A)
     b = grabaciones.verificar_ticket(flask_app.secret_key, segunda["grabacion"]["ticket"], KINE_A)
@@ -137,21 +172,19 @@ def test_el_modo_libre_no_tiene_paciente_ni_ticket(abrir, fake_db):
 
 
 def test_con_las_grabaciones_apagadas_no_hay_ticket(abrir, fake_db, monkeypatch):
-    _autorizar(fake_db)
     monkeypatch.setattr(get_settings(), "grabaciones_activas", False)
     lista, _ = abrir()
     assert "grabacion" not in lista
 
 
-def test_si_la_base_falla_al_mirar_la_autorizacion_la_sesion_sigue_sin_ticket(abrir, fake_db, monkeypatch):
+def test_si_la_base_esta_caida_el_ticket_igual_sale_porque_no_depende_de_ella(abrir, fake_db, monkeypatch):
     from app.repositories import Repositorio
-    _autorizar(fake_db)
 
     def explota(self, id_paciente):
         raise RuntimeError("base caida")
     monkeypatch.setattr(Repositorio, "get_paciente", explota)
     lista, c = abrir()
-    assert "grabacion" not in lista and lista["tipo_ejercicio"] == "squat"      # el ejercicio no depende de la grabacion
+    assert "grabacion" in lista and lista["tipo_ejercicio"] == "squat"
     c.emit("frame", _jpeg())
     assert [e["name"] for e in c.get_received()] == ["frame_procesado"]
 
@@ -162,6 +195,81 @@ def test_el_tope_de_duracion_cabe_en_el_tope_de_tamano(monkeypatch):
         segundos = grabaciones.max_segundos()
         assert 1 <= segundos <= 600
         assert segundos * grabaciones.BITS_POR_SEGUNDO / 8 < mb * 1024 * 1024             # grabando a ese ritmo no se pasa del tope
+
+
+# ================================================================================ quien pone la bandera en el token
+def test_el_token_acepta_la_bandera_y_sin_ella_es_no_autorizado():
+    con = evaluacion.emitir(flask_app.secret_key, usuario=KINE_A, paciente=1, ejercicio=9, tipo="squat", autoriza_video=True)
+    sin = evaluacion.emitir(flask_app.secret_key, usuario=KINE_A, paciente=1, ejercicio=9, tipo="squat")
+    assert evaluacion.verificar(flask_app.secret_key, con, KINE_A)["autoriza_video"] is True
+    assert "autoriza_video" not in evaluacion.verificar(flask_app.secret_key, sin, KINE_A)
+
+
+def _token_de_la_persona(login_as_paciente):
+    r = login_as_paciente.post("/mi/sesion/token", json={"indice": 0, "serie": 1, "lado": 1})
+    assert r.status_code == 200, r.get_data(as_text=True)
+    return evaluacion.verificar(flask_app.secret_key, r.get_json()["token"], PACIENTE_USUARIO)
+
+
+def test_el_token_de_la_persona_mayor_lleva_la_bandera_solo_si_su_ficha_autoriza(login_as, fake_db):
+    _armar_capsula(fake_db)
+    c = login_as("paciente")
+    assert "autoriza_video" not in _token_de_la_persona(c)                   # la ficha nace sin autorizar
+    _autorizar(fake_db)
+    assert _token_de_la_persona(c)["autoriza_video"] is True
+    _autorizar(fake_db, 1, False)
+    assert "autoriza_video" not in _token_de_la_persona(c)
+
+
+def test_una_serie_sin_camara_no_lleva_la_bandera(login_as, fake_db):
+    _armar_capsula(fake_db)
+    _autorizar(fake_db)
+    c = login_as("paciente")
+    r = c.post("/mi/sesion/token", json={"indice": 1, "serie": 1, "lado": 1})        # el segundo paso es de tiempo
+    assert "autoriza_video" not in evaluacion.verificar(flask_app.secret_key, r.get_json()["token"], PACIENTE_USUARIO)
+    r = c.post("/mi/sesion/token", json={"indice": 0, "serie": 1, "lado": 1, "sin_camara": True})     # la camara no sirvio
+    assert "autoriza_video" not in evaluacion.verificar(flask_app.secret_key, r.get_json()["token"], PACIENTE_USUARIO)
+
+
+def test_la_sesion_supervisada_no_graba_y_su_token_no_lleva_la_bandera(kine_a, fake_db):
+    _armar_capsula(fake_db)
+    _autorizar(fake_db)
+    r = kine_a.post("/paciente/1/supervisada/token", json={"indice": 0, "serie": 1, "lado": 1})
+    assert r.status_code == 200
+    assert "autoriza_video" not in evaluacion.verificar(flask_app.secret_key, r.get_json()["token"], KINE_A)
+
+
+def test_el_token_de_la_evaluacion_del_profesional_lleva_la_bandera_de_la_ficha_que_ya_cargo(kine_a, fake_db):
+    import json
+    import re as _re
+    fake_db.rows("Ejercicios")[0]["tipo_evaluacion"] = "squat"
+
+    def token():
+        r = kine_a.get("/rutina/1/ejercicios/1/evaluar")
+        assert r.status_code == 200
+        paquete = _re.search(r'<script type="application/json" id="datos-pagina">(.*?)</script>', r.get_data(as_text=True), _re.S)
+        return evaluacion.verificar(flask_app.secret_key, json.loads(paquete.group(1))["props"]["token"], KINE_A)
+    assert "autoriza_video" not in token()
+    _autorizar(fake_db)
+    assert token()["autoriza_video"] is True
+
+
+def _armar_capsula(fake_db):
+    """Paciente 1 con una capsula vigente: un paso con camara y otro de tiempo (los datos de tests/test_recorrido.py)."""
+    from datetime import timedelta
+
+    from app.utils import formato
+    from tests.conftest import KINE_A as AUTOR
+    from tests.test_recorrido import CATALOGO, item
+    fake_db.rows("Ejercicios").extend(dict(e) for e in CATALOGO.values())
+    fake_db.rows("Capsulas").append({"id": 20, "fk_id_usuario": AUTOR, "nombre": "Equilibrio base", "objetivo": "equilibrio", "notas": None,
+                                     "modificado_en": "2026-10-01T10:00:00+00:00"})
+    fake_db.rows("CapsulaEjercicios").extend([{**item(31, 21, series=2, cantidad=5, descanso=20), "fk_id_capsula": 20, "orden": 10},
+                                              {**item(32, 22, series=1, cantidad=10), "fk_id_capsula": 20, "orden": 20}])
+    hoy = formato.hoy()
+    fake_db.rows("AsignacionesCapsula").append({"id": 5, "fk_id_capsula": 20, "fk_id_paciente": 1, "frecuencia_semanal": 3,
+                                                "fecha_inicio": (hoy - timedelta(days=1)).isoformat(),
+                                                "fecha_termino": (hoy + timedelta(days=30)).isoformat()})
 
 
 def _jpeg():

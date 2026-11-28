@@ -92,7 +92,8 @@ def resumen():
 @login_required
 @roles_required(ROL_PACIENTE)
 def token():
-    return _recorrido.responder_token(paciente_en_sesion()["id_paciente"], "autoguiado")
+    paciente = paciente_en_sesion()
+    return _recorrido.responder_token(paciente["id_paciente"], "autoguiado", paciente)
 
 
 @bp.route("/sesion/paso", methods=["POST"])
