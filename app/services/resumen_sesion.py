@@ -9,6 +9,8 @@ que el número no dependa de los fps de la cámara.
 from datetime import datetime, timezone
 
 _ASIMETRIAS = ("asimetria_cadera", "asimetria_codo")
+# Una pausa ("Ver ejemplo") o un corte no cuentan como tiempo de ejercicio: entre dos cuadros se suma a lo más esto.
+_HUECO_MAXIMO_S = 2.0
 
 
 def _ahora():
@@ -21,6 +23,7 @@ class ResumenSesion:
         self._ahora = ahora
         self.inicio = ahora()
         self.ultimo_cuadro = None
+        self._activo_s = 0.0           # segundos de ejercicio: la suma de los huecos entre cuadros, cada uno con tope
         self.cuadros = 0
         self.cuadros_con_persona = 0
         self.repeticiones = 0
@@ -44,7 +47,10 @@ class ResumenSesion:
 
     def registrar(self, info):
         self.cuadros += 1
-        self.ultimo_cuadro = self._ahora()
+        ahora = self._ahora()
+        previo = self.ultimo_cuadro or self.inicio
+        self._activo_s += min(max(0.0, (ahora - previo).total_seconds()), _HUECO_MAXIMO_S)
+        self.ultimo_cuadro = ahora
         if info.get("detectado"):
             self.cuadros_con_persona += 1
         cuenta = info.get("count") or 0
@@ -76,9 +82,10 @@ class ResumenSesion:
 
     @property
     def duracion_segundos(self):
+        """Tiempo de ejercicio: sin las pausas ni los cortes (ver ``_HUECO_MAXIMO_S``)."""
         if self.ultimo_cuadro is None:
             return 0.0
-        return round(max(0.0, (self.ultimo_cuadro - self.inicio).total_seconds()), 1)
+        return round(self._activo_s, 1)
 
     @property
     def rango_medio(self):

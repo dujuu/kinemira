@@ -50,6 +50,18 @@ def test_sin_persona_a_la_vista_no_hay_actividad():
     assert not r.tiene_actividad and r.rango_medio is None and r.duracion_segundos >= 0
 
 
+def test_la_pausa_no_cuenta_como_tiempo_de_ejercicio():
+    from datetime import datetime, timedelta, timezone
+
+    cero = datetime(2026, 11, 27, 10, 0, tzinfo=timezone.utc)
+    marcas = iter([0, 0, 1, 2, 62, 63])                       # inicio; cuadros a 0, 1 y 2 s; 60 s de pausa; cuadros a 62 y 63 s
+    r = ResumenSesion("squat", ahora=lambda: cero + timedelta(seconds=next(marcas)))
+    for _ in range(5):
+        r.registrar(cuadro())
+    # 0 + 1 + 1 + (60 s de pausa -> tope de 2 s) + 1 = 5 s, no 63
+    assert r.duracion_segundos == 5.0
+
+
 # ------------------------------------------------------- servicio y repositorio
 CONTEXTO = {"paciente": 1, "rutina": 1, "ejercicio": 9, "sesion_camara": "11111111-1111-4111-8111-111111111111"}
 
