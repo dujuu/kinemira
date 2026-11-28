@@ -7,7 +7,8 @@
  * sus metodos y que datos muestra su vista.
  *
  * La vista implementa: render(vm), alCuadro(datos) [opcional, datos tecnicos], error(texto), alTerminar(), alDetener() y, si
- * quiere, alIniciarSerie() / alCerrarSerie({logro, ultima}) para la guia (voz, correccion y refuerzo).
+ * quiere, alIniciarSerie() / alCerrarSerie({logro, ultima}) para la guia (voz, correccion y refuerzo) y alPausar() /
+ * alReanudar() para saber cuando el ejercicio en curso se pauso o siguio (p. ej. al mirar el ejemplo).
  */
 (function (raiz, fabrica) {
   if (typeof module === "object" && module.exports) {
@@ -67,6 +68,10 @@
     saltarPaso() { return this._despachar({ tipo: "saltar_paso" }); }
     detener() { return this._despachar({ tipo: "detener" }); }
 
+    /** Congela el ejercicio en curso (camara o tiempo): la camara deja de enviar cuadros y la cuenta regresiva se detiene. */
+    pausar() { return this._despachar({ tipo: "pausar" }); }
+    reanudar() { return this._despachar({ tipo: "reanudar" }); }
+
     /** Recalcula con el reloj (lo llama el temporizador y tambien al volver a la pestana). */
     tick() { return this._despachar({ tipo: "tick" }); }
 
@@ -83,10 +88,10 @@
       for (const efecto of r.efectos) await this._efecto(efecto);
     }
 
-    // Solo hay temporizador mientras algo corre contra el reloj (descanso o cuenta regresiva).
+    // Solo hay temporizador mientras algo corre contra el reloj (descanso o cuenta regresiva); en pausa la cuenta no corre.
     _ajustarReloj() {
       const f = this.estado.fase;
-      const corre = f === FASE.DESCANSANDO || (f === FASE.EJECUTANDO && this.estado.tiempoFin !== null);
+      const corre = f === FASE.DESCANSANDO || (f === FASE.EJECUTANDO && this.estado.tiempoFin !== null && this.estado.pausadoDesde === null);
       if (corre && this._ticker === null) {
         this._ticker = this.reloj.cada(() => this.tick(), PERIODO_TICK_MS);
       } else if (!corre && this._ticker !== null) {
@@ -101,8 +106,24 @@
         case EFECTO.CERRAR_SERIE: return this._cerrarSerie(efecto);
         case EFECTO.DETENER: return this._detener(efecto);
         case EFECTO.TERMINAR: return this._terminar();
+        case EFECTO.PAUSAR:
+          this._sincronizarPausa();
+          if (this.vista.alPausar) this.vista.alPausar();
+          return undefined;
+        case EFECTO.REANUDAR:
+          this._sincronizarPausa();
+          if (this.vista.alReanudar) this.vista.alReanudar();
+          return undefined;
         default: return undefined;
       }
+    }
+
+    // La maquina quita la pausa sin avisar al detener, saltar o perder la camara: por eso el envio de la camara se iguala
+    // al estado (pausadoDesde) y no a los efectos. Solo importa en pasos con camara; los demas no tocan el transporte.
+    _sincronizarPausa() {
+      if (!this.transporte || !this._usaCamara(this.estado.paso)) return;
+      if (this.estado.pausadoDesde !== null) this.transporte.pausarEnvio();
+      else this.transporte.reanudarEnvio();
     }
 
     _paso(i) { return this.estado.plan.pasos[i]; }
@@ -141,6 +162,9 @@
         return this._camaraNoDisponible();
       }
       if (this._cerrado || this.estado.fase !== FASE.EJECUTANDO) return;
+      // Una pausa pedida mientras se abria la camara se respeta, y una pausa vieja (la maquina la quita sin avisar al
+      // saltar o detener) no deja congelada la serie nueva.
+      this._sincronizarPausa();
       if (this.transporte.socket) this.transporte.iniciarSesion();
       else this.transporte.conectar();
       this.sesionAbierta = true;

@@ -13,16 +13,19 @@ function armar(planObjeto, opciones = {}) {
   let ahora = 0;
   let nToken = 0;
   const llamadas = [];
-  const vista = { renders: [], errores: [], terminada: 0, detenida: 0, cuadros: [], inicios: 0, cierres: [], alIniciarSerie() { this.inicios++; },
-                  alCerrarSerie(r) { this.cierres.push(r); }, render(v) { this.renders.push(v); }, error(t) { this.errores.push(t); },
-                  alTerminar() { this.terminada++; }, alDetener() { this.detenida++; }, alCuadro(d) { this.cuadros.push(d); } };
+  const vista = { renders: [], errores: [], terminada: 0, detenida: 0, cuadros: [], inicios: 0, cierres: [], pausas: 0, reanudadas: 0,
+                  alIniciarSerie() { this.inicios++; }, alCerrarSerie(r) { this.cierres.push(r); }, render(v) { this.renders.push(v); },
+                  error(t) { this.errores.push(t); }, alTerminar() { this.terminada++; }, alDetener() { this.detenida++; },
+                  alCuadro(d) { this.cuadros.push(d); }, alPausar() { this.pausas++; }, alReanudar() { this.reanudadas++; } };
   const transporte = {
     hooks: {}, socket: null, aperturas: 0, conexiones: 0, reinicios: 0, finalizaciones: 0, cierres: 0, cierresConexion: 0,
+    enPausa: false, pausasEnvio: 0, reanudaciones: 0,
     async abrirCamara() { this.aperturas++; if (opciones.camaraFalla) throw new Error("denegada"); return {}; },
     conectar() { this.conexiones++; this.socket = {}; this.payload = this.payloadIniciar(); },
     iniciarSesion() { this.reinicios++; this.payload = this.payloadIniciar(); return true; },
     async finalizarSesion() { this.finalizaciones++; return { error: null, respuesta: { guardado: true, logro: opciones.logro || null } }; },
     cerrarTodo() { this.cierres++; this.socket = null; }, cerrarConexion() { this.cierresConexion++; this.socket = null; },
+    pausarEnvio() { this.enPausa = true; this.pausasEnvio++; }, reanudarEnvio() { this.enPausa = false; this.reanudaciones++; },
   };
   const relojes = [];
   const reloj = { cada: (f, ms) => { relojes.push({ f, ms, activo: true }); return relojes.length - 1; }, parar: (id) => { relojes[id].activo = false; } };
@@ -203,4 +206,106 @@ test("si guardar falla no hay logro (no se felicita lo que no quedo guardado)", 
   const { e, vista } = armar(plan(declarado()), { fetchFalla: true });
   await e.empezar(); await e.comenzar(); await e.termine();
   assert.equal(vista.cierres[0].logro, null);
+});
+
+// ------------------------------------------------------------------ pausar / reanudar el ejercicio en curso
+test("pausar un paso de tiempo detiene el temporizador y reanudar lo vuelve a armar", async () => {
+  const { e, vista, relojes, poner } = armar(plan(tiempo()));
+  await e.empezar(); poner(1000); await e.comenzar();
+  assert.equal(relojes.length, 1);
+  await e.pausar();
+  assert.equal(relojes[0].activo, false);
+  assert.equal(vista.pausas, 1);
+  assert.equal(e.vm.pausado, true);
+  poner(9000); await e.reanudar();
+  assert.equal(relojes.length, 2);
+  assert.equal(relojes[1].activo, true);
+  assert.equal(vista.reanudadas, 1);
+});
+
+test("pausar un paso de cámara corta el envío sin cerrar la sesión y los cuadros que lleguen no cuentan", async () => {
+  const { e, transporte } = armar(plan(camara()));
+  await e.empezar(); await e.comenzar(); await reposo();
+  transporte.hooks.onFrame({ count: 1 });
+  await e.pausar();
+  assert.equal(transporte.enPausa, true);
+  assert.equal(transporte.finalizaciones, 0);
+  assert.equal(transporte.cierresConexion, 0);
+  transporte.hooks.onFrame({ count: 3 }); await reposo();               // objetivo 3: sin pausa cerraría la serie
+  assert.equal(e.estado.conteo, 1);
+  assert.equal(transporte.finalizaciones, 0);
+  await e.reanudar();
+  assert.equal(transporte.enPausa, false);
+  transporte.hooks.onFrame({ count: 3 }); await reposo();
+  assert.equal(transporte.finalizaciones, 1);
+});
+
+test("pausar antes de que la cámara esté lista deja el envío en pausa cuando por fin se abre", async () => {
+  const { e, transporte } = armar(plan(camara()));
+  await e.empezar();
+  const p = e.comenzar();                                                // sin esperarlo: _abrirSerie sigue pidiendo token y cámara
+  await e.pausar();
+  await p; await reposo();
+  assert.equal(transporte.enPausa, true);
+  assert.equal(transporte.reanudaciones, 0);
+});
+
+test("pausar y reanudar repetido no duplica efectos", async () => {
+  const { e, vista, transporte } = armar(plan(camara()));
+  await e.empezar(); await e.comenzar(); await reposo();
+  await e.pausar(); await e.pausar(); await e.pausar();
+  assert.equal(vista.pausas, 1);
+  assert.equal(transporte.pausasEnvio, 1);
+  const reanudaciones = transporte.reanudaciones;
+  await e.reanudar(); await e.reanudar(); await e.reanudar();
+  assert.equal(vista.reanudadas, 1);
+  assert.equal(transporte.reanudaciones, reanudaciones + 1);
+});
+
+test("un paso declarado ignora pausar", async () => {
+  const { e, vista, transporte } = armar(plan(declarado()));
+  await e.empezar(); await e.comenzar();
+  await e.pausar();
+  assert.equal(vista.pausas, 0);
+  assert.equal(e.vm.pausado, false);
+  assert.equal(transporte.pausasEnvio, 0);                               // ni siquiera toca el transporte
+});
+
+test("detener en pausa guarda lo hecho y cierra todo", async () => {
+  const { e, vista, transporte } = armar(plan(camara()));
+  await e.empezar(); await e.comenzar(); await reposo();
+  transporte.hooks.onFrame({ count: 1 });
+  await e.pausar();
+  await e.detener();
+  assert.equal(transporte.finalizaciones, 1);
+  assert.equal(vista.detenida, 1);
+  assert.equal(transporte.cierres, 1);
+});
+
+test("saltar el ejercicio en pausa no deja congelado al siguiente", async () => {
+  const { e, transporte } = armar({ ...plan(camara(), camara()), permite_saltar: true });
+  await e.empezar(); await e.comenzar(); await reposo();
+  await e.pausar();
+  assert.equal(transporte.enPausa, true);
+  await e.saltarPaso();                                                  // la máquina quita la pausa sin avisar con REANUDAR
+  await e.comenzar(); await reposo();
+  assert.equal(e.vm.numero, 2);
+  assert.equal(transporte.enPausa, false);
+});
+
+test("volver a la pestaña durante la pausa no termina ni cuenta", async () => {
+  const { e, vista, poner } = armar(plan(tiempo()));
+  await e.empezar(); poner(1000); await e.comenzar();
+  poner(4000); await e.pausar();
+  poner(60000); await e.tick();
+  assert.equal(e.estado.fase, "ejecutando");
+  assert.equal(vista.terminada, 0);
+});
+
+test("pausar un paso de tiempo no toca el envío de la cámara (no usa cámara)", async () => {
+  const { e, transporte, poner } = armar(plan(tiempo()));
+  await e.empezar(); poner(1000); await e.comenzar();
+  await e.pausar(); await e.reanudar();
+  assert.equal(transporte.pausasEnvio, 0);
+  assert.equal(transporte.reanudaciones, 0);
 });
