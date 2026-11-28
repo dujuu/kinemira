@@ -60,6 +60,26 @@ def _coincide(fila, columna, patron):
     return normalizar(patron.strip("%")) in normalizar(valor)
 
 
+def _instante(valor):
+    """datetime con zona si ``valor`` es un timestamp ISO con hora y zona; si no, None."""
+    texto = valor.isoformat() if isinstance(valor, datetime) else str(valor)
+    if len(texto) <= 10:                      # "2026-11-27": fecha sin hora
+        return None
+    try:
+        instante = datetime.fromisoformat(texto)
+    except ValueError:
+        return None
+    return instante if instante.tzinfo else None
+
+
+def _comparables(a, b):
+    """Par para comparar como lo hace Postgres: dos timestamptz se comparan como instantes
+    (no como texto: mezclar +00:00 con -03:00 invierte el orden entre ~21:00 y 24:00 en Chile);
+    cualquier otra cosa se sigue comparando como texto."""
+    ia, ib = _instante(a), _instante(b)
+    return (ia, ib) if ia and ib else (str(a), str(b))
+
+
 class _Consulta:
     def __init__(self, db, tabla):
         self.db, self.tabla = db, tabla
@@ -187,7 +207,7 @@ class _Consulta:
             return SimpleNamespace(data=[dict(f) for f in sel])
         for k, op, v in self.rangos:
             comparar = {"gte": lambda a, b: a >= b, "lte": lambda a, b: a <= b, "lt": lambda a, b: a < b}[op]
-            sel = [f for f in sel if f.get(k) is not None and comparar(str(f.get(k)), str(v))]
+            sel = [f for f in sel if f.get(k) is not None and comparar(*_comparables(f.get(k), v))]
         total = len(sel)
         for k, desc in reversed(self.orden):
             sel = sorted(sel, key=lambda f: (f.get(k) is None, f.get(k) if f.get(k) is not None else 0), reverse=desc)
