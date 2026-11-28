@@ -61,6 +61,13 @@ class Settings(BaseSettings):
     # PENDIENTE_VALIDAR: lo define el cliente (el kinesiologo), no el equipo; 7 es solo el valor de partida.
     adherencia_dias_sin_actividad: int = Field(default=7, ge=1, le=90)
 
+    # Video de los ejercicios: solo se graba a quien el kinesiologo marco como «autoriza video». GRABACIONES_ACTIVAS=false apaga
+    # todo de un golpe (no se emiten tickets ni se acepta lo que ya venia); el video se borra a los GRABACIONES_DIAS de creado
+    # y cada archivo pesa a lo mas GRABACIONES_MAX_MB (el tope de Storage es 50 MiB: ver supabase/config.toml).
+    grabaciones_activas: bool = True
+    grabaciones_dias: int = Field(default=14, ge=1, le=365)
+    grabaciones_max_mb: int = Field(default=30, ge=1, le=50)
+
     # Costo de scrypt para las contrasenas (HU-29). Por defecto el minimo que recomienda OWASP (N=2^17, r=8, p=1: 128 MiB y
     # ~0,3 s por verificacion). Subirlo endurece el hash; los valores guardados con otro costo se actualizan solos al ingresar.
     # N debe ser potencia de 2 y la memoria (128 * N * r bytes) no puede pasar del tope de werkzeug (132 MiB).

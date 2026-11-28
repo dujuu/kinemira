@@ -34,6 +34,7 @@ from app import app as flask_app  # noqa: E402
 from app.auth import hash_password  # noqa: E402
 from app.extensions import limiter  # noqa: E402
 from app.repositories import Repositorio, set_repo  # noqa: E402
+from app.services import almacen_video, grabaciones  # noqa: E402
 
 # Ids y credenciales de los datos de prueba.
 ADMIN, KINE_A, KINE_B, INACTIVO, LEGADO = 1, 2, 3, 4, 5
@@ -89,6 +90,7 @@ class _Consulta:
         self.filtros_like = []
         self.filtros_neq = []
         self.filtros_nulos = []
+        self.tope = None
         self.con_ejercicio = False
         self.con_capsula = False
 
@@ -109,6 +111,10 @@ class _Consulta:
 
     def lt(self, k, v):
         self.rangos.append((k, "lt", v))
+        return self
+
+    def gt(self, k, v):
+        self.rangos.append((k, "gt", v))
         return self
 
     def range(self, desde, hasta):
@@ -139,7 +145,8 @@ class _Consulta:
         self.filtros_in.append((k, list(valores)))
         return self
 
-    def limit(self, _n):
+    def limit(self, n):
+        self.tope = n
         return self
 
     def order(self, k, desc=False, **_kw):
@@ -176,6 +183,12 @@ class _Consulta:
                 nueva.setdefault("ultimo_acceso", None)
             if self.tabla == "Pacientes":
                 nueva.setdefault("activo", True)
+                nueva.setdefault("autoriza_video", False)         # not null default false
+                nueva.setdefault("autoriza_video_en", None)
+            if self.tabla == "Grabaciones":
+                if any(f.get("sesion_camara") == nueva.get("sesion_camara") or f.get("ruta") == nueva.get("ruta") for f in filas):
+                    raise Exception("23505 duplicate key value violates unique constraint on Grabaciones")    # indices unicos
+                nueva.setdefault("creado_en", datetime.now(timezone.utc).isoformat())
             if self.tabla == "AccesosPaciente":
                 nueva.setdefault("revocado_en", None)
                 nueva.setdefault("ultimo_uso", None)
@@ -196,7 +209,7 @@ class _Consulta:
                 filas.remove(f)
                 if self.tabla == "Pacientes":
                     ids_rutinas = {r["id"] for r in self.db.get("Rutinas", []) if r.get("fk_id_paciente") == f[pk]}
-                    for hija in ("Sesiones", "Rutinas", "Registros", "AsignacionesCapsula"):
+                    for hija in ("Sesiones", "Rutinas", "Registros", "AsignacionesCapsula", "Grabaciones"):
                         self.db[hija] = [h for h in self.db.get(hija, []) if h.get("fk_id_paciente") != f[pk]]
                     self._borrar_items(ids_rutinas)
                 if self.tabla == "Rutinas":
@@ -206,13 +219,16 @@ class _Consulta:
                                                     if i.get("fk_id_capsula") != f["id"]]
             return SimpleNamespace(data=[dict(f) for f in sel])
         for k, op, v in self.rangos:
-            comparar = {"gte": lambda a, b: a >= b, "lte": lambda a, b: a <= b, "lt": lambda a, b: a < b}[op]
+            comparar = {"gte": lambda a, b: a >= b, "lte": lambda a, b: a <= b, "lt": lambda a, b: a < b,
+                        "gt": lambda a, b: a > b}[op]
             sel = [f for f in sel if f.get(k) is not None and comparar(*_comparables(f.get(k), v))]
         total = len(sel)
         for k, desc in reversed(self.orden):
             sel = sorted(sel, key=lambda f: (f.get(k) is None, f.get(k) if f.get(k) is not None else 0), reverse=desc)
         if self.ventana:
             sel = sel[self.ventana[0]:self.ventana[1] + 1]
+        if self.tope is not None:
+            sel = sel[:self.tope]
         datos = [dict(f) for f in sel]
         if self.con_ejercicio:
             catalogo = {e["id"]: e for e in self.db.get("Ejercicios", [])}
@@ -234,6 +250,72 @@ def _borrar_items(self, ids_rutinas):
 
 
 _Consulta._borrar_items = _borrar_items
+
+
+class _FakeBucket:
+    """``client.storage.from_(bucket)`` de supabase-py: subir (con ``upsert``), bajar y borrar archivos de un bucket."""
+
+    def __init__(self, archivos):
+        self._archivos = archivos
+
+    def upload(self, ruta, archivo, file_options=None):
+        opciones = dict(file_options or {})
+        if ruta in self._archivos and str(opciones.get("upsert", "false")).lower() != "true":
+            raise Exception("Duplicate: The resource already exists")
+        self._archivos[ruta] = {"datos": bytes(archivo), "tipo": opciones.get("content-type")}
+        return SimpleNamespace(path=ruta)
+
+    def download(self, ruta):
+        if ruta not in self._archivos:
+            raise Exception("Object not found")
+        return self._archivos[ruta]["datos"]
+
+    def remove(self, rutas):
+        return [{"name": r} for r in rutas if self._archivos.pop(r, None) is not None]       # lo que no estaba no es un error
+
+
+class FakeStorage:
+    """``client.storage``: buckets en memoria (``archivos(bucket)`` -> ``{ruta: {"datos", "tipo"}}`` para mirar lo guardado)."""
+
+    def __init__(self):
+        self._buckets = {}
+
+    def list_buckets(self):
+        return []
+
+    def from_(self, bucket):
+        return _FakeBucket(self.archivos(bucket))
+
+    def archivos(self, bucket):
+        return self._buckets.setdefault(bucket, {})
+
+
+class FakeAlmacen:
+    """``AlmacenVideo`` en memoria para las pruebas de las rutas y de la purga (no toca el disco ni la red).
+
+    ``archivos``: ``{ruta: (bytes, mime)}``. ``fallar``: operaciones que lanzan (``{"subir", "bajar", "borrar"}``);
+    ``fallar_borrado``: rutas cuyo borrado lanza (para fallar solo con un archivo). ``borrados``: las rutas que se borraron."""
+
+    ruta_de = staticmethod(almacen_video.ruta_de)
+
+    def __init__(self):
+        self.archivos, self.fallar, self.fallar_borrado, self.borrados = {}, set(), set(), []
+
+    def subir(self, ruta, datos, mime):
+        if "subir" in self.fallar:
+            raise RuntimeError("almacen caido")
+        self.archivos[ruta] = (bytes(datos), almacen_video.normalizar_mime(mime))
+
+    def bajar(self, ruta):
+        if "bajar" in self.fallar or ruta not in self.archivos:
+            raise RuntimeError("no se pudo bajar " + ruta)
+        return self.archivos[ruta][0]
+
+    def borrar(self, ruta):
+        if "borrar" in self.fallar or ruta in self.fallar_borrado:
+            raise RuntimeError("almacen caido")
+        self.borrados.append(ruta)
+        self.archivos.pop(ruta, None)             # como el almacen de verdad: borrar lo que ya no esta no es un error
 
 
 class FakeSupabase:
@@ -311,7 +393,7 @@ class FakeSupabase:
                  "link_video": "", "fk_id_usuario": 1, "tipo_evaluacion": None},
             ],
         }
-        self.storage = SimpleNamespace(list_buckets=lambda: [])
+        self.storage = FakeStorage()
 
     def table(self, nombre):
         return _Consulta(self.db, nombre)
@@ -434,6 +516,20 @@ def login(client, username, password, **extra):
 @pytest.fixture
 def fake_db():
     return FakeSupabase()
+
+
+@pytest.fixture(autouse=True)
+def almacen_fake():
+    """El almacen de videos de la aplicacion es un ``FakeAlmacen`` en TODA prueba (ninguna llega a Storage de verdad); la
+    prueba que quiera mirar o romper el almacen pide este fixture. Tambien olvida cuando corrio la ultima purga."""
+    fake = FakeAlmacen()
+    almacen_video.set_almacen(fake)
+    grabaciones.reiniciar_purga()
+    try:
+        yield fake
+    finally:
+        almacen_video.set_almacen(None)
+        grabaciones.reiniciar_purga()
 
 
 def _configurar_app(fake_db, monkeypatch, csrf):

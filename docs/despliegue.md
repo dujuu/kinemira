@@ -54,6 +54,38 @@ docker compose -f deploy/docker-compose.prod.yml logs -f caddy        # «certif
    conectado; con `?medir=1` en la URL de la cámara se puede descargar la medición de la conexión (`docs/medicion_caudal.md`).
 5. **Persona mayor:** generar un código en la ficha de un paciente y entrar con el enlace desde el teléfono o la tablet.
 
+## Videos de los ejercicios: retención de 14 días y purga
+
+El sistema guarda el video de cada ejercicio hecho con cámara **solo de quien el kinesiólogo marcó como «autoriza video»** y lo
+borra solo a los 14 días. Qué hay que saber al publicar:
+
+- **Bucket privado `grabaciones`:** lo crea la migración `20261128100000_grabaciones.sql` (privado, sin políticas, solo `video/webm` y
+  `video/mp4`, hasta 50 MiB). Si la base de producción no trae Supabase Storage, hay que crear a mano un bucket privado con ese nombre.
+  El navegador nunca recibe una URL del bucket: el video se sirve por rutas de la aplicación, que comprueban de quién es.
+- **Variables (todas opcionales; estos son los valores por defecto):**
+
+  | Variable | Valor | Qué hace |
+  |---|---|---|
+  | `GRABACIONES_ACTIVAS` | `true` | `false` apaga todo: no se emiten tickets ni se acepta lo que ya venía |
+  | `GRABACIONES_DIAS` | `14` | días que se conserva un video (1 a 365); vence a `creado_en` + este plazo |
+  | `GRABACIONES_MAX_MB` | `30` | tope por archivo (1 a 50, el máximo de Storage) |
+
+- **Espacio:** unos 4,5 MB por minuto de video; el plazo corto es lo que lo mantiene acotado.
+- **La purga.** Un video vencido **deja de servirse en el instante en que vence**, haya corrido la purga o no; la purga solo libera el
+  espacio (borra el archivo y después su fila). Corre sola al subir y al listar videos, a lo más una vez por hora por proceso, pero
+  **sin tráfico no corre**: por eso hay un comando para un cron del servidor (diario basta):
+
+  ```bash
+  # contar lo vencido sin borrar nada
+  docker compose -f deploy/docker-compose.prod.yml --env-file .env exec -T kinemira flask --app app purgar-grabaciones --simular
+  # crontab del servidor: todos los días a las 03:30
+  30 3 * * * cd /ruta/a/kinemira && docker compose -f deploy/docker-compose.prod.yml --env-file .env exec -T kinemira flask --app app purgar-grabaciones >> /var/log/kinemira-purga.log 2>&1
+  ```
+
+  Informa `Borradas: N` y `Fallidas: M`. Una fallida (el almacén no respondió) conserva su fila y se reintenta en el pase siguiente;
+  repetir el comando no hace daño. Sin Docker: `flask --app app purgar-grabaciones` con el mismo `.env`.
+- **Respaldos:** el bucket no forma parte del respaldo de la base y los videos no se respaldan aparte: se borran a los 14 días.
+
 ## Respaldo y restauración
 
 Con Supabase en la nube, el respaldo diario lo da el plan del proyecto; con Postgres propio, `pg_dump` programado y probar la
