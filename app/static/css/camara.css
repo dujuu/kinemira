@@ -96,3 +96,20 @@
 /* Ayudas de la plantilla (la CSP no admite atributos style=). */
 .cam-selector-camara { flex: 1 1 14rem; min-width: 0; width: auto; }
 .video-tutorial { display: block; width: 100%; max-width: 800px; height: auto; border-radius: var(--gt-radius-lg); background: #10141a; }
+
+/* Aviso de que el ejercicio se está grabando en video (el paciente de la sesión lo autorizó): texto, nunca un botón. Solo colores de tokens.css. */
+.aviso-grabacion {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .5rem;
+  width: fit-content;
+  max-width: 100%;
+  margin: .75rem auto 0;
+  padding: .4rem 1rem;
+  background: var(--gt-warning-bg);
+  color: var(--gt-warning-fg);
+  border: 1px solid var(--gt-warning-border);
+  border-radius: 2rem;
+  font-size: 1rem;
+}

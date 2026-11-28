@@ -44,6 +44,14 @@ página del servidor sin script, con una sola acción y revisada con axe-core co
 Hallazgo de la verificación: axe encontró un contraste insuficiente (texto atenuado sobre el fondo azul del ejercicio
 actual) que los cálculos por tokens no veían; se corrigió y quedó cubierto.
 
+**Aviso de grabación (28/11/2026).** Cuando el paciente autorizó el video, el ejercicio con cámara se graba y la persona lo sabe: aparece
+«Se está grabando este ejercicio» dentro del bloque de la cámara. Es **solo texto** (un párrafo `role="status"`, sin botón ni enlace), así que
+la pantalla sigue con **dos acciones como máximo** («Terminé» / «Ver ejemplo» / «Seguir» y «Detener»), y se oculta junto con la cámara al
+pausar con «Ver ejemplo» (la grabación también se pausa: lo que pasa mientras se mira el ejemplo no queda en el video). Está en el mismo
+estilo que los demás avisos (`px-mensaje--aviso`, colores de los tokens ya revisados a 7:1). El kinesiólogo ve el mismo texto en su pantalla de
+evaluación (`.aviso-grabacion` en `camara.css`, colores de los tokens). Lo cubre `tests/test_accesibilidad_paciente.py`; grabar nunca puede
+cortar ni demorar el ejercicio, y si no se puede grabar la pantalla no muestra ningún error (solo la consola).
+
 ## Perfil sensorial (13/11/2026)
 
 El kinesiólogo registra cuánto ve y cuánto oye la persona (`normal`, `reducida` o `ausente`) y la pantalla de la persona se adapta; con los dos

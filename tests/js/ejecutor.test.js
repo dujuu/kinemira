@@ -324,3 +324,14 @@ test("pausar un paso de tiempo no toca el envío de la cámara (no usa cámara)"
   assert.equal(transporte.pausasEnvio, 0);
   assert.equal(transporte.reanudaciones, 0);
 });
+
+test("el aviso de que se graba (o ya no) llega a la vista; una vista que no lo muestra no se rompe", async () => {
+  const { e, transporte, vista } = armar(plan(camara()));
+  await e.empezar();
+  assert.doesNotThrow(() => transporte.hooks.onGrabando(true));                  // esta vista no tiene alGrabar: se ignora
+  const avisos = [];
+  vista.alGrabar = (activo) => avisos.push(activo);
+  transporte.hooks.onGrabando(true);
+  transporte.hooks.onGrabando(false);
+  assert.deepEqual(avisos, [true, false]);
+});

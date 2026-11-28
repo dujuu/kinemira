@@ -71,6 +71,7 @@ borra solo a los 14 días. Qué hay que saber al publicar:
   | `GRABACIONES_MAX_MB` | `30` | tope por archivo (1 a 50, el máximo de Storage) |
 
 - **Espacio:** unos 4,5 MB por minuto de video; el plazo corto es lo que lo mantiene acotado.
+- **Proxy:** `deploy/Caddyfile` deja pasar cuerpos de hasta 53 MB **solo** en `/grabaciones/subir` (el resto de las rutas sigue en 3 MB). Si se pone otro proxy delante, hay que subir su tope de cuerpo para esa ruta: sin eso el video no llega (el ejercicio sigue igual, el navegador ignora el error). La app acota el cuerpo con `GRABACIONES_MAX_MB` antes de leerlo.
 - **La purga.** Un video vencido **deja de servirse en el instante en que vence**, haya corrido la purga o no; la purga solo libera el
   espacio (borra el archivo y después su fila). Corre sola al subir y al listar videos, a lo más una vez por hora por proceso, pero
   **sin tráfico no corre**: por eso hay un comando para un cron del servidor (diario basta):

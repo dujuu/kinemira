@@ -42,6 +42,7 @@ const mensajeError = ref("");
 const correccion = ref("");
 const refuerzo = ref("");
 const conexionLenta = ref(false);
+const grabando = ref(false);          // el ejercicio se está grabando en video (el transporte avisa; el aviso es texto, no un botón)
 const estadoCamara = ref("");
 const estadoEscenario = ref("espera");
 
@@ -149,13 +150,14 @@ function mostrarRefuerzo(texto) {
 }
 
 function alConexion(lenta) { conexionLenta.value = Boolean(lenta); }
+function alGrabar(activo) { grabando.value = Boolean(activo); }
 function mostrarError(texto) { mensajeError.value = texto; }
 function alTerminar(modelo) { render({ ...modelo, fase: "terminada" }); }
 function alDetener(modelo) { render({ ...modelo, fase: "detenida" }); }
 function conectarEsqueleto(e) { esqueleto = e; }
 
 defineExpose({
-  render, alCuadro, mostrarCorreccion, mostrarRefuerzo, alConexion, alTerminar, alDetener, conectarEsqueleto,
+  render, alCuadro, mostrarCorreccion, mostrarRefuerzo, alConexion, alGrabar, alTerminar, alDetener, conectarEsqueleto,
   error: mostrarError,
 });
 </script>
@@ -212,6 +214,8 @@ defineExpose({
         <p class="px-grande px-centro" data-campo="estado-camara" aria-live="polite">{{ estadoCamara }}</p>
       </div>
       <p class="px-mensaje px-mensaje--aviso px-centro" data-campo="conexion" role="status" :hidden="!conexionLenta">Tu conexión está lenta. Puede que el conteo se retrase un poco; sigue con calma.</p>
+      <!-- Aviso, no acción: solo texto. Está dentro del bloque de la cámara, así que al pausar (Ver ejemplo) se oculta junto con ella. -->
+      <p class="px-mensaje px-mensaje--aviso px-centro" data-campo="grabando" role="status" :hidden="!grabando"><i class="fa-solid fa-video" aria-hidden="true"></i> Se está grabando este ejercicio</p>
     </div>
     <div data-bloque="tiempo" :hidden="tipo !== 'tiempo' || pausado">
       <div class="px-anillo">

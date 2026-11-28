@@ -4,7 +4,7 @@
   conexiones/evaluacion.js; dibujo del esqueleto: lib/overlay.js.
 -->
 <script setup>
-import { computed, onMounted, reactive } from "vue";
+import { computed, inject, onMounted, reactive } from "vue";
 import EncabezadoPagina from "../componentes/EncabezadoPagina.vue";
 import VistaEvaluacion from "../componentes/VistaEvaluacion.vue";
 import { conectarEvaluacion } from "../conexiones/evaluacion.js";
@@ -18,12 +18,13 @@ const props = defineProps({
   videos: { type: Object, default: () => ({}) },
 });
 
+const pagina = inject("pagina");
 const ui = reactive({
   tipo: props.contexto ? props.contexto.tipo : "squat",
   enVivo: false,
   estadoTexto: "Presiona «Iniciar» y permite el acceso a la cámara.",
   contador: 0, unidadCuenta: "repeticiones", angulo: "-", gauge: 0, semaforo: "gris", alertas: [], diagnostico: "",
-  activa: false, iniciarDeshabilitado: false, modoOverlay: true,
+  activa: false, iniciarDeshabilitado: false, modoOverlay: true, grabando: false,
   camaras: [], camaraElegida: "", filtro: true, overlay: true, voz: false,
 });
 let conexion = null;
@@ -35,7 +36,7 @@ const migas = computed(() => (props.contexto
 
 onMounted(() => {
   try { if (localStorage.getItem("kinemira.guia_por_voz") === "1") ui.voz = true; } catch (e) { /* sin almacenamiento: la voz queda apagada */ }
-  conexion = conectarEvaluacion({ ui, tokenEvaluacion: props.token, frases: props.frases });
+  conexion = conectarEvaluacion({ ui, tokenEvaluacion: props.token, frases: props.frases, urlGrabacion: urlFor("grabaciones.subir"), csrf: pagina.csrf });
 });
 </script>
 

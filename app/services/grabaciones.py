@@ -23,6 +23,12 @@ SAL = "grabacion-video"                  # distinta de la del token de evaluaci�
 VIGENCIA_SEGUNDOS = 6 * 3600             # lo que dura una sesión de ejercicio, con holgura
 CLAVES = ("usuario", "paciente", "ejercicio", "sesion_camara")
 DURACION_MAXIMA = 6 * 3600               # segundos: más que esto no es una grabación creíble
+# Cuánto graba el navegador (el mismo número está en static/js/nucleo/grabador.js). El servidor le dice cuántos segundos puede
+# grabar para que, a ese ritmo, el archivo quepa en GRABACIONES_MAX_MB con holgura (el codificador no respeta el ritmo al milímetro).
+BITS_POR_SEGUNDO = 600_000
+HOLGURA_DEL_TAMANO = 0.7
+MAX_SEGUNDOS_POR_VIDEO = 600             # aunque el tope de tamaño dé para más: una serie de ejercicio no dura tanto
+MARGEN_DEL_CUERPO = 64 * 1024            # lo que ocupan el borde del multipart y los demás campos además del video
 INTERVALO_PURGA = timedelta(hours=1)
 LIMITE_EN_PETICION = 50                  # una purga dentro de una petición no se demora; el comando del cron barre todo
 
@@ -75,6 +81,23 @@ def vence_en(ahora, dias=None):
     return _utc(ahora) + timedelta(days=dias)
 
 
+def max_segundos():
+    """Segundos que el navegador puede grabar por video: lo que cabe en ``GRABACIONES_MAX_MB`` a ``BITS_POR_SEGUNDO``, con holgura."""
+    cabe = get_settings().grabaciones_max_mb * 1024 * 1024 * 8 * HOLGURA_DEL_TAMANO / BITS_POR_SEGUNDO
+    return max(1, int(min(MAX_SEGUNDOS_POR_VIDEO, cabe)))
+
+
+def bytes_maximos():
+    """Lo que puede pesar un video (``GRABACIONES_MAX_MB``)."""
+    return get_settings().grabaciones_max_mb * 1024 * 1024
+
+
+def tope_de_subida():
+    """Lo que puede pesar el CUERPO de una subida: el video más el borde del multipart y el ticket. Lo que declare pesar más se
+    rechaza (413) sin leerlo."""
+    return bytes_maximos() + MARGEN_DEL_CUERPO
+
+
 def _utc(instante):
     return (instante if instante.tzinfo else instante.replace(tzinfo=timezone.utc)).astimezone(timezone.utc)
 
@@ -84,6 +107,21 @@ def _utc(instante):
 def mime_permitido(mime):
     """Solo ``video/webm`` y ``video/mp4`` (el navegador puede agregar ``;codecs=...``, que no cuenta)."""
     return almacen_video.normalizar_mime(mime) in almacen_video.EXTENSIONES
+
+
+_CAJAS_MP4 = (b"ftyp", b"styp", b"moov", b"mdat", b"free", b"skip", b"wide")      # con lo que puede empezar un MP4 (ISO BMFF)
+
+
+def contenido_coincide(datos, mime):
+    """¿Los primeros bytes son de lo que dice el tipo? Un WebM empieza con la marca EBML y un MP4 con una caja (casi siempre
+    ``ftyp``). Un navegador de verdad siempre cumple; sirve para no guardar como video un HTML con el tipo cambiado."""
+    tipo = almacen_video.normalizar_mime(mime)
+    cabeza = bytes(datos[:12])
+    if tipo == "video/webm":
+        return cabeza[:4] == b"\x1a\x45\xdf\xa3"
+    if tipo == "video/mp4":
+        return cabeza[4:8] in _CAJAS_MP4
+    return False
 
 
 def _duracion(valor):
@@ -115,7 +153,7 @@ def guardar(repo, almacen, ticket, datos, mime, duracion, ahora, *, max_bytes=No
         return None, "formato"
     if not isinstance(datos, (bytes, bytearray)) or not datos:
         return None, "vacio"
-    if len(datos) > (ajustes.grabaciones_max_mb * 1024 * 1024 if max_bytes is None else max_bytes):
+    if len(datos) > (bytes_maximos() if max_bytes is None else max_bytes):
         return None, "demasiado_grande"
 
     repo = repo.como_servicio()          # el ticket firmado ya dijo de quién es: no hay identidad de usuario que lo respalde

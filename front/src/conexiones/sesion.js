@@ -3,7 +3,9 @@
  * ejecutor y la vista (VistaSesion.vue). No tiene lógica propia. El núcleo (máquina, ejecutor, transporte, guía, voz y esqueleto) sigue
  * siendo JavaScript sin compilar y se carga antes como scripts normales: se toma de `window.Kinemira`.
  */
-export function conectarSesion({ vista, plan, frases, voz: vozActiva, ayudas = {}, urlToken, urlPaso, csrf }) {
+import { grabacionDelNavegador } from "../lib/grabacion.js";
+
+export function conectarSesion({ vista, plan, frases, voz: vozActiva, ayudas = {}, urlToken, urlPaso, urlGrabacion, csrf }) {
   const K = window.Kinemira;
   const raiz = document.getElementById("sesion");
   vista.conectarEsqueleto(new K.Esqueleto(document.getElementById("px-esqueleto"), document.getElementById("px-camara")));
@@ -12,6 +14,8 @@ export function conectarSesion({ vista, plan, frases, voz: vozActiva, ayudas = {
     video: document.getElementById("px-camara"),
     canvas: document.getElementById("px-captura"),
     io: window.io,
+    // Si la persona autorizó el video, el servidor manda un ticket con cada serie y el transporte la graba y la sube; si no, no hace nada.
+    grabacion: grabacionDelNavegador(urlGrabacion, csrf),
   });
 
   // Guía por voz, corrección y refuerzo (HU-18 a HU-20): la voz la fija el kinesiólogo en la ficha de la persona (HU-22).
@@ -38,6 +42,7 @@ export function conectarSesion({ vista, plan, frases, voz: vozActiva, ayudas = {
     render: (vm) => { vista.render(vm); alCambiarFase(vm); },
     error: (texto) => vista.error(texto),
     alConexion: (lenta) => vista.alConexion(lenta),
+    alGrabar: (activo) => vista.alGrabar(activo),
     alCuadro: (datos) => { vista.alCuadro(datos); guia.alCuadro(datos); },
     alIniciarSerie: () => guia.reiniciar(),
     // «Ver ejemplo»: se corta lo que se esté diciendo y, al seguir, la guía arranca de cero (sin corregir con datos viejos).

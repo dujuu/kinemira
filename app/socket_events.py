@@ -28,7 +28,7 @@ from flask_socketio import ConnectionRefusedError, emit
 from app.extensions import socketio
 from app.functions import EjercicioSession, EJERCICIOS_VALIDOS
 from app.repositories import get_repo
-from app.services import evaluacion, frases_guia, plan_paciente, progreso, registros
+from app.services import evaluacion, frases_guia, grabaciones, plan_paciente, progreso, registros
 from app.services.resumen_sesion import ResumenSesion
 from app.services.tope_cuadros import TopeCuadros
 from app.settings import get_settings
@@ -217,6 +217,27 @@ def _resumir_caudal(sid):
              c["subida"] / 1024 / c["cuadros"], c["bajada"] / 1024 / segundos)
 
 
+def _ticket_de_grabacion(contexto):
+    """``{ticket, max_segundos}`` para que el navegador suba el video de esta sesión, o None si no corresponde grabar.
+
+    Solo con una sesión de un paciente (el modo libre del profesional no lo tiene) que autoriza el video y con las grabaciones
+    encendidas. El ticket ata la sesión verificada: su usuario, paciente, ejercicio y sesión de cámara. Si algo falla se responde sin
+    ticket: grabar nunca puede impedir ni demorar el ejercicio."""
+    if not contexto or not get_settings().grabaciones_activas:
+        return None
+    try:
+        paciente = get_repo().como_servicio().get_paciente(contexto.get("paciente"))
+        if not paciente or not paciente.get("autoriza_video"):
+            return None
+        ticket = grabaciones.emitir_ticket(
+            current_app.secret_key, usuario=current_user.id, paciente=contexto["paciente"], ejercicio=contexto["ejercicio"],
+            sesion_camara=contexto["sesion_camara"])
+    except Exception:
+        log.exception("No se pudo preparar la grabación de la sesión %s", (contexto or {}).get("sesion_camara"))
+        return None
+    return {"ticket": ticket, "max_segundos": grabaciones.max_segundos()}
+
+
 def _olvidar_sesion(sid):
     _contextos.pop(sid, None)
     _resumenes.pop(sid, None)
@@ -272,11 +293,15 @@ def _iniciar_sesion(payload):
                         rol=current_user.rol, ip=request.remote_addr, guardada=False)
         _contextos[sid] = contexto
         _resumenes[sid] = ResumenSesion(tipo_ejercicio)
-    emit("sesion_lista", {
+    lista = {
         "tipo_ejercicio": tipo_ejercicio,
         "usar_filtro": usar_filtro,
         "modo_overlay": modo_overlay,
-    })
+    }
+    grabacion = _ticket_de_grabacion(contexto)
+    if grabacion:
+        lista["grabacion"] = grabacion
+    emit("sesion_lista", lista)
 
 
 @socketio.on("toggle_filtro")

@@ -19,8 +19,9 @@ from jinja2.utils import htmlsafe_json_dumps
 from flask_login import current_user
 from flask_wtf.csrf import generate_csrf
 
-# Scripts clásicos (sin compilar) que cargan antes del módulo de Vue en las pantallas con cámara: transporte, guía, voz y recorrido.
-SCRIPTS_CAMARA = ["js/socket.io.min.js", "js/nucleo/adaptacion.js", "js/nucleo/transporte.js", "js/nucleo/voz.js",
+# Scripts clásicos (sin compilar) que cargan antes del módulo de Vue en las pantallas con cámara: transporte, grabador del video,
+# guía, voz y recorrido.
+SCRIPTS_CAMARA = ["js/socket.io.min.js", "js/nucleo/adaptacion.js", "js/nucleo/transporte.js", "js/nucleo/grabador.js", "js/nucleo/voz.js",
                   "js/guia/interprete.js", "js/guia/encuadre.js", "js/guia/lectura.js", "js/guia/guia.js"]
 SCRIPTS_RECORRIDO = SCRIPTS_CAMARA + ["js/capsula/maquina.js", "js/capsula/ejecutor.js"]
 _PARAMETRO = re.compile(r"<(?:[^:>]+:)?(\w+)>")

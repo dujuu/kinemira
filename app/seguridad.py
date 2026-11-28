@@ -11,6 +11,7 @@ from flask_login import current_user
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 from app.extensions import limiter, login_manager, talisman
+from app.services import grabaciones
 from app.settings import Settings
 
 # Todo se sirve desde el propio servidor (Bootstrap y Font Awesome en
@@ -78,6 +79,15 @@ def configurar_seguridad(app, s: Settings):
         feature_policy={},
     )
     limiter.init_app(app)
+
+    @app.before_request
+    def acotar_la_subida_de_video():
+        """Tope del cuerpo de la subida de video (``GRABACIONES_MAX_MB`` y un margen), puesto ANTES de que nada lo lea.
+
+        Tiene que registrarse antes que ``csrf.init_app``: la verificación CSRF lee el formulario entero, y sin tope un cuerpo gigante
+        se copiaría al disco antes de que la ruta pudiera decir que no. Lo que declare pesar más se rechaza con 413 sin leerlo."""
+        if request.endpoint == "grabaciones.subir":
+            request.max_content_length = grabaciones.tope_de_subida()
 
     @app.after_request
     def no_guardar_en_cache(respuesta):

@@ -141,6 +141,42 @@ def test_la_ejecucion_tiene_su_bloque_de_ejemplo_y_sigue_con_dos_acciones(login_
     assert _acciones_posibles(ejecutando) == 2      # «Terminé», «Ver ejemplo» y «Seguir» comparten un solo botón + «Detener»
 
 
+AVISO_GRABACION = "Se está grabando este ejercicio"
+
+
+def test_el_aviso_de_grabacion_es_texto_dentro_del_bloque_de_la_camara_y_no_suma_acciones(login_as, mundo):
+    """Quien hace el ejercicio sabe que se graba (transparencia), pero el aviso no es un boton: HU-16 / RFN-9 siguen en dos acciones."""
+    html = login_as("paciente").get("/mi/sesion").get_data(as_text=True)
+    ejecutando = re.search(r"<section data-pantalla=\"ejecutando\".*?</section>", html, re.S).group(0)
+    camara = re.search(r"<div[^>]*data-bloque=\"camara\".*?data-bloque=\"tiempo\"", ejecutando, re.S).group(0)      # solo se ve con la camara y fuera de la pausa
+    aviso = re.search(r"<p\b([^>]*data-campo=\"grabando\"[^>]*)>(.*?)</p>", camara, re.S)
+    assert aviso, "falta el aviso de grabacion dentro del bloque de la camara"
+    atributos, contenido = aviso.groups()
+    assert AVISO_GRABACION in re.sub(r"<[^>]+>", "", contenido)
+    assert re.search(r"\shidden(\s|=|$)", " " + atributos), "sin grabar, el aviso no se ve"
+    assert 'role="status"' in atributos and "px-mensaje" in atributos
+    assert not re.search(r"<(button|a|input)\b", contenido)
+    assert _acciones_posibles(ejecutando) == 2
+
+
+def test_el_aviso_de_grabacion_del_profesional_es_texto_con_colores_de_los_tokens():
+    with open(os.path.join(RAIZ, "front", "src", "componentes", "VistaEvaluacion.vue"), encoding="utf-8") as f:
+        vista = f.read()
+    aviso = re.search(r"<p\b[^>]*class=\"aviso-grabacion\"[^>]*>(.*?)</p>", vista, re.S)
+    assert aviso and AVISO_GRABACION in re.sub(r"<[^>]+>", "", aviso.group(1)) and 'v-if="ui.grabando"' in aviso.group(0)
+    assert not re.search(r"<(button|a)\b", aviso.group(1))
+    regla = dict(_reglas(_leer("camara.css"))).get(".aviso-grabacion")
+    assert regla, "falta la regla .aviso-grabacion en camara.css"
+    for propiedad in ("background", "color", "border"):
+        assert "var(--gt-" in regla[propiedad], propiedad
+    assert not re.search(r"#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(", " ".join(regla.values()))
+
+
+def test_el_aviso_de_grabacion_no_es_un_mensaje_tecnico():
+    for patron in PROHIBIDAS:
+        assert not re.search(patron, AVISO_GRABACION, re.I), patron
+
+
 def _paginas(login_as, mundo, client):
     c = login_as("paciente")
     sin_plan_antes = list(mundo.rows("AsignacionesCapsula"))

@@ -8,7 +8,8 @@
  *
  * La vista implementa: render(vm), alCuadro(datos) [opcional, datos tecnicos], error(texto), alTerminar(), alDetener() y, si
  * quiere, alIniciarSerie() / alCerrarSerie({logro, ultima}) para la guia (voz, correccion y refuerzo) y alPausar() /
- * alReanudar() para saber cuando el ejercicio en curso se pauso o siguio (p. ej. al mirar el ejemplo).
+ * alReanudar() para saber cuando el ejercicio en curso se pauso o siguio (p. ej. al mirar el ejemplo) y alGrabar(activo) para
+ * avisar a la persona de que el ejercicio se esta grabando (el transporte graba el video; la pausa tambien lo pausa).
  * Ojo: alReanudar() NO se llama cuando la pausa se va sola porque la maquina la limpia al detener, al saltar el ejercicio
  * (saltar_paso) o al perder la camara (camara_no_disponible). Por eso la vista debe leer `vm.pausado` en cada render() y no
  * llevar la cuenta de la pausa con alPausar()/alReanudar().
@@ -55,6 +56,7 @@
         Object.assign(this.transporte.hooks, {
           onFrame: (datos) => this._alCuadro(datos),
           onConexionLenta: (lenta) => { if (this.vista.alConexion) this.vista.alConexion(lenta); },
+          onGrabando: (activo) => { if (this.vista.alGrabar) this.vista.alGrabar(activo); },
           onCamaraPerdida: () => this._camaraNoDisponible(),
           onErrorSesion: () => this._camaraNoDisponible(),
         });

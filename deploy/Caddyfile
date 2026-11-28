@@ -5,8 +5,18 @@
 	encode zstd gzip
 
 	# Un cuadro de cámara pesa ~35 KB; el servidor descarta lo que pase de 2 MiB. Aquí se corta antes de que llegue.
-	request_body {
+	@cuerpo_chico {
+		not path /grabaciones/subir
+	}
+	request_body @cuerpo_chico {
 		max_size 3MB
+	}
+
+	# La subida del video de un ejercicio sí es grande: hasta GRABACIONES_MAX_MB (30 por defecto, 50 MiB como máximo) más un margen. El tope
+	# exacto lo pone la app (413); aquí solo se deja pasar lo que la app aceptaría, y solo en esa ruta.
+	@subida_de_video path /grabaciones/subir
+	request_body @subida_de_video {
+		max_size 53MB
 	}
 
 	reverse_proxy kinemira:5000 {

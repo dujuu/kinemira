@@ -321,3 +321,195 @@ test("con el envío en pausa ni siquiera se dibuja ni se codifica un cuadro", as
   t.reanudarEnvio(); await esperar(40);
   assert.ok(dibujados >= 1);
 });
+
+// ------------------------------------------------------------------------------- grabación del video (nucleo/grabador.js)
+// El transporte no sabe grabar: recibe una fábrica de grabadores y una función de subida (`grabacion`), y las mueve junto con la sesión.
+const FLUJO = { id: "flujo-de-la-camara", getTracks: () => [], getVideoTracks: () => [] };
+
+function grabacionFalsa(falla = {}, bitacora = []) {
+  const creados = [];
+  const subidas = [];
+  const grabacion = {
+    crear(maxSegundos) {
+      if (falla.crear) throw new Error("no se pudo crear");
+      const g = {
+        maxSegundos, llamadas: [],
+        iniciar(flujo) { this.llamadas.push(["iniciar", flujo]); if (falla.iniciar) throw new Error("no arranca"); return !falla.sinSoporte; },
+        pausar() { this.llamadas.push(["pausar"]); if (falla.pausar) throw new Error("no pausa"); },
+        reanudar() { this.llamadas.push(["reanudar"]); },
+        detener() { this.llamadas.push(["detener"]); bitacora.push("detener"); return falla.detener ? Promise.reject(new Error("no cierra")) : Promise.resolve(falla.sinNada ? null : { blob: { size: 5 }, mime: "video/webm", duracion: 3.2 }); },
+      };
+      creados.push(g);
+      return g;
+    },
+    subir(datos) { subidas.push(datos); return falla.subir === "nunca" ? new Promise(() => {}) : falla.subir ? Promise.reject(new Error("sin red")) : Promise.resolve(true); },
+  };
+  return { grabacion, creados, subidas };
+}
+
+const CON_TICKET = (ticket = "tk-1", max = 90) => ({ grabacion: { ticket, max_segundos: max } });
+
+function armarGrabando(falla = {}) {
+  const f = grabacionFalsa(falla);
+  const a = armar({ grabacion: f.grabacion });
+  a.t.stream = FLUJO;                                       // la cámara ya está abierta
+  return { ...a, ...f };
+}
+
+test("«sesion_lista» con ticket empieza a grabar el flujo de la cámara y lo avisa; sin ticket no graba nada", () => {
+  const { t, socket, creados, avisos } = armarGrabando();
+  t.conectar(); socket.recibir("connect");
+  socket.recibir("sesion_lista", {});                       // el paciente no autoriza video: el servidor no manda ticket
+  assert.equal(creados.length, 0);
+  socket.recibir("sesion_lista", CON_TICKET("tk-1", 90));
+  assert.equal(creados.length, 1);
+  assert.equal(creados[0].maxSegundos, 90);
+  assert.deepEqual(creados[0].llamadas, [["iniciar", FLUJO]]);
+  assert.deepEqual(avisos.filter((a) => a[0] === "onGrabando"), [["onGrabando", true]]);
+});
+
+test("sin fábrica de grabadores, sin cámara abierta o sin soporte en el navegador no se graba ni se avisa", () => {
+  const sinOpcion = armar();
+  sinOpcion.t.stream = FLUJO;
+  sinOpcion.t.conectar(); sinOpcion.socket.recibir("sesion_lista", CON_TICKET());
+  assert.equal(sinOpcion.avisos.filter((a) => a[0] === "onGrabando").length, 0);
+
+  const sinCamara = armarGrabando();
+  sinCamara.t.stream = null;
+  sinCamara.t.conectar(); sinCamara.socket.recibir("sesion_lista", CON_TICKET());
+  assert.equal(sinCamara.creados.length, 0);
+
+  const sinSoporte = armarGrabando({ sinSoporte: true });                  // Safari viejo: iniciar() dice que no
+  sinSoporte.t.conectar(); sinSoporte.socket.recibir("sesion_lista", CON_TICKET());
+  assert.equal(sinSoporte.avisos.filter((a) => a[0] === "onGrabando").length, 0);
+});
+
+test("si grabar falla de cualquier manera, el envío de cuadros arranca igual y nada se corta", async () => {
+  for (const falla of [{ crear: true }, { iniciar: true }, { sinSoporte: true }]) {
+    const { t, socket, avisos } = armarGrabando(falla);
+    t.conectar(); socket.recibir("connect");
+    assert.doesNotThrow(() => socket.recibir("sesion_lista", CON_TICKET()), JSON.stringify(falla));
+    await esperar();
+    assert.ok(socket.enviados("frame").length >= 1, JSON.stringify(falla));
+    assert.ok(avisos.some((a) => a[0] === "onSesionLista"), JSON.stringify(falla));
+    assert.equal(avisos.filter((a) => a[0] === "onGrabando" && a[1] === true).length, 0, JSON.stringify(falla));
+  }
+});
+
+test("grabar no toca los cuadros: salen los mismos, con o sin grabación", async () => {
+  const sin = armar();
+  sin.t.stream = FLUJO;
+  const con = armarGrabando();
+  for (const a of [sin, con]) { a.t.conectar(); a.socket.recibir("connect"); a.socket.recibir("sesion_lista", CON_TICKET()); await esperar(); a.socket.recibir("frame_procesado", { count: 1 }); await esperar(); }
+  assert.equal(con.socket.enviados("frame").length, sin.socket.enviados("frame").length);
+  assert.deepEqual(con.socket.enviados("frame")[0][1], sin.socket.enviados("frame")[0][1]);
+});
+
+test("la pausa del envío (Ver ejemplo) pausa la grabación y al seguir la reanuda: el ejemplo no queda en el video", () => {
+  const { t, socket, creados } = armarGrabando();
+  t.conectar(); socket.recibir("connect"); socket.recibir("sesion_lista", CON_TICKET());
+  t.pausarEnvio();
+  t.reanudarEnvio();
+  assert.deepEqual(creados[0].llamadas.map((l) => l[0]), ["iniciar", "pausar", "reanudar"]);
+});
+
+test("una pausa pedida antes de que llegue «sesion_lista» deja la grabación en pausa desde el principio", () => {
+  const { t, socket, creados } = armarGrabando();
+  t.conectar(); socket.recibir("connect");
+  t.pausarEnvio();
+  socket.recibir("sesion_lista", CON_TICKET());
+  assert.deepEqual(creados[0].llamadas.map((l) => l[0]), ["iniciar", "pausar"]);
+  t.reanudarEnvio();
+  assert.deepEqual(creados[0].llamadas.map((l) => l[0]), ["iniciar", "pausar", "reanudar"]);
+});
+
+test("pausar o reanudar la grabación no puede romper la pausa del envío aunque el grabador falle", () => {
+  const { t, socket } = armarGrabando({ pausar: true });
+  t.conectar(); socket.recibir("connect"); socket.recibir("sesion_lista", CON_TICKET());
+  assert.doesNotThrow(() => { t.pausarEnvio(); t.reanudarEnvio(); });
+  assert.equal(t._pausaPersona, false);
+});
+
+test("finalizarSesion detiene la grabación y la sube con su ticket, sin esperar la subida ni demorar el acuse", async () => {
+  const { t, socket, creados, subidas, avisos } = armarGrabando({ subir: "nunca" });      // la subida no termina nunca
+  t.conectar(); socket.recibir("connect"); socket.recibir("sesion_lista", CON_TICKET("tk-7"));
+  const cierre = t.finalizarSesion();
+  socket.ackPendiente(null, { guardado: true, logro: null });
+  const { error, respuesta } = await cierre;                                              // el acuse llega aunque la subida siga colgada
+  assert.equal(error, null);
+  assert.equal(respuesta.guardado, true);
+  await esperar();
+  assert.deepEqual(creados[0].llamadas.map((l) => l[0]), ["iniciar", "detener"]);
+  assert.equal(subidas.length, 1);
+  assert.deepEqual({ ticket: subidas[0].ticket, mime: subidas[0].mime, duracion: subidas[0].duracion, bytes: subidas[0].blob.size },
+                   { ticket: "tk-7", mime: "video/webm", duracion: 3.2, bytes: 5 });
+  assert.deepEqual(avisos.filter((a) => a[0] === "onGrabando"), [["onGrabando", true], ["onGrabando", false]]);
+});
+
+test("una subida que falla (red caída, rechazo) no se nota ni deja errores sueltos", async () => {
+  const { t, socket, subidas } = armarGrabando({ subir: "falla" });
+  t.conectar(); socket.recibir("connect"); socket.recibir("sesion_lista", CON_TICKET());
+  const cierre = t.finalizarSesion();
+  socket.ackPendiente(null, { guardado: true });
+  await cierre;
+  await esperar(30);                                         // si la promesa rechazada quedara sin atender, Node cortaría la prueba
+  assert.equal(subidas.length, 1);
+
+  const f = armarGrabando({ detener: true });                // el grabador mismo no logra cerrar
+  f.t.conectar(); f.socket.recibir("connect"); f.socket.recibir("sesion_lista", CON_TICKET());
+  f.t.cerrarTodo();
+  await esperar(30);
+  assert.equal(f.subidas.length, 0);
+});
+
+test("lo que el grabador no logró grabar no se sube", async () => {
+  const { t, socket, subidas } = armarGrabando({ sinNada: true });
+  t.conectar(); socket.recibir("connect"); socket.recibir("sesion_lista", CON_TICKET());
+  t.cerrarTodo();
+  await esperar(30);
+  assert.equal(subidas.length, 0);
+});
+
+test("una serie nueva en la misma conexión sube la anterior con SU ticket y graba la nueva con el ticket nuevo", async () => {
+  const { t, socket, creados, subidas } = armarGrabando();
+  t.conectar(); socket.recibir("connect"); socket.recibir("sesion_lista", CON_TICKET("tk-1"));
+  assert.equal(t.iniciarSesion(), true);                     // la serie siguiente: se cierra la anterior antes de que el servidor confirme
+  await esperar(30);
+  assert.deepEqual(subidas.map((s) => s.ticket), ["tk-1"]);
+  socket.recibir("sesion_lista", CON_TICKET("tk-2"));
+  assert.equal(creados.length, 2);
+  t.cerrarTodo();
+  await esperar(30);
+  assert.deepEqual(subidas.map((s) => s.ticket), ["tk-1", "tk-2"]);
+});
+
+test("si la conexión se reinicia sin cerrar la serie, la grabación anterior se sube antes de empezar la nueva", async () => {
+  const { t, socket, creados, subidas } = armarGrabando();
+  t.conectar(); socket.recibir("connect"); socket.recibir("sesion_lista", CON_TICKET("tk-1"));
+  socket.recibir("sesion_lista", CON_TICKET("tk-2"));        // el servidor confirma otra sesión (reconexión): ya no es la misma serie
+  await esperar(30);
+  assert.deepEqual(subidas.map((s) => s.ticket), ["tk-1"]);
+  assert.equal(creados.length, 2);
+});
+
+test("cerrar todo (cámara perdida, salir de la pantalla) sube lo grabado una sola vez", async () => {
+  const { t, socket, creados, subidas, avisos } = armarGrabando();
+  t.conectar(); socket.recibir("connect"); socket.recibir("sesion_lista", CON_TICKET());
+  t.cerrarConexion();
+  t.cerrarCamara();
+  t.cerrarTodo();
+  await esperar(30);
+  assert.equal(subidas.length, 1);
+  assert.equal(creados[0].llamadas.filter((l) => l[0] === "detener").length, 1);
+  assert.equal(avisos.filter((a) => a[0] === "onGrabando" && a[1] === false).length, 1);
+});
+
+test("cerrar la cámara por sí sola también detiene la grabación antes de soltar el flujo", () => {
+  const orden = [];
+  const f = grabacionFalsa({}, orden);
+  const a = armar({ grabacion: f.grabacion });
+  a.t.stream = { getTracks: () => [{ stop: () => orden.push("pista") }], getVideoTracks: () => [] };
+  a.t.conectar(); a.socket.recibir("sesion_lista", CON_TICKET());
+  a.t.cerrarCamara();
+  assert.deepEqual(orden, ["detener", "pista"]);
+});

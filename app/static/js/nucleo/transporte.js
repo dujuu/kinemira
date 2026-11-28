@@ -11,6 +11,12 @@
  * conexión medida en vivo (nucleo/adaptacion.js); sin adaptación (`adaptar: false`) es un cuadro a la vez, el
  * siguiente sale apenas llega la respuesta del anterior. El motor de visión no se entera.
  *
+ * VIDEO DEL EJERCICIO: si la pantalla le da una `grabacion` ({crear, subir}, ver nucleo/grabador.js) y el servidor manda un ticket
+ * en «sesion_lista», graba el MISMO flujo de la cámara (por su cuenta: los cuadros del análisis no se tocan) mientras dura la
+ * sesión de ejercicio, la pausa junto con pausarEnvio() y, al cerrar la sesión, la sube con su ticket. Nada de eso puede cortar ni
+ * demorar el ejercicio: cada paso va en su propio try/catch, la subida corre aparte (nadie la espera) y cualquier falla solo deja una
+ * línea en la consola.
+ *
  * Se carga como script clásico (queda en window.Kinemira.Transporte) y como módulo de Node para las
  * pruebas (`node --test`).
  */
@@ -42,8 +48,10 @@
      *   dispositivos       navigator.mediaDevices (por defecto el del navegador)
      *   payloadIniciar     () => objeto que se envía en «iniciar_sesion» (se evalúa en cada conexión)
      *   fpsMax, calidadJpeg, adaptar (false = un cuadro a la vez y calidad fija), adaptacion (opciones de Adaptacion)
+     *   grabacion          { crear(maxSegundos) -> grabador, subir({ticket, blob, mime, duracion}) -> Promise } (Grabador.paraTransporte);
+     *                      sin ella no se graba nada
      *   hooks              onCamaraPerdida, onConectado, onSesionLista, onErrorSesion, onErrorFrame,
-     *                      onFrame(datos, meta), onDesconexion, onReconectando, onConexionLenta(bool)
+     *                      onFrame(datos, meta), onDesconexion, onReconectando, onConexionLenta(bool), onGrabando(bool)
      */
     constructor(opciones) {
       this.video = opciones.video;
@@ -55,6 +63,8 @@
       this.fpsMax = opciones.fpsMax || 24;
       this.calidadJpeg = opciones.calidadJpeg ?? 0.7;
       this.hooks = opciones.hooks || {};
+      this.grabacion = opciones.grabacion || null;
+      this._grabando = null;     // { grabador, ticket } de la serie que se está grabando
       this.stream = null;
       this.socket = null;
       this._temporizador = null;
@@ -82,6 +92,48 @@
       if (typeof f === "function") f(...args);
     }
 
+    // ------------------------------------------------------------------ grabación del video
+    // Lo que sale mal aquí se queda en la consola: grabar es un extra y el ejercicio no depende de él.
+    _registrarFalla(contexto, error) {
+      try { if (typeof console !== "undefined") console.warn(`Kinemira, grabación del ejercicio (${contexto}):`, error && error.message ? error.message : error); } catch (e) { /* nada */ }
+    }
+
+    /** Empieza a grabar la serie que el servidor acaba de abrir, si mandó un ticket y el navegador sabe grabar. */
+    _abrirGrabacion(datos) {
+      this._cerrarGrabacion();                  // si quedaba una (reconexión, serie nueva), se sube con SU ticket antes de empezar otra
+      const concedida = datos && datos.grabacion;
+      if (!this.grabacion || !concedida || !concedida.ticket || !this.stream) return;
+      try {
+        const grabador = this.grabacion.crear(concedida.max_segundos);
+        if (!grabador || !grabador.iniciar(this.stream)) return;
+        this._grabando = { grabador, ticket: concedida.ticket };
+        if (this._pausaPersona) grabador.pausar();         // la pausa se pidió antes de que el servidor confirmara
+        this._aviso("onGrabando", true);
+      } catch (e) {
+        this._registrarFalla("empezar", e);
+      }
+    }
+
+    /** Detiene la grabación en curso y sube lo grabado en segundo plano (nadie espera la subida). Inocua si no hay nada grabándose. */
+    _cerrarGrabacion() {
+      const actual = this._grabando;
+      if (!actual) return;
+      this._grabando = null;
+      try { this._aviso("onGrabando", false); } catch (e) { this._registrarFalla("avisar", e); }
+      let cierre;
+      try { cierre = Promise.resolve(actual.grabador.detener()); } catch (e) { cierre = Promise.reject(e); }
+      cierre
+        .then((grabado) => (grabado ? this.grabacion.subir({ ticket: actual.ticket, blob: grabado.blob, mime: grabado.mime, duracion: grabado.duracion }) : null))
+        .catch((e) => this._registrarFalla("subir", e));
+    }
+
+    _pausarGrabacion(pausar) {
+      if (!this._grabando) return;
+      try {
+        if (pausar) this._grabando.grabador.pausar(); else this._grabando.grabador.reanudar();
+      } catch (e) { this._registrarFalla("pausar", e); }
+    }
+
     // ------------------------------------------------------------------ cámara
     /** Pide la cámara y la deja reproduciéndose. Devuelve los ajustes que negoció (ancho, alto, fps). */
     async abrirCamara({ deviceId } = {}) {
@@ -107,6 +159,7 @@
     }
 
     cerrarCamara() {
+      this._cerrarGrabacion();                  // antes de soltar el flujo: así lo último que se grabó llega completo
       if (this.stream) {
         this.stream.getTracks().forEach((track) => track.stop());
         // Anular la referencia es parte del arreglo: quien llama usa `stream` como guarda de reentrada.
@@ -135,6 +188,8 @@
         // corre más de una cadena de envíos.
         this._pausado = false;
         this._programar(0);
+        // Al final y aparte: el envío de cuadros ya arrancó, así que pase lo que pase con la grabación no se nota en el ejercicio.
+        this._abrirGrabacion(datos);
       });
       socket.on("error_sesion", (datos) => this._aviso("onErrorSesion", datos));
       // Error de un cuadro puntual (el backend lo descarta): hay que reanudar el envío o la sesión queda
@@ -175,6 +230,7 @@
     iniciarSesion() {
       if (!this.conectado) return false;
       this._pausar();
+      this._cerrarGrabacion();
       this.socket.emit("iniciar_sesion", this.payloadIniciar());
       return true;
     }
@@ -187,6 +243,7 @@
      *  conexión. Resuelve con `{ error, respuesta }`; si no hay conexión, con `{ error: sin_conexion }`. */
     finalizarSesion() {
       this._pausar();
+      this._cerrarGrabacion();                  // el video se sube aparte, sin esperar ni demorar el acuse
       if (!this.conectado) return Promise.resolve({ error: new Error("sin_conexion"), respuesta: null });
       return new Promise((resolver) => {
         this.socket.timeout(ESPERA_ACUSE_MS).emit("finalizar_sesion", (error, respuesta) => {
@@ -197,6 +254,7 @@
 
     cerrarConexion() {
       this._cancelarTemporizador();
+      this._cerrarGrabacion();
       if (this.socket) {
         // `off()` antes de desconectar: si no, el «disconnect» de la propia desconexión dispara los hooks de la
         // sesión que se está cerrando (p. ej. pisa el «Detenido» con «Desconectado»).
@@ -233,11 +291,13 @@
       // Igual que _pausar(): lo que está en vuelo se ignora al llegar, para que no se tome por respuesta de lo nuevo.
       this._descartar += this._vuelo.length;
       this._vuelo = [];
+      this._pausarGrabacion(true);              // lo que pasa mientras se mira el ejemplo no queda en el video
     }
 
     /** Retoma el envío tras pausarEnvio(). Si aún se espera «sesion_lista», no sale nada: ese manejador arranca el envío. */
     reanudarEnvio() {
       this._pausaPersona = false;
+      this._pausarGrabacion(false);
       // Algunos navegadores (Safari) detienen un <video> que estuvo oculto y no lo vuelven a poner en marcha: los cuadros
       // quedarían congelados tras «Seguir» y no contaría nada, en silencio. Se le pide seguir por si acaso.
       if (this.video && this.video.srcObject && this.video.paused && typeof this.video.play === "function") this.video.play().catch(() => {});

@@ -8,6 +8,7 @@
  * HTML/CSS, nítidos a cualquier tamaño.
  */
 import { crearOverlay } from "../lib/overlay.js";
+import { grabacionDelNavegador } from "../lib/grabacion.js";
 
 const CLAVE_VOZ = "kinemira.guia_por_voz";
 
@@ -15,8 +16,10 @@ const CLAVE_VOZ = "kinemira.guia_por_voz";
  * @param {object} ui  estado reactivo de la pantalla (lo crea la página)
  * @param {string|null} tokenEvaluacion  sesión ligada a una rutina: el servidor fija el ejercicio y firma un token; sin él es el modo libre
  * @param {object} frases  frases de la guía
+ * @param {string} urlGrabacion  a dónde se sube el video del ejercicio (solo se graba una sesión ligada a un paciente que lo autorizó)
+ * @param {string} csrf  token CSRF de la pantalla, para la subida
  */
-export function conectarEvaluacion({ ui, tokenEvaluacion, frases }) {
+export function conectarEvaluacion({ ui, tokenEvaluacion, frases, urlGrabacion, csrf }) {
   const K = window.Kinemira;
   const tipoFijo = Boolean(tokenEvaluacion);
 
@@ -207,6 +210,9 @@ export function conectarEvaluacion({ ui, tokenEvaluacion, frases }) {
   const transporte = new K.Transporte({
     video,
     canvas: canvasEntrada,
+    // El modo libre no tiene paciente y el servidor no le da ticket: ni siquiera se arma el grabador. Con paciente, la grabación es
+    // por cuenta del transporte y nunca toca los cuadros que van al análisis.
+    grabacion: tokenEvaluacion ? grabacionDelNavegador(urlGrabacion, csrf) : null,
     payloadIniciar: () => ({
       token: tokenEvaluacion || undefined,
       tipo_ejercicio: ui.tipo,
@@ -223,6 +229,7 @@ export function conectarEvaluacion({ ui, tokenEvaluacion, frases }) {
       },
       onConectado() { ui.estadoTexto = "Conectado. Iniciando sesión de ejercicio..."; },
       onSesionLista() { ui.estadoTexto = "Evaluando..."; },
+      onGrabando(activo) { ui.grabando = Boolean(activo); },
       onErrorSesion(data) { ui.estadoTexto = "Error: " + data.mensaje; },
       onErrorFrame(data) { ui.estadoTexto = "Aviso: " + data.mensaje; },
       onFrame: alRecibirCuadro,
@@ -328,6 +335,7 @@ export function conectarEvaluacion({ ui, tokenEvaluacion, frases }) {
     ultimoCount = 0;
     ui.iniciarDeshabilitado = false;
     ui.activa = false;
+    ui.grabando = false;
     ui.estadoTexto = "Detenido";
     ui.semaforo = "gris";
     ui.gauge = 0;

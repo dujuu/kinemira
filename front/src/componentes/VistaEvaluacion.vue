@@ -178,6 +178,9 @@ const anchoGauge = computed(() => `${props.ui.gauge}%`);
       </div>
     </div>
 
+    <!-- El paciente de la sesión autorizó el video: se avisa que se graba (texto, no un botón). Sin paciente (modo libre) nunca aparece. -->
+    <p v-if="ui.grabando" class="aviso-grabacion" role="status"><i class="fa-solid fa-video" aria-hidden="true"></i> Se está grabando este ejercicio</p>
+
     <div class="gt-actions-row justify-content-center my-3">
       <button id="botonIniciar" class="btn btn-success btn-lg px-4" :disabled="ui.iniciarDeshabilitado" @click="emit('iniciar')">
         <i class="fa-solid fa-play" aria-hidden="true"></i> Iniciar
