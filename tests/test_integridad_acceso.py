@@ -567,7 +567,6 @@ def test_guardar_la_ficha_sin_la_casilla_la_retira_y_deja_rastro(kine_a, fake_db
         "pacientes.video_autorizado", "pacientes.video_retirado"]
 
 
-@pytest.mark.xfail(strict=True, reason="DEFECTO (Menor): la casilla falla hacia SI: «0», «off», «no», «False» o «null» se leen como marcada (WTForms solo conoce «false» y vacio)")
 @pytest.mark.parametrize("valor", ["0", "off", "no", "False", "FALSE", "null", "undefined", "n"])
 def test_un_valor_de_casilla_desmarcada_no_autoriza_el_video(kine_a, fake_db, valor):
     kine_a.post("/paciente/1/editar", data={**FORMULARIO, "autorizaVideo": valor})
@@ -578,6 +577,31 @@ def test_un_valor_de_casilla_desmarcada_no_autoriza_el_video(kine_a, fake_db, va
 def test_los_valores_que_manda_un_navegador_para_casilla_marcada_la_marcan(kine_a, fake_db, valor):
     kine_a.post("/paciente/1/editar", data={**FORMULARIO, "autorizaVideo": valor})
     assert _paciente(fake_db)["autoriza_video"] is True
+
+
+@pytest.mark.parametrize("valor", ["Y", "ON", "On", "True", "TRUE"])
+def test_la_casilla_marcada_no_distingue_mayusculas(kine_a, fake_db, valor):
+    kine_a.post("/paciente/1/editar", data={**FORMULARIO, "autorizaVideo": valor})
+    assert _paciente(fake_db)["autoriza_video"] is True
+
+
+@pytest.mark.parametrize("valor", ["0", "off", "no", "", " y", "yes", "si", "2"])
+def test_al_crear_un_paciente_un_valor_dudoso_de_la_casilla_tampoco_autoriza(kine_a, fake_db, valor):
+    r = kine_a.post("/pacientes/nuevo", data={**FORMULARIO, "nombrePaciente": "Persona Dudosa", "autorizaVideo": valor})
+    nueva = next(p for p in fake_db.rows("Pacientes") if p["nombre_completo"] == "Persona Dudosa")
+    assert r.status_code == 302 and nueva["autoriza_video"] is False and nueva["autoriza_video_en"] is None
+
+
+def test_la_casilla_con_valores_contradictorios_o_ausente_no_autoriza_y_no_se_repuebla_marcada():
+    from werkzeug.datastructures import MultiDict
+
+    from app.forms import valores
+    from app.forms.pacientes import PacienteForm
+    marcado = PacienteForm(MultiDict([("autorizaVideo", "y")]))
+    assert marcado.autoriza_video() is True and valores(marcado)["autorizaVideo"] == "y"
+    for datos in (MultiDict(), MultiDict([("autorizaVideo", "y"), ("autorizaVideo", "0")]), MultiDict([("autorizaVideo", "0")])):
+        form = PacienteForm(datos)
+        assert form.autoriza_video() is False and valores(form)["autorizaVideo"] == "", datos        # la pantalla no vuelve con la casilla marcada
 
 
 def test_otras_acciones_sobre_el_paciente_no_tocan_la_autorizacion(kine_a, fake_db):

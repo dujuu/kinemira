@@ -5,7 +5,7 @@ Se usa ``wtforms.Form`` (no ``FlaskForm``) porque la proteccion CSRF ya es globa
 ``<input>`` de las plantillas, que reciben ``valores`` y ``errores`` como dicts.
 """
 
-from wtforms import FloatField, Form, IntegerField  # noqa: F401  (Form se reexporta)
+from wtforms import BooleanField, FloatField, Form, IntegerField  # noqa: F401  (Form se reexporta)
 
 
 def limpiar(valor):
@@ -19,13 +19,25 @@ def en_minusculas(valor):
 
 def valores(form):
     """Lo que el usuario escribio, por campo (para repoblar el formulario)."""
-    return {campo.name: (campo.raw_data[0] if campo.raw_data else (campo.data or ""))
+    return {campo.name: ("y" if campo.data else "") if isinstance(campo, CasillaEstricta)
+            else campo.raw_data[0] if campo.raw_data else (campo.data or "")
             for campo in form}
 
 
 def errores(form):
     """Primer mensaje de error por campo."""
     return {nombre: mensajes[0] for nombre, mensajes in form.errors.items() if mensajes}
+
+
+class CasillaEstricta(BooleanField):
+    """Casilla que falla cerrado: solo ``y``, ``on``, ``true`` o ``1`` (sin distinguir mayusculas) la marcan; cualquier otra cosa, y la
+    ausencia, es «no». Es la de un consentimiento: WTForms solo toma como desmarcada ``false`` y el vacio, y ``0``, ``off`` o ``no``
+    de un cliente que no es un navegador la marcarian. Si llega mas de un valor, todos deben afirmar."""
+
+    VERDADEROS = ("y", "on", "true", "1")
+
+    def process_formdata(self, valuelist):
+        self.data = bool(valuelist) and all(isinstance(v, str) and v.lower() in self.VERDADEROS for v in valuelist)
 
 
 class NumeroField(FloatField):

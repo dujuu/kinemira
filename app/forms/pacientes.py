@@ -1,9 +1,9 @@
-from wtforms import BooleanField, Form, SelectField, StringField, TextAreaField
+from wtforms import Form, SelectField, StringField, TextAreaField
 from wtforms.validators import AnyOf, DataRequired, Length, NumberRange, Optional, Regexp, ValidationError
 
 from app.constants import (ANIO_NACIMIENTO_MINIMO, ESTATURA_RANGO, EVALUACIONES, GENEROS, LARGO_NOMBRE,
                            OBJETIVOS_RUTINA, PESO_RANGO)
-from app.forms import NumeroField, en_minusculas, limpiar
+from app.forms import CasillaEstricta, NumeroField, en_minusculas, limpiar
 from app.services import perfil_sensorial
 from app.utils import formato
 
@@ -66,9 +66,9 @@ class PacienteForm(Form):
     estatura = NumeroField(msg_invalido=_MSG_ESTATURA, validators=[
         Optional(), NumberRange(*ESTATURA_RANGO, message=_MSG_ESTATURA),
     ])
-    # «Autoriza que se grabe video de sus ejercicios»: desmarcada (o ausente) es «no». NO va en ``datos()``: desde cuándo autoriza
-    # depende de cómo estaba antes, y eso lo resuelve ``services/grabaciones.autorizacion`` en la ruta.
-    autorizaVideo = BooleanField()
+    # «Autoriza que se grabe video de sus ejercicios»: solo y/on/true/1 autorizan; desmarcada, ausente o cualquier otro valor es «no».
+    # NO va en ``datos()``: desde cuándo autoriza depende de cómo estaba antes, y eso lo resuelve ``services/grabaciones.autorizacion``.
+    autorizaVideo = CasillaEstricta()
 
     @classmethod
     def con_limitaciones(cls, formdata, limitaciones):
