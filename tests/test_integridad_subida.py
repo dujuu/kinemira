@@ -111,8 +111,6 @@ def test_la_subida_solo_acepta_post(kine_a, autorizado):
 
 
 # ================================================================================ carrera: el segundo envío pisa el archivo
-@pytest.mark.xfail(strict=True, reason="DEFECTO (Menor): el almacén sube con upsert: un envío que pasó la comprobación «¿ya hay video?» antes de que "
-                                       "el primero insertara su fila REEMPLAZA el archivo y la fila (bytes, tamaño) queda describiendo al primero")
 def test_el_segundo_envio_que_pasa_la_comprobacion_antes_que_el_primero_no_pisa_el_archivo(kine_a, fake_db, almacen_fake, autorizado, monkeypatch):
     """Se fuerza el entrelazado: la comprobación del 2.º envío ve «no hay nada» (se hizo antes de que el 1.º insertara la fila).
 
@@ -130,6 +128,15 @@ def test_el_segundo_envio_que_pasa_la_comprobacion_antes_que_el_primero_no_pisa_
     assert _subir(kine_a, t, segundo).status_code == 204                      # la fila ya era del primero
     (fila,) = fake_db.rows("Grabaciones")
     assert almacen_fake.archivos[fila["ruta"]][0] == primero and fila["bytes"] == len(primero)
+
+
+def test_el_envio_que_pierde_la_carrera_no_toca_el_archivo_aunque_la_fila_aun_no_exista(kine_a, fake_db, almacen_fake, autorizado, monkeypatch):
+    """El otro envio ya subio su archivo pero todavia no inserta la fila: este no lo pisa, responde «ya subida» (204) y no deja fila propia."""
+    t = _ticket()
+    ruta = almacen_video.ruta_de(1, SESION, "video/webm")
+    almacen_fake.archivos[ruta] = (WEBM + b"1" * 100, "video/webm")
+    assert _subir(kine_a, t, WEBM + b"2" * 900).status_code == 204
+    assert almacen_fake.archivos[ruta][0] == WEBM + b"1" * 100 and fake_db.rows("Grabaciones") == []
 
 
 # =================================================================================== fallas del almacén y de la base a medias

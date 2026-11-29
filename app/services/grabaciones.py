@@ -197,7 +197,7 @@ def guardar(repo, almacen, ticket, datos, mime, duracion, ahora, *, max_bytes=No
     ``ticket`` es lo que devolvió ``verificar_ticket`` (nunca algo que mande el navegador). El paciente y la ruta salen del
     ticket; el archivo se rechaza si no es WebM o MP4, está vacío o pasa de ``GRABACIONES_MAX_MB``, y el paciente tiene que
     seguir autorizando el video (pudo retirarlo después de emitido el ticket). ``motivo`` es ``None`` si se guardó ahora,
-    ``"ya_subida"`` si esa sesión ya tenía su video (se devuelve el que había y no se toca el archivo) o uno de ``MOTIVOS``
+    ``"ya_subida"`` si esa sesión ya tenía su video (se devuelve el que había, si ya tiene fila, y no se toca el archivo) o uno de ``MOTIVOS``
     si no se guardó nada: nunca queda un archivo sin fila ni una fila sin archivo."""
     ajustes = get_settings()
     if not ajustes.grabaciones_activas:
@@ -224,6 +224,13 @@ def guardar(repo, almacen, ticket, datos, mime, duracion, ahora, *, max_bytes=No
     ruta = almacen_video.ruta_de(ticket["paciente"], ticket["sesion_camara"], tipo)
     try:
         almacen.subir(ruta, bytes(datos), tipo)
+    except almacen_video.YaExiste:
+        # Otro envío de esta misma sesión pasó la comprobación de arriba al mismo tiempo y subió primero: su archivo no se pisa y la
+        # fila es la suya (puede que todavía no la haya insertado; no es asunto de este envío).
+        existente = repo.get_grabacion_de_sesion(ticket["sesion_camara"])
+        if existente and existente.get("fk_id_paciente") != ticket["paciente"]:
+            return None, "ticket"
+        return existente, "ya_subida"
     except Exception:
         log.exception("No se pudo subir el video de la sesión %s", ticket["sesion_camara"])
         return None, "almacen"

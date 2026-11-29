@@ -38,6 +38,16 @@ def ruta_de(id_paciente, sesion_camara, mime):
     return f"{id_paciente}/{sesion_camara}.{extension}"
 
 
+class YaExiste(Exception):
+    """Ya hay un archivo en esa ruta: otro envío de la misma sesión llegó primero y no se le pisa."""
+
+
+def _es_duplicado(error):
+    """Storage contesta 409 «Duplicate» (``The resource already exists``) cuando se sube sin ``upsert`` a una ruta que ya existe."""
+    texto = f"{getattr(error, 'status', '')} {getattr(error, 'code', '')} {error}".lower()
+    return str(getattr(error, "status", "")) == "409" or "duplicate" in texto or "already exists" in texto
+
+
 class AlmacenVideo:
     """Subir, bajar y borrar archivos del bucket privado de videos."""
 
@@ -51,8 +61,16 @@ class AlmacenVideo:
         return self._cliente.storage.from_(self._bucket)
 
     def subir(self, ruta, datos, mime):
-        """Guarda ``datos`` (bytes) en ``ruta``; si ya había algo ahí lo reemplaza (un reintento no falla por duplicado)."""
-        self._archivos().upload(ruta, datos, {"content-type": normalizar_mime(mime) or "application/octet-stream", "upsert": "true"})
+        """Guarda ``datos`` (bytes) en ``ruta``. Nunca reemplaza: si ya había un archivo ahí, lanza ``YaExiste``.
+
+        Sin ``upsert`` a propósito: dos envíos de la misma sesión que pasan a la vez la comprobación «¿ya hay video?» no pueden pisarse
+        el archivo, y la fila queda describiendo el que existe."""
+        try:
+            self._archivos().upload(ruta, datos, {"content-type": normalizar_mime(mime) or "application/octet-stream", "upsert": "false"})
+        except Exception as error:
+            if _es_duplicado(error):
+                raise YaExiste(ruta) from error
+            raise
 
     def bajar(self, ruta):
         """Los bytes del archivo; lanza si no existe."""

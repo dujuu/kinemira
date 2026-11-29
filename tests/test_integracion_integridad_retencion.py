@@ -756,8 +756,6 @@ def test_DEFECTO_si_la_subida_se_corta_despues_de_guardar_no_queda_un_archivo_si
     assert sin_fila == set(), f"archivos huerfanos: {sorted(sin_fila)}"
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="DEFECTO (Menor): si dos subidas de la misma sesion y el mismo tipo llegan a la vez, "
-                   "la perdedora pisa el archivo de la ganadora (upsert) y la fila queda con el tamano del otro: archivo y fila ya no coinciden")
 def test_DEFECTO_dos_subidas_simultaneas_del_mismo_tipo_no_pisan_el_archivo_de_la_fila(mundo):
     sesion = f"v1-{uuid.uuid4()}"
     primera = AlmacenManipulado(mundo.almacen)

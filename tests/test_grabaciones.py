@@ -311,13 +311,34 @@ def test_el_almacen_sube_baja_y_borra_en_el_bucket_privado(fake_db):
     almacen.subir(ruta, VIDEO, "video/webm")
     assert fake_db.storage.archivos("grabaciones")[ruta]["tipo"] == "video/webm"
     assert almacen.bajar(ruta) == VIDEO
-    almacen.subir(ruta, b"nuevo", "video/webm")                  # reintento con la misma ruta: se reemplaza, no falla
-    assert almacen.bajar(ruta) == b"nuevo"
+    with pytest.raises(almacen_video.YaExiste):                  # la misma ruta otra vez: no se pisa (dos envios a la vez no se sobrescriben)
+        almacen.subir(ruta, b"nuevo", "video/webm")
+    assert almacen.bajar(ruta) == VIDEO
     almacen.borrar(ruta)
     assert fake_db.storage.archivos("grabaciones") == {}
     almacen.borrar(ruta)                                         # borrar lo que ya no esta no es un error
     with pytest.raises(Exception, match="not found"):
         almacen.bajar(ruta)
+
+
+def test_el_almacen_reconoce_el_duplicado_que_contesta_storage_y_deja_pasar_los_demas_errores():
+    from storage3.exceptions import StorageApiError
+
+    class Cliente:
+        def __init__(self, error):
+            self.storage, self.error = self, error
+
+        def from_(self, _bucket):
+            return self
+
+        def upload(self, *_args):
+            raise self.error
+    duplicado = StorageApiError("The resource already exists", "Duplicate", "409")             # lo que contesta Storage de verdad
+    with pytest.raises(almacen_video.YaExiste):
+        almacen_video.AlmacenVideo(Cliente(duplicado)).subir("1/x.webm", b"x", "video/webm")
+    for otro in (StorageApiError("Bucket not found", "Bucket not found", "404"), StorageApiError("boom", "InternalError", "500"), TimeoutError("lento")):
+        with pytest.raises(type(otro)):
+            almacen_video.AlmacenVideo(Cliente(otro)).subir("1/x.webm", b"x", "video/webm")
 
 
 def test_el_almacen_usa_el_bucket_que_se_le_pida(fake_db):

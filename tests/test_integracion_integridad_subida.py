@@ -648,10 +648,9 @@ def test_el_borde_del_tope_pesa_exacto_30_mb_se_guarda_y_un_byte_mas_no(servidor
 
 # ======================================================================================= carrera: dos subidas a la vez del mismo ticket
 def test_dos_subidas_simultaneas_del_mismo_ticket_dejan_una_sola_fila_y_su_archivo(servidor, mundo, kine1):
-    """Evidencia en vivo (no depende de quién gane): una fila, un archivo, y cada respuesta es 200 o 204.
-
-    Qué archivo queda y si su tamaño coincide con ``bytes`` de la fila lo fija ``test_el_segundo_envio_que_pasa_la_comprobacion_...`` (en
-    tests/test_integridad_subida.py), que reproduce el entrelazado a la fuerza; aquí se observa cuántas veces ocurre de verdad (se imprime)."""
+    """En vivo (no depende de quién gane): una fila, un archivo, cada respuesta es 200 o 204 y el tamaño del archivo coincide con ``bytes``
+    de la fila (el almacén sube sin ``upsert``: el que llega segundo no pisa). El entrelazado forzado está en
+    ``test_el_segundo_envio_que_pasa_la_comprobacion_...`` (tests/test_integridad_subida.py)."""
     desacuerdos = 0
     rondas = 3
     for ronda in range(rondas):
@@ -671,13 +670,14 @@ def test_dos_subidas_simultaneas_del_mismo_ticket_dejan_una_sola_fila_y_su_archi
         hilos = [threading.Thread(target=subir, args=(i,)) for i in range(len(cuerpos))]
         [h.start() for h in hilos]
         [h.join(120) for h in hilos]
-        assert set(estados) <= {200, 204, 503}, estados
+        assert set(estados) <= {200, 204}, estados
         filas, objetos = filas_de(mundo["p1"]), objetos_de(mundo["p1"])
         assert len(filas) == 1 and len(objetos) == 1 and filas[0]["sesion_camara"] == sesion
         archivo = bajar(filas[0]["ruta"])
         assert archivo in cuerpos                                              # es uno de los enviados, no una mezcla
         coincide = len(archivo) == filas[0]["bytes"]
         desacuerdos += 0 if coincide else 1
+        assert coincide, f"la fila dice {filas[0]['bytes']} bytes y el archivo tiene {len(archivo)}"          # F4: el almacen no pisa, la fila describe el archivo
         print(f"\n[v2] carrera {ronda + 1}/{rondas}: estados={sorted(estados)} fila.bytes={filas[0]['bytes']} archivo={len(archivo)} coincide={coincide}")
     print(f"[v2] carrera: la fila y el archivo no coincidieron en {desacuerdos} de {rondas} rondas")
 

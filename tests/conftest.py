@@ -314,6 +314,8 @@ class FakeAlmacen:
     def subir(self, ruta, datos, mime):
         if "subir" in self.fallar:
             raise RuntimeError("almacen caido")
+        if ruta in self.archivos:                 # como el almacen de verdad: se sube sin upsert, nunca se pisa lo que ya esta
+            raise almacen_video.YaExiste(ruta)
         self.archivos[ruta] = (bytes(datos), almacen_video.normalizar_mime(mime))
 
     def bajar(self, ruta):
