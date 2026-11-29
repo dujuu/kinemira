@@ -37,6 +37,11 @@ class EjerciciosMixin:
             return None
         return _primera(self._tabla("Ejercicios").select("*").eq("tipo_evaluacion", tipo_evaluacion).order("id").limit(1).execute())
 
+    def listar_movimientos_con_ejercicio(self):
+        """Los ``tipo_evaluacion`` que tienen al menos un ejercicio en la biblioteca, sin repetir y por orden alfabetico."""
+        filas = _filas(self._tabla("Ejercicios").select("tipo_evaluacion").execute())
+        return sorted({f["tipo_evaluacion"] for f in filas if f.get("tipo_evaluacion")})
+
     def crear_ejercicio(self, datos):
         fila = _solo_permitidos(datos, CAMPOS_EJERCICIO)
         return _primera(self._tabla("Ejercicios").insert(fila).execute())

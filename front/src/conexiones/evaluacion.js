@@ -9,7 +9,7 @@
  */
 import { crearOverlay } from "../lib/overlay.js";
 import { grabacionDelNavegador } from "../lib/grabacion.js";
-import { pacienteElegido, pedirSesionAsignada } from "../lib/evaluacion_presencial.js";
+import { crearTokenDeSesion, pedirSesionAsignada } from "../lib/evaluacion_presencial.js";
 
 const CLAVE_VOZ = "kinemira.guia_por_voz";
 
@@ -26,8 +26,11 @@ const CLAVE_VOZ = "kinemira.guia_por_voz";
 export function conectarEvaluacion({ ui, tokenEvaluacion, pacientes = [], frases, urlSesion, urlGrabacion, csrf }) {
   const K = window.Kinemira;
   // El token de la sesión en curso: el de la rutina (fijo) o el que el servidor firma al pulsar «Iniciar» con un paciente elegido. Sin token
-  // es el modo libre y el servidor no guarda nada.
-  let token = tokenEvaluacion || null;
+  // es el modo libre y el servidor no guarda nada. Su ciclo de vida (que el de una sesión no pase a la siguiente) está en la lib y tiene sus pruebas.
+  const sesion = crearTokenDeSesion({
+    tokenFijo: tokenEvaluacion, pacientes,
+    pedir: (idPaciente) => pedirSesionAsignada({ fetch: window.fetch.bind(window), url: urlSesion, csrf, idPaciente, tipo: ui.tipo }),
+  });
   let iniciando = false;              // `iniciar` espera al servidor y a la cámara: un segundo clic no puede arrancar otra sesión
 
   const video = document.getElementById("camaraLocal");
@@ -135,18 +138,12 @@ export function conectarEvaluacion({ ui, tokenEvaluacion, pacientes = [], frases
 
     // Con un paciente elegido, el servidor firma la sesión de ESE paciente con el movimiento de ahora (y decide qué ejercicio de la biblioteca es).
     // Si no la da, no se arranca: seguir como modo libre haría creer que el resultado queda en su ficha, y no se guardaría nada.
-    if (!tokenEvaluacion) {
-      token = null;
-      const paciente = pacienteElegido(pacientes, ui.pacienteId);
-      if (paciente) {
-        try {
-          ({ token } = await pedirSesionAsignada({ fetch: window.fetch.bind(window), url: urlSesion, csrf, idPaciente: paciente.id_paciente, tipo: ui.tipo }));
-        } catch (err) {
-          ui.estadoTexto = err.message;
-          ui.iniciarDeshabilitado = false;
-          return;
-        }
-      }
+    try {
+      await sesion.preparar(ui.pacienteId);
+    } catch (err) {
+      ui.estadoTexto = err.message;
+      ui.iniciarDeshabilitado = false;
+      return;
     }
 
     // Estado limpio en cada arranque (arregla «detener e iniciar deja la imagen congelada»).
@@ -247,7 +244,7 @@ export function conectarEvaluacion({ ui, tokenEvaluacion, pacientes = [], frases
     // libre (sin paciente, sin token) nunca lo recibe. La grabación es por cuenta del transporte y nunca toca los cuadros que van al análisis.
     grabacion: grabacionDelNavegador(urlGrabacion, csrf),
     payloadIniciar: () => ({
-      token: token || undefined,
+      token: sesion.token || undefined,
       tipo_ejercicio: ui.tipo,
       usar_filtro: ui.filtro,
       modo_overlay: modoOverlayActivo,
@@ -343,7 +340,7 @@ export function conectarEvaluacion({ ui, tokenEvaluacion, pacientes = [], frases
   // (máx. 2 s; si no llega, la desconexión lo guarda igual).
   async function detener() {
     if (deteniendo) return;
-    if (token && transporte.conectado) {
+    if (sesion.token && transporte.conectado) {
       deteniendo = true;
       const { error, respuesta } = await transporte.finalizarSesion();
       cerrarLocal();

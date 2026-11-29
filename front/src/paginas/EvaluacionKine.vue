@@ -17,6 +17,7 @@ const props = defineProps({
   contexto: { type: Object, default: null },
   token: { type: String, default: null },
   pacientes: { type: Array, default: () => [] },     // los pacientes activos del kinesiólogo (solo id y nombre), para asignarles la evaluación
+  movimientos_en_biblioteca: { type: Array, default: null },     // los movimientos que tienen ejercicio en la biblioteca; null = no se sabe
   frases: { type: Object, default: () => ({}) },
   videos: { type: Object, default: () => ({}) },
 });
@@ -61,7 +62,7 @@ onMounted(() => {
         Para evaluar a un paciente, abre el ejercicio desde su rutina.</p>
     </div>
 
-    <VistaEvaluacion :ui="ui" :tipo-fijo="Boolean(contexto)" :nombre-fijo="contexto ? contexto.tipo_nombre : ''" :pacientes="contexto ? [] : pacientes" :videos="videos"
+    <VistaEvaluacion :ui="ui" :tipo-fijo="Boolean(contexto)" :nombre-fijo="contexto ? contexto.tipo_nombre : ''" :pacientes="contexto ? [] : pacientes" :movimientos="movimientos_en_biblioteca" :videos="videos"
                      @iniciar="conexion && conexion.iniciar()" @detener="conexion && conexion.detener()" @detectar-camaras="conexion && conexion.detectarCamaras()"
                      @cambio-filtro="(v) => conexion && conexion.cambioFiltro(v)" @cambio-voz="(v) => conexion && conexion.cambioVoz(v)"
                      @pantalla-completa="conexion && conexion.alternarPantallaCompleta()" />

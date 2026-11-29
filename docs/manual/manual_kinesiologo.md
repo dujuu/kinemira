@@ -187,9 +187,11 @@ motor de visión o corregir a un paciente en la consulta.
   alfabético). La pantalla avisa **«Se guardará en la ficha de …»**. Elija el movimiento, pulse **«Iniciar»** y, al **«Detener»**, el
   resultado queda en el **Historial** de ese paciente como **«Presencial»**, igual que una evaluación hecha desde su rutina. Si el paciente
   autorizó el video, también se graba (la pantalla muestra «Se está grabando este ejercicio»).
-- **El movimiento tiene que estar en la biblioteca.** El sistema usa el ejercicio de la biblioteca que tiene asociado ese movimiento. Si no
-  hay ninguno, la pantalla dice **«Ese movimiento aún no está en la biblioteca de ejercicios»** y no arranca; un administrador puede asociarlo
-  en **Ejercicios**. «Solo articulaciones (depuración)» no se puede guardar a un paciente.
+- **El movimiento tiene que estar en la biblioteca.** El sistema usa el ejercicio de la biblioteca que tiene asociado ese movimiento. Al elegir
+  un paciente, los movimientos que no tienen ejercicio aparecen marcados **«(sin ejercicio en la biblioteca)»** y no se pueden elegir; si el que
+  estaba seleccionado no sirve, la pantalla pasa al primero que sí. Si de todos modos el servidor no encuentra el ejercicio, dice **«Ese movimiento
+  aún no está en la biblioteca de ejercicios. Pide a un administrador que lo asocie en Ejercicios.»** y no arranca. «Solo articulaciones
+  (depuración)» no se puede guardar a un paciente. Sin paciente (solo probar) se ofrecen todos los movimientos, como siempre.
 - **No cuenta para el plan del día.** Una sesión presencial no es una serie de la cápsula de hoy: no marca ejercicios como hechos en el plan
   de la persona mayor. Sí aparece en su historial y en su actividad (días «presencial» del panel).
 - **Si se corta la conexión.** Lo hecho hasta ese momento queda guardado una sola vez; al reconectar, la cuenta empieza de nuevo y, si hay más

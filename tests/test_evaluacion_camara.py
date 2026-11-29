@@ -104,8 +104,11 @@ def test_el_selector_de_ejercicio_queda_fijo_y_sin_otras_opciones(kine, fake_db)
 def test_ya_no_hay_un_tipo_fijo_en_el_codigo_del_cliente():
     ruta = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "front", "src", "conexiones", "evaluacion.js")
     js = open(ruta, encoding="utf-8").read()
-    # El token que viaja es el de la rutina o el que el SERVIDOR firma para el paciente elegido (evaluacion_presencial.js): nunca uno armado aqui.
-    assert "let token = tokenEvaluacion || null" in js and "token: token || undefined" in js and "pedirSesionAsignada" in js
+    # El token que viaja es el de la rutina o el que el SERVIDOR firma para el paciente elegido; su ciclo de vida vive en la lib
+    # (crearTokenDeSesion, con sus pruebas en tests/js/evaluacion_presencial.test.js) y aqui solo se conecta: no queda una copia suelta
+    # del token en esta pantalla, que seria justo lo que podria arrastrarse de una sesion a otra.
+    assert "tokenFijo: tokenEvaluacion" in js and "token: sesion.token || undefined" in js and "sesion.preparar(ui.pacienteId)" in js
+    assert "let token" not in js
 
 
 def test_ejercicio_sin_movimiento_asociado_avisa_y_vuelve_a_la_rutina(kine, fake_db):

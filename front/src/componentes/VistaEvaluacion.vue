@@ -11,12 +11,14 @@
 import { computed, ref, watch } from "vue";
 import FiguraEjercicio from "./FiguraEjercicio.vue";
 import { tieneFigura } from "../lib/tiene_figura.js";
+import { movimientoParaPaciente, pacienteElegido, textoDeMovimiento, tieneEjercicio } from "../lib/evaluacion_presencial.js";
 
 const props = defineProps({
   ui: { type: Object, required: true },
   tipoFijo: { type: Boolean, default: false },
   nombreFijo: { type: String, default: "" },
   pacientes: { type: Array, default: () => [] },     // si hay, se ofrece «Paciente (opcional)»: asigna la evaluación en vivo a la ficha de uno
+  movimientos: { type: Array, default: null },       // los movimientos con ejercicio en la biblioteca (null = no se sabe): con paciente elegido, solo esos sirven
   videos: { type: Object, default: () => ({}) },
 });
 const emit = defineEmits(["iniciar", "detener", "detectar-camaras", "cambio-filtro", "cambio-voz", "pantalla-completa"]);
@@ -67,6 +69,13 @@ const reproductor = ref(null);
 watch(videoTutorial, (src) => { if (!src && reproductor.value) reproductor.value.pause(); });
 
 // Los selectores no cambian mientras corre la sesión ni mientras arranca: el token (con paciente) se pidió con el movimiento y el paciente de ese momento.
+// Con un paciente elegido, solo se puede evaluar un movimiento que tenga ejercicio en la biblioteca (el servidor guarda a nombre de ese ejercicio): los
+// demás se marcan y no se pueden elegir, y no queda seleccionado uno que no sirve. Sin paciente (modo libre) todo queda como siempre.
+const conPaciente = computed(() => Boolean(pacienteElegido(props.pacientes, props.ui.pacienteId)));
+const sinEjercicio = (tipo) => conPaciente.value && !tieneEjercicio(props.movimientos, tipo);
+watch(() => [props.ui.pacienteId, props.movimientos], () => {
+  if (conPaciente.value) props.ui.tipo = movimientoParaPaciente({ movimientos: props.movimientos, tipo: props.ui.tipo, orden: [...PRINCIPALES, ...OTAGO] });
+}, { immediate: true });
 const bloqueado = computed(() => props.ui.activa || props.ui.iniciarDeshabilitado);
 const anchoGauge = computed(() => `${props.ui.gauge}%`);
 </script>
@@ -84,11 +93,11 @@ const anchoGauge = computed(() => `${props.ui.gauge}%`);
           <p class="gt-field__help" id="ayuda-ejercicio-fijo">Es el ejercicio de la rutina; no se puede cambiar desde aquí.</p>
         </template>
         <select v-else id="selectorEjercicio" class="form-select form-select-lg" v-model="ui.tipo" :disabled="bloqueado">
-          <option v-for="t in PRINCIPALES" :key="t" :value="t">{{ NOMBRES_EJERCICIO[t] }}</option>
+          <option v-for="t in PRINCIPALES" :key="t" :value="t" :disabled="sinEjercicio(t)">{{ textoDeMovimiento(NOMBRES_EJERCICIO[t], sinEjercicio(t)) }}</option>
           <optgroup label="Otago (umbrales sin calibrar)">
-            <option v-for="t in OTAGO" :key="t" :value="t">{{ NOMBRES_EJERCICIO[t] }}</option>
+            <option v-for="t in OTAGO" :key="t" :value="t" :disabled="sinEjercicio(t)">{{ textoDeMovimiento(NOMBRES_EJERCICIO[t], sinEjercicio(t)) }}</option>
           </optgroup>
-          <option value="dibujar_articulaciones">{{ NOMBRES_EJERCICIO.dibujar_articulaciones }}</option>
+          <option value="dibujar_articulaciones" :disabled="sinEjercicio('dibujar_articulaciones')">{{ textoDeMovimiento(NOMBRES_EJERCICIO.dibujar_articulaciones, sinEjercicio("dibujar_articulaciones")) }}</option>
         </select>
       </div>
       <div class="col-12 col-md-7">

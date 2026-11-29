@@ -25,6 +25,7 @@ from tests.test_recorrido import mundo  # noqa: F401  (fixture: paciente 1 con u
 
 URL = "/evaluacion/en-vivo/sesion"
 NO_ESTA = "Ese movimiento aún no está en la biblioteca de ejercicios"
+NO_ESTA_COMPLETO = NO_ESTA + ". Pide a un administrador que lo asocie en Ejercicios."      # el texto pedido y, detrás, qué hacer
 JPEG = cv.imencode(".jpg", np.zeros((48, 64, 3), np.uint8))[1].tobytes()
 
 
@@ -80,7 +81,8 @@ def test_tipo_sin_ejercicio_en_la_biblioteca_da_422(kine_a, fake_db):
     for tipo in ("squat", "dibujar_articulaciones", "moonwalk"):
         r = asignar(kine_a, 1, tipo)
         assert r.status_code == 422, tipo
-        assert r.get_json() == {"mensaje": NO_ESTA}                        # sin token: no se inventa un ejercicio
+        assert r.get_json() == {"mensaje": NO_ESTA_COMPLETO}               # sin token: no se inventa un ejercicio
+        assert r.get_json()["mensaje"].startswith(NO_ESTA)
     assert fake_db.rows("Registros") == []
 
 
@@ -451,3 +453,52 @@ def test_el_modo_libre_sin_paciente_sigue_diciendo_que_no_se_guarda(kine_a):
 def test_la_ruta_aparece_en_el_mapa_solo_para_el_kinesiologo(kine_a, login_as):
     assert "vision.sesion_asignada" in datos_de_pagina(kine_a.get("/video_template"))["global"]["rutas"]
     assert "vision.sesion_asignada" not in datos_de_pagina(login_as("admin").get("/video_template"))["global"]["rutas"]
+
+
+# --------------------------------------------------------------------------- los movimientos que la biblioteca sí tiene (ronda de arreglos 1)
+def _movimientos_de(respuesta):
+    return datos_de_pagina(respuesta)["props"]["movimientos_en_biblioteca"]
+
+
+def test_la_pagina_dice_que_movimientos_tienen_ejercicio_en_la_biblioteca(kine_a, fake_db):
+    assert _movimientos_de(kine_a.get("/video_template")) == []            # biblioteca sin movimientos asociados: ninguno sirve
+    en_biblioteca(fake_db, "squat", id_=50)
+    en_biblioteca(fake_db, "ankle_pump", id_=51)
+    en_biblioteca(fake_db, "squat", id_=52, nombre="Otra sentadilla")      # repetido: una sola vez
+    en_biblioteca(fake_db, "raro", id_=53)                                 # un valor que la camara no conoce no cuenta
+    assert _movimientos_de(kine_a.get("/video_template")) == ["ankle_pump", "squat"]
+
+
+def test_el_movimiento_que_se_ofrece_es_el_que_la_ruta_aceptaria(kine_a, fake_db):
+    """La pantalla y la ruta salen de la misma biblioteca: todo lo que la pagina marca con ejercicio, la ruta lo asigna; lo demas da 422."""
+    en_biblioteca(fake_db, "ankle_pump", id_=51)
+    en_biblioteca(fake_db, "sit_to_stand", id_=52)
+    ofrecidos = _movimientos_de(kine_a.get("/video_template"))
+    from app.constants import EJERCICIOS_CAMARA
+    for tipo, _ in EJERCICIOS_CAMARA:
+        assert (asignar(kine_a, 1, tipo).status_code == 200) is (tipo in ofrecidos), tipo
+
+
+def test_sin_pacientes_o_para_el_administrador_no_hay_lista_y_el_modo_libre_queda_igual(login_as, fake_db):
+    en_biblioteca(fake_db, "squat")
+    assert _movimientos_de(login_as("admin").get("/video_template")) is None       # no asigna: la pantalla no usa la lista
+    for p in fake_db.rows("Pacientes"):
+        p["activo"] = False
+    assert _movimientos_de(login_as("kinea").get("/video_template")) is None
+
+
+def test_si_no_se_puede_leer_la_biblioteca_la_pantalla_ofrece_todo_como_antes(kine_a, monkeypatch):
+    """Una lista desconocida (null) no es una lista vacia: con ella la pantalla no marca nada y el servidor responde con el motivo."""
+    from app.repositories import Repositorio
+
+    def falla(self, *a, **k):
+        raise RuntimeError("base caida")
+    monkeypatch.setattr(Repositorio, "listar_movimientos_con_ejercicio", falla)
+    r = kine_a.get("/video_template")
+    assert r.status_code == 200 and _movimientos_de(r) is None and len(_pacientes_de(r)) == 2
+
+
+def test_la_evaluacion_desde_una_rutina_no_trae_la_lista(login_as, fake_db):
+    fake_db.rows("Ejercicios")[0]["tipo_evaluacion"] = "squat"
+    props = datos_de_pagina(login_as("kinea").get("/rutina/1/ejercicios/1/evaluar"))["props"]
+    assert props.get("movimientos_en_biblioteca") is None and not props.get("pacientes")      # el ejercicio ya viene fijado por la rutina

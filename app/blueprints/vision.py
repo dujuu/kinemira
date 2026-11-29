@@ -28,7 +28,7 @@ log = logging.getLogger(__name__)
 bp = Blueprint("vision", __name__)
 
 _MAX_ID = 9223372036854775807            # el mayor ``bigint``: un id mayor no puede ser de ninguna ficha
-SIN_EJERCICIO = "Ese movimiento aún no está en la biblioteca de ejercicios"
+SIN_EJERCICIO = "Ese movimiento aún no está en la biblioteca de ejercicios. Pide a un administrador que lo asocie en Ejercicios."
 
 
 def _pacientes_para_elegir():
@@ -47,12 +47,24 @@ def _pacientes_para_elegir():
     return sorted(pacientes, key=lambda p: normalizar(p["nombre_completo"]))
 
 
+def _movimientos_en_biblioteca():
+    """Los movimientos de la camara que tienen ejercicio en la biblioteca: los unicos que se le pueden asignar a un paciente (la ruta usa la
+    misma biblioteca). La pantalla marca los demas. ``None`` (no ``[]``) si no se pudo leer: «no se sabe», y la pantalla no marca nada."""
+    try:
+        return [m for m in get_repo().listar_movimientos_con_ejercicio() if m in dict(EJERCICIOS_CAMARA)]
+    except Exception:
+        log.exception("No se pudo leer que movimientos tienen ejercicio en la biblioteca")
+        return None
+
+
 @bp.route("/video_template", methods=["GET", "POST"])
 @login_required
 @roles_required("Administrador", "Kinesiologo")      # modo libre del profesional; la persona mayor tiene su propia pantalla
 def camara():
+    pacientes = _pacientes_para_elegir()
     return pagina("EvaluacionKine", "Retroalimentación en tiempo real", css=["css/camara.css"], scripts=SCRIPTS_CAMARA,
-                  contexto=None, token=None, pacientes=_pacientes_para_elegir(), frases=frases_guia.para_el_navegador(), videos=videos_de_ayuda())
+                  contexto=None, token=None, pacientes=pacientes, movimientos_en_biblioteca=_movimientos_en_biblioteca() if pacientes else None,
+                  frases=frases_guia.para_el_navegador(), videos=videos_de_ayuda())
 
 
 def _es_un_id(valor):

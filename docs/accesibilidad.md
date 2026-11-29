@@ -66,7 +66,7 @@ también queda dicho en el historial (repeticiones, duración y alertas de la se
 **Evaluación en vivo asignada a un paciente (28/11/2026, módulo 4).** En la pantalla «Tiempo real» del kinesiólogo, **«Paciente (opcional)»** es un
 `<select>` con su `<label>` visible y la primera opción dice qué pasa si no se elige («Ninguno (solo probar la cámara)»). El aviso **«Se guardará
 en la ficha de …»** y el de modo libre ocupan **el mismo espacio**, una región `role="status"`, así que el cambio se anuncia sin buscarlo y no
-depende del color. Mientras la sesión arranca o corre, los selectores de paciente, movimiento y cámara quedan deshabilitados (el paciente y el
+depende del color. Con un paciente elegido, los movimientos sin ejercicio en la biblioteca llevan el texto **«(sin ejercicio en la biblioteca)»** y están deshabilitados (no se distinguen solo por el color) y no queda seleccionado uno que no sirve. Mientras la sesión arranca o corre, los selectores de paciente, movimiento y cámara quedan deshabilitados (el paciente y el
 movimiento se fijan al pulsar «Iniciar»). Si el servidor no da la sesión (por ejemplo, el movimiento no está en la biblioteca) la pantalla lo dice
 con el texto del estado y **no arranca**: no cae en silencio al modo libre. Lo cubre `tests/test_evaluacion_presencial.py` (la parte de la
 pantalla) y `tests/js/evaluacion_presencial.test.js`.
