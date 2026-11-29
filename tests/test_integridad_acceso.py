@@ -657,11 +657,26 @@ def test_cada_peticion_baja_a_lo_mas_una_vez_el_archivo_y_nada_si_no_corresponde
     assert actores["dueño"].head("/grabaciones/1/archivo").data == b"" and len(llamadas) == 3       # un HEAD sin cuerpo tambien baja el archivo entero
 
 
-@pytest.mark.xfail(strict=True, reason="DEFECTO (Menor): si el archivo no esta en el almacen pero la fila si, se responde 503 («no responde») en vez de decir que ya no existe (404/410)")
 @pytest.mark.parametrize("ruta", ("/grabaciones/1/archivo", "/grabaciones/1/descargar"))
 def test_una_fila_sin_archivo_no_se_hace_pasar_por_un_almacen_caido(actores, video, almacen_fake, ruta):
     almacen_fake.archivos.clear()                                               # el almacen responde, pero el archivo ya no esta
-    assert actores["dueño"].get(ruta).status_code in (404, 410)
+    r = actores["dueño"].get(ruta)
+    assert r.status_code in (404, 410)
+    assert "no responde" not in r.get_data(as_text=True) and "ya no está disponible" in r.get_data(as_text=True)      # y lo dice con claridad
+
+
+@pytest.mark.parametrize("ruta", ("/grabaciones/1/archivo", "/grabaciones/1/descargar"))
+def test_un_almacen_que_falla_de_verdad_sigue_dando_503(actores, video, almacen_fake, ruta):
+    almacen_fake.fallar.add("bajar")
+    r = actores["dueño"].get(ruta)
+    assert r.status_code == 503 and "no responde" in r.get_data(as_text=True)
+
+
+@pytest.mark.parametrize("ruta", ("/grabaciones/1/archivo", "/grabaciones/1/descargar"))
+def test_la_fila_sin_archivo_de_otro_kinesiologo_sigue_siendo_404_y_no_dice_que_el_archivo_falta(actores, video, almacen_fake, ruta):
+    almacen_fake.archivos.clear()
+    for quien in NO_DUEÑOS:
+        assert actores[quien].get(ruta).status_code == 404, quien
 
 
 @pytest.mark.parametrize("ruta", ("/grabaciones/1/archivo", "/grabaciones/1/descargar"))

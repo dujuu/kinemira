@@ -317,7 +317,7 @@ def test_el_almacen_sube_baja_y_borra_en_el_bucket_privado(fake_db):
     almacen.borrar(ruta)
     assert fake_db.storage.archivos("grabaciones") == {}
     almacen.borrar(ruta)                                         # borrar lo que ya no esta no es un error
-    with pytest.raises(Exception, match="not found"):
+    with pytest.raises(almacen_video.ArchivoAusente):            # el almacen responde, el archivo no esta: no es una caida
         almacen.bajar(ruta)
 
 
@@ -339,6 +339,28 @@ def test_el_almacen_reconoce_el_duplicado_que_contesta_storage_y_deja_pasar_los_
     for otro in (StorageApiError("Bucket not found", "Bucket not found", "404"), StorageApiError("boom", "InternalError", "500"), TimeoutError("lento")):
         with pytest.raises(type(otro)):
             almacen_video.AlmacenVideo(Cliente(otro)).subir("1/x.webm", b"x", "video/webm")
+
+
+def test_el_almacen_distingue_un_archivo_ausente_de_una_falla_con_los_errores_reales_de_storage():
+    from storage3.exceptions import StorageApiError
+
+    class Cliente:
+        def __init__(self, error):
+            self.storage, self.error = self, error
+
+        def from_(self, _bucket):
+            return self
+
+        def download(self, _ruta):
+            raise self.error
+    ausente = StorageApiError("Object not found", "not_found", "404")                   # lo que contesta Storage cuando falta el archivo
+    with pytest.raises(almacen_video.ArchivoAusente):
+        almacen_video.AlmacenVideo(Cliente(ausente)).bajar("1/x.webm")
+    for falla in (StorageApiError("Bucket not found", "Bucket not found", "404"), StorageApiError("boom", "InternalError", "500"),
+                  StorageApiError("Unauthorized", "Unauthorized", "401"), TimeoutError("lento")):
+        with pytest.raises(type(falla)) as visto:
+            almacen_video.AlmacenVideo(Cliente(falla)).bajar("1/x.webm")
+        assert not isinstance(visto.value, almacen_video.ArchivoAusente), falla
 
 
 def test_el_almacen_usa_el_bucket_que_se_le_pida(fake_db):

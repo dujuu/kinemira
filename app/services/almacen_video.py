@@ -48,6 +48,16 @@ def _es_duplicado(error):
     return str(getattr(error, "status", "")) == "409" or "duplicate" in texto or "already exists" in texto
 
 
+class ArchivoAusente(Exception):
+    """El almacén responde pero no tiene ese archivo (la fila sigue y el archivo ya no está). No es una falla del almacén."""
+
+
+def _es_objeto_ausente(error):
+    """Storage contesta 404 «Object not found» si falta el archivo; con un bucket que no existe contesta 404 «Bucket not found» (eso SÍ es una falla)."""
+    texto = f"{getattr(error, 'code', '')} {getattr(error, 'message', '')} {error}".lower()
+    return "object not found" in texto or (str(getattr(error, "status", "")) == "404" and "bucket" not in texto)
+
+
 class AlmacenVideo:
     """Subir, bajar y borrar archivos del bucket privado de videos."""
 
@@ -73,8 +83,13 @@ class AlmacenVideo:
             raise
 
     def bajar(self, ruta):
-        """Los bytes del archivo; lanza si no existe."""
-        return self._archivos().download(ruta)
+        """Los bytes del archivo. Lanza ``ArchivoAusente`` si el almacén no lo tiene (y cualquier otra excepción si el almacén falla)."""
+        try:
+            return self._archivos().download(ruta)
+        except Exception as error:
+            if _es_objeto_ausente(error):
+                raise ArchivoAusente(ruta) from error
+            raise
 
     def borrar(self, ruta):
         """Borra el archivo; si ya no estaba, no es un error (la purga se puede repetir)."""

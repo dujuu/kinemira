@@ -7,9 +7,10 @@ molestar a quien hace el ejercicio: el navegador ignora cualquier respuesta que 
 
 VER Y DESCARGAR. Solo el kinesiólogo DEL PACIENTE (no el administrador, no la persona mayor, no otro kinesiólogo) y solo mientras el
 video no venció. Todo el que no cumple recibe 404, como si la grabación no existiera (cambiar el número de la dirección no enseña
-nada); sin sesión, el login; vencida, 410 aunque la purga no haya corrido (``grabaciones.esta_vigente``). El archivo sale por la
-aplicación, nunca por una dirección del almacén, con el tipo que dice la FILA (jamás el que pida la petición), ``nosniff`` y sin
-caché. Cada vista, reproducción y descarga queda en la auditoría con el paciente (``marcar_paciente``).
+nada); sin sesión, el login; vencida, 410 aunque la purga no haya corrido (``grabaciones.esta_vigente``); también 410 si la fila sigue pero
+su archivo ya no está en el almacén (el 503 queda solo para un almacén que no responde). El archivo sale por la aplicación, nunca por una
+dirección del almacén, con el tipo que dice la FILA (jamás el que pida la petición), ``nosniff`` y sin caché. Cada vista, reproducción y
+descarga queda en la auditoría con el paciente (``marcar_paciente``).
 """
 
 import io
@@ -123,6 +124,10 @@ def _servir(fila, *, adjunto):
         abort(404)
     try:
         datos = almacen_video.get_almacen().bajar(fila["ruta"])
+    except almacen_video.ArchivoAusente:
+        # El almacén responde, pero el archivo ya no está (la fila sigue viva): no es una caída, y reintentar no lo trae de vuelta.
+        log.error("La grabación %s tiene fila pero su archivo ya no está en el almacén", fila.get("id"))
+        abort(410)
     except Exception:
         log.exception("No se pudo traer el video %s del almacén", fila.get("id"))
         abort(503)

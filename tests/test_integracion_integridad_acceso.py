@@ -506,6 +506,19 @@ def test_el_dueno_ve_reproduce_y_descarga_el_archivo_guardado_en_storage(actores
     assert mundo["g1"]["ruta"] not in r.headers["Content-Disposition"]
 
 
+@pytest.mark.parametrize("ruta", ("archivo", "descargar"))
+def test_una_fila_viva_sin_su_archivo_en_el_almacen_real_da_410_y_no_un_503_de_almacen_caido(actores, mundo, sin_errores, ruta):
+    """F8 con Storage de verdad: el objeto falta (404 «Object not found»), no es una caida. Solo el dueño lo ve; el resto, el 404 de siempre."""
+    g = _grabar(mundo["p1"]["id_paciente"], mundo["ejercicio"])
+    try:
+        _borrar_objeto(g["ruta"])
+        r = actores["dueño"].get(f"/grabaciones/{g['id']}/{ruta}")
+        assert r.status_code == 410 and "no responde" not in r.get_data(as_text=True)
+        assert actores["kine_ajeno"].get(f"/grabaciones/{g['id']}/{ruta}").status_code == 404
+    finally:
+        servicio("DELETE", f"Grabaciones?id=eq.{g['id']}")
+
+
 @pytest.mark.parametrize("quien", ["kine_ajeno", "administrador", "persona_mayor"])
 @pytest.mark.parametrize("ruta", RUTAS)
 def test_con_la_base_real_nadie_mas_recibe_nada_y_es_el_mismo_404_que_un_id_inexistente(actores, mundo, sin_errores, quien, ruta):

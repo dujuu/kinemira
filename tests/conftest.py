@@ -319,8 +319,10 @@ class FakeAlmacen:
         self.archivos[ruta] = (bytes(datos), almacen_video.normalizar_mime(mime))
 
     def bajar(self, ruta):
-        if "bajar" in self.fallar or ruta not in self.archivos:
-            raise RuntimeError("no se pudo bajar " + ruta)
+        if "bajar" in self.fallar:
+            raise RuntimeError("almacen caido")
+        if ruta not in self.archivos:             # el almacen responde pero el archivo no esta (como el 404 «Object not found» de verdad)
+            raise almacen_video.ArchivoAusente(ruta)
         return self.archivos[ruta][0]
 
     def borrar(self, ruta):
