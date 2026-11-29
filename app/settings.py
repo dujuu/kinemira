@@ -63,7 +63,8 @@ class Settings(BaseSettings):
 
     # Video de los ejercicios: solo se graba a quien el kinesiologo marco como «autoriza video». GRABACIONES_ACTIVAS=false apaga
     # todo de un golpe (no se emiten tickets ni se acepta lo que ya venia); el video se borra a los GRABACIONES_DIAS de creado
-    # y cada archivo pesa a lo mas GRABACIONES_MAX_MB (el tope de Storage es 50 MiB: ver supabase/config.toml).
+    # (cambiar GRABACIONES_DIAS solo afecta a los videos nuevos: eliminar_en queda fijo al grabar) y cada archivo pesa a lo mas
+    # GRABACIONES_MAX_MB (el tope de Storage es 50 MiB: ver supabase/config.toml).
     grabaciones_activas: bool = True
     grabaciones_dias: int = Field(default=14, ge=1, le=365)
     grabaciones_max_mb: int = Field(default=30, ge=1, le=50)

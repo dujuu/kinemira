@@ -67,11 +67,13 @@ borra solo a los 14 días. Qué hay que saber al publicar:
   | Variable | Valor | Qué hace |
   |---|---|---|
   | `GRABACIONES_ACTIVAS` | `true` | `false` apaga todo: no se emiten tickets ni se acepta lo que ya venía |
-  | `GRABACIONES_DIAS` | `14` | días que se conserva un video (1 a 365); vence a `creado_en` + este plazo |
+  | `GRABACIONES_DIAS` | `14` | días que se conserva un video (1 a 365); vence a `creado_en` + este plazo. **Cambiarlo solo afecta a los videos nuevos**: el vencimiento de cada video queda fijo al grabarlo (no se recalcula lo ya guardado) |
   | `GRABACIONES_MAX_MB` | `30` | tope por archivo (1 a 50, el máximo de Storage) |
 
-- **Espacio:** unos 4,5 MB por minuto de video; el plazo corto es lo que lo mantiene acotado.
-- **Proxy:** `deploy/Caddyfile` deja pasar cuerpos de hasta 53 MB **solo** en `/grabaciones/subir` (el resto de las rutas sigue en 3 MB). Si se pone otro proxy delante, hay que subir su tope de cuerpo para esa ruta: sin eso el video no llega (el ejercicio sigue igual, el navegador ignora el error). La app acota el cuerpo con `GRABACIONES_MAX_MB` antes de leerlo.
+- **Espacio:** unos 4,5 MB por minuto de video (un video típico de 70 s pesa ~5 MB); el plazo corto es lo que lo mantiene acotado. **La cuota es
+  por archivo (30 MB), no por paciente:** a 14 días un paciente ocupa ~70 MB por cada «video por día» (6 al día ≈ 420 MB; 24 al día ≈ 1,7 GB).
+  Conviene vigilar el espacio del bucket.
+- **Proxy:** `deploy/Caddyfile` deja pasar cuerpos de hasta 53 MB **solo** en `/grabaciones/subir` (el resto de las rutas sigue en 3 MB). Si se pone otro proxy delante, hay que subir su tope de cuerpo para esa ruta: sin eso el video no llega (el ejercicio sigue igual, el navegador ignora el error). La app acota el cuerpo con `GRABACIONES_MAX_MB` antes de leerlo (y a 64 KB si quien sube no tiene sesión). Comprobado: `caddy validate` da *Valid configuration* y, con Caddy real y sin TLS, un video de 12 MB por `/grabaciones/subir` llega íntegro, mientras 4 MB a otra ruta y 54 MB a `/grabaciones/subir` se cortan con 413.
 - **La purga.** Un video vencido **deja de servirse en el instante en que vence**, haya corrido la purga o no; la purga solo libera el
   espacio (borra el archivo y después su fila). Corre sola al subir y al listar videos, a lo más una vez por hora por proceso, pero
   **sin tráfico no corre**: por eso hay un comando para un cron del servidor (diario basta):
@@ -84,8 +86,28 @@ borra solo a los 14 días. Qué hay que saber al publicar:
   ```
 
   Informa `Borradas: N` y `Fallidas: M`. Una fallida (el almacén no respondió) conserva su fila y se reintenta en el pase siguiente;
-  repetir el comando no hace daño. Sin Docker: `flask --app app purgar-grabaciones` con el mismo `.env`.
+  repetir el comando no hace daño. **Si hubo fallidas el comando sale con código 1** (con 0 fallidas, 0): un cron que envía correo
+  cuando un trabajo falla avisará de que hay videos pasados de plazo. Cada fallida se cuenta una sola vez y no impide purgar las demás;
+  tras 400 fallidas en una misma pasada el comando se corta (el almacén no responde). Sin Docker: `flask --app app purgar-grabaciones` con el mismo `.env`.
 - **Respaldos:** el bucket no forma parte del respaldo de la base y los videos no se respaldan aparte: se borran a los 14 días.
+- **Antes de publicar el video (en orden):**
+  1. Aplicar las **tres migraciones nuevas** a la base de producción, en orden y sin el seed: `20261128100000_grabaciones.sql` (tabla,
+     bucket privado y políticas), `20261128110000_evaluacion_presencial.sql` (modo `presencial` de los registros) y
+     `20261128120000_proteger_autorizacion_video.sql` (solo el kinesiólogo dueño cambia la autorización de video, también contra la API;
+     sin ella el administrador podría hacerlo con su propio JWT). Son idempotentes y no tocan datos existentes.
+  2. Programar el **cron** de `flask --app app purgar-grabaciones` (arriba) y comprobar que avisa: `--simular` cuenta sin borrar, y un código
+     de salida distinto de 0 es la señal.
+  3. Publicar con `docker compose -f deploy/docker-compose.prod.yml --env-file .env up -d --build` de modo que el proxy cargue el
+     `Caddyfile` con la ruta `/grabaciones/subir` (53 MB); sin eso el video no llega.
+- **Límites que conviene conocer** (detalle y pruebas en `docs/seguridad_controles.md`, «Límites conocidos del video de los ejercicios»):
+  - **El administrador llega a los videos restableciendo la clave de un kinesiólogo** (entra como él). Entregar la clave temporal al
+    kinesiólogo **por otro medio** y que el administrador no la use.
+  - **Una ficha borrada a mano en la base deja sus archivos huérfanos** en el bucket. Detectarlos:
+    `select name from storage.objects o where bucket_id = 'grabaciones' and not exists (select 1 from public."Grabaciones" g where g.ruta = o.name);`
+    (la carpeta es el id del paciente) y borrarlos con la API de Storage o Studio. Mejor: borrar los videos antes de borrar la ficha.
+  - **La última subida se pierde** si la persona navega («Ver cómo me fue», cerrar la pestaña) antes de que termine, sobre todo con red lenta.
+  - **Las sesiones supervisadas no graban.**
+  - **No se probó en Safari/iPhone ni en Firefox** (solo Chromium): probar a mano antes de usarlo con pacientes.
 
 ## Respaldo y restauración
 

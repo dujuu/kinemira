@@ -159,8 +159,6 @@ def test_m4_el_comando_con_simular_no_cambia_nada_ni_con_el_almacen_roto(app, re
 
 
 # ------------------------------------------------------------------------------------------ M9: GRABACIONES_DIAS
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="DEFECTO (Menor, documentacion): ningun texto dice que cambiar GRABACIONES_DIAS "
-                   "solo afecta a los videos NUEVOS (eliminar_en queda fijo al grabar); quien lo baje cree que libera lo ya grabado")
 def test_m9_la_documentacion_dice_que_cambiar_los_dias_solo_afecta_a_lo_nuevo():
     textos = [(RAIZ / "docs/despliegue.md").read_text(encoding="utf-8"), (RAIZ / ".env.example").read_text(encoding="utf-8"),
               (RAIZ / "app/settings.py").read_text(encoding="utf-8")]
