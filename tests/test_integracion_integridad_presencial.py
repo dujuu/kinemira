@@ -492,15 +492,17 @@ def test_un_intento_con_un_id_que_cabe_en_la_auditoria_queda_registrado(real, mu
     assert len(despues) == len(antes) + 1 and despues[-1] == {"paciente_id": 2 ** 31 - 1, "estado_http": 404}
 
 
-@pytest.mark.xfail(strict=True, reason="DEFECTO (Menor): la ruta acepta ids hasta 2^63-1 pero Auditoria.paciente_id es integer: con un id de mas de 31 bits "
-                                       "el INSERT de la auditoria falla y se traga, y el intento (un 404) no deja rastro. Arreglo: _MAX_ID = 2**31 - 1 "
-                                       "en app/blueprints/vision.py (da 400), o paciente_id bigint en la migracion de la auditoria.")
 def test_un_intento_con_un_id_de_mas_de_31_bits_tambien_queda_auditado(real, mundo, k1):
     tipo = mundo["tipo"]
     antes = _auditados(mundo)
     r = pedir_sesion(k1, 2 ** 31, tipo)
-    assert r.status_code in (400, 404)
-    assert len(_auditados(mundo)) == len(antes) + 1
+    assert r.status_code == 404                                                          # sin tocar la base: ninguna ficha llega tan lejos
+    despues = _auditados(mundo)
+    assert len(despues) == len(antes) + 1 and despues[-1] == {"paciente_id": None, "estado_http": 404}       # la fila se guarda, sin el numero que no cabe
+    r = k1.get(f"/paciente/{2 ** 40}")                                                   # y en cualquier ruta con el id en la URL
+    assert r.status_code in (403, 404)
+    fila = servicio("GET", f"Auditoria?accion=eq.pacientes.ficha&usuario_id=eq.{mundo['k1']['id']}&ruta=eq./paciente/{2 ** 40}&select=paciente_id,estado_http").json()
+    assert fila and fila[-1]["paciente_id"] is None and fila[-1]["estado_http"] in (403, 404)
 
 
 # ============================================================================================================ el tope de 1000 filas

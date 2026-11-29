@@ -27,7 +27,8 @@ from app.utils.texto import normalizar
 log = logging.getLogger(__name__)
 bp = Blueprint("vision", __name__)
 
-_MAX_ID = 9223372036854775807            # el mayor ``bigint``: un id mayor no puede ser de ninguna ficha
+_MAX_ID = 2 ** 31 - 1                    # el mayor id que se busca y se anota en la auditoria: ``Auditoria.paciente_id`` es ``integer``
+_MAX_BIGINT = 2 ** 63 - 1                # el mayor ``bigint``: un numero mayor ni siquiera puede ser un id
 SIN_EJERCICIO = "Ese movimiento aún no está en la biblioteca de ejercicios. Pide a un administrador que lo asocie en Ejercicios."
 
 
@@ -68,7 +69,7 @@ def camara():
 
 
 def _es_un_id(valor):
-    return isinstance(valor, int) and not isinstance(valor, bool) and 0 < valor <= _MAX_ID
+    return isinstance(valor, int) and not isinstance(valor, bool) and 0 < valor <= _MAX_BIGINT
 
 
 def _sin_sesion(mensaje, estado):
@@ -90,6 +91,11 @@ def sesion_asignada():
     id_paciente, tipo = datos.get("id_paciente"), datos.get("tipo")
     if not _es_un_id(id_paciente) or not isinstance(tipo, str) or not tipo:
         return _sin_sesion("Elige un paciente y un movimiento.", 400)
+    if id_paciente > _MAX_ID:
+        # Ninguna ficha llega tan lejos y la auditoria no guarda un numero asi en su columna: es un «no existe» (404) sin tocar la base. El intento
+        # igual queda en la auditoria (usuario, ip, 404), sin paciente, y el numero pedido queda en el registro del servidor.
+        log.warning("Evaluacion en vivo pedida con un id de paciente fuera de rango (%d) por el usuario %s", id_paciente, current_user.id)
+        return _sin_sesion("No encontramos a ese paciente.", 404)
     marcar_paciente(id_paciente)
     repo = get_repo()
     paciente = repo.get_paciente(id_paciente) if puede_acceder_paciente(id_paciente) else None

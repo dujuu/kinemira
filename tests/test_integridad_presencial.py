@@ -658,9 +658,6 @@ def test_el_nombre_de_un_paciente_con_codigo_no_se_ejecuta_en_la_pantalla(kine_a
 
 
 # ============================================================================================================ ids grandes y auditoria
-@pytest.mark.xfail(strict=True, reason="DEFECTO (Menor): la ruta acepta ids hasta 2^63-1 pero Auditoria.paciente_id es integer (2^31-1): el intento con un id mayor "
-                                       "no queda auditado (el INSERT falla y se traga; se comprueba contra la base real en test_integracion_integridad_presencial.py). "
-                                       "Arreglo: _MAX_ID = 2**31 - 1 en vision.py, o paciente_id bigint en la migracion de la auditoria.")
 def test_el_id_mas_grande_que_acepta_la_ruta_cabe_en_la_columna_de_la_auditoria():
     """``marcar_paciente`` anota el id pedido en ``Auditoria.paciente_id`` ANTES de decidir. Si la ruta acepta ids que esa columna no guarda, el
     intento ajeno (justo el que mas interesa auditar) se pierde sin que nadie lo vea. Aqui se compara la ruta con lo que declara la migracion."""
@@ -668,6 +665,37 @@ def test_el_id_mas_grande_que_acepta_la_ruta_cabe_en_la_columna_de_la_auditoria(
     tipo = re.search(r"paciente_id\s+(\w+)", sql).group(1).lower()
     maximo = {"integer": 2 ** 31 - 1, "int": 2 ** 31 - 1, "int4": 2 ** 31 - 1, "bigint": 2 ** 63 - 1, "int8": 2 ** 63 - 1}[tipo]
     assert vision._MAX_ID <= maximo
+
+
+@pytest.mark.parametrize("id_paciente", [2 ** 31, 2 ** 40, 2 ** 63 - 1])
+def test_un_id_que_no_cabe_en_la_auditoria_es_404_sin_tocar_la_base_y_el_intento_queda_auditado_sin_paciente(kine_a, fake_db, monkeypatch, caplog, id_paciente):
+    """F7: un id que la columna de la auditoria no guarda se rechaza antes de la base, y la fila de auditoria se escribe (sin paciente) en vez de perderse."""
+    biblioteca(fake_db, "squat")
+    leidos = []
+    original = Repositorio.get_paciente
+    monkeypatch.setattr(Repositorio, "get_paciente", lambda self, i: leidos.append(i) or original(self, i))
+    antes = len(fake_db.rows("Auditoria"))
+    with caplog.at_level("WARNING"):
+        r = pedir(kine_a, id_paciente)
+    assert r.status_code == 404 and no_hay_token(r) and leidos == []
+    nuevas = fake_db.rows("Auditoria")[antes:]
+    assert [(e["accion"], e["estado_http"], e["paciente_id"]) for e in nuevas] == [("vision.sesion_asignada", 404, None)]
+    assert any(str(id_paciente) in m for m in caplog.messages)                         # el numero pedido no se pierde: queda en el registro del servidor
+
+
+def test_el_ultimo_id_que_cabe_en_la_auditoria_se_busca_y_se_anota_con_su_numero(kine_a, fake_db):
+    biblioteca(fake_db, "squat")
+    antes = len(fake_db.rows("Auditoria"))
+    assert pedir(kine_a, 2 ** 31 - 1).status_code == 404
+    assert [e["paciente_id"] for e in fake_db.rows("Auditoria")[antes:]] == [2 ** 31 - 1]
+
+
+def test_una_ruta_con_un_id_de_paciente_enorme_tampoco_pierde_su_fila_de_auditoria(kine_a, fake_db):
+    """El mismo patron en cualquier ruta ``<int:id_paciente>``: la auditoria lo toma de la URL; si no cabe en la columna lo deja en blanco."""
+    antes = len(fake_db.rows("Auditoria"))
+    assert kine_a.get(f"/paciente/{2 ** 40}").status_code in (403, 404)
+    nuevas = fake_db.rows("Auditoria")[antes:]
+    assert len(nuevas) == 1 and nuevas[0]["accion"] == "pacientes.ficha" and nuevas[0]["paciente_id"] is None
 
 
 # ============================================================================================================ vigencia de 6 h del token

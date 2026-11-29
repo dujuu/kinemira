@@ -27,6 +27,7 @@ BLUEPRINTS_AUDITADOS = frozenset(
 ENDPOINTS_AUDITADOS = frozenset({"vision.sesion_asignada"})
 _METODOS_IGNORADOS = frozenset({"HEAD", "OPTIONS"})
 _MAX_USERNAME, _MAX_AGENTE = 100, 200
+_MAX_PACIENTE = 2 ** 31 - 1            # ``Auditoria.paciente_id`` es ``integer``: un id mayor haria fallar el INSERT y el intento se perderia
 
 ETIQUETAS = {
     "auth.login": "Intento de inicio de sesión",
@@ -163,6 +164,10 @@ def construir_evento(respuesta):
     paciente = g.get("auditoria_paciente_id")
     if paciente is None:
         paciente = (request.view_args or {}).get("id_paciente")
+    if isinstance(paciente, int) and paciente > _MAX_PACIENTE:
+        # Sin ficha posible: el evento se guarda igual (usuario, ruta, resultado) pero sin el numero, que no cabe en la columna y haria perder la fila.
+        log.warning("Auditoria: id de paciente fuera de rango (%d) en %s por %s", paciente, request.endpoint, username)
+        paciente = None
     return {
         "usuario_id": actor.get("usuario_id"),
         "username": username,
