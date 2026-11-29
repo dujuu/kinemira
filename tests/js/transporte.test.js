@@ -330,10 +330,10 @@ function grabacionFalsa(falla = {}, bitacora = []) {
   const creados = [];
   const subidas = [];
   const grabacion = {
-    crear(maxSegundos) {
+    crear(maxSegundos, alCortar) {
       if (falla.crear) throw new Error("no se pudo crear");
       const g = {
-        maxSegundos, llamadas: [],
+        maxSegundos, alCortar, llamadas: [],
         iniciar(flujo) { this.llamadas.push(["iniciar", flujo]); if (falla.iniciar) throw new Error("no arranca"); return !falla.sinSoporte; },
         pausar() { this.llamadas.push(["pausar"]); if (falla.pausar) throw new Error("no pausa"); },
         reanudar() { this.llamadas.push(["reanudar"]); },
@@ -444,6 +444,35 @@ test("finalizarSesion detiene la grabación y la sube con su ticket, sin esperar
   assert.deepEqual({ ticket: subidas[0].ticket, mime: subidas[0].mime, duracion: subidas[0].duracion, bytes: subidas[0].blob.size },
                    { ticket: "tk-7", mime: "video/webm", duracion: 3.2, bytes: 5 });
   assert.deepEqual(avisos.filter((a) => a[0] === "onGrabando"), [["onGrabando", true], ["onGrabando", false]]);
+});
+
+test("si el grabador se corta solo por su máximo, el aviso «se está grabando» se apaga y lo grabado se sube al cerrar la serie", async () => {
+  const { t, socket, creados, subidas, avisos } = armarGrabando();
+  t.conectar(); socket.recibir("connect"); socket.recibir("sesion_lista", CON_TICKET("tk-9", 5));
+  assert.deepEqual(avisos.filter((a) => a[0] === "onGrabando"), [["onGrabando", true]]);
+  creados[0].alCortar();                                                                  // el grabador llegó a max_segundos
+  assert.deepEqual(avisos.filter((a) => a[0] === "onGrabando"), [["onGrabando", true], ["onGrabando", false]]);
+  assert.equal(subidas.length, 0);                                                        // la subida sigue siendo al terminar la serie
+  const cierre = t.finalizarSesion();
+  socket.ackPendiente(null, { guardado: true, logro: null });
+  await cierre;
+  await esperar();
+  assert.equal(subidas.length, 1);
+  assert.equal(subidas[0].ticket, "tk-9");
+});
+
+test("el corte de la grabación de una serie anterior no apaga el aviso de la serie nueva, y un aviso que falla no rompe nada", () => {
+  const { t, socket, creados, avisos } = armarGrabando();
+  t.conectar(); socket.recibir("connect"); socket.recibir("sesion_lista", CON_TICKET("tk-1"));
+  socket.recibir("sesion_lista", CON_TICKET("tk-2"));                                     // serie nueva: la anterior se cierra y se sube
+  assert.equal(creados.length, 2);
+  creados[0].alCortar();                                                                  // un corte tardío de la primera
+  assert.deepEqual(avisos.filter((a) => a[0] === "onGrabando").slice(-1), [["onGrabando", true]]);
+  const roto = armar({ grabacion: grabacionFalsa().grabacion, hooks: { onGrabando(activo) { if (!activo) throw new Error("la pantalla falló"); } } });
+  roto.t.stream = FLUJO;
+  roto.t.conectar(); roto.socket.recibir("connect"); roto.socket.recibir("sesion_lista", CON_TICKET("tk-3"));
+  const g = roto.t._grabando.grabador;
+  assert.doesNotThrow(() => g.alCortar());
 });
 
 test("una subida que falla (red caída, rechazo) no se nota ni deja errores sueltos", async () => {

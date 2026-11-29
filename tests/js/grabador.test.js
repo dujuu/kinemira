@@ -207,6 +207,35 @@ test("el máximo cuenta solo lo grabado: la pausa lo congela y al seguir queda l
   assert.equal(corte.espera, 6000);                                           // 10 s - 4 s ya grabados
 });
 
+test("al llegar al máximo avisa una sola vez que dejó de grabar (alCortar), con el grabador ya inactivo; detener no lo avisa", async () => {
+  const avisos = [];
+  let estabaActivo = null;
+  const cortado = armar({ maxSegundos: 5, alCortar: () => { avisos.push("corte"); estabaActivo = cortado.g.activo; } });
+  cortado.hora(0);
+  cortado.g.iniciar(FLUJO);
+  cortado.hora(5000);
+  cortado.activos()[0].f();
+  assert.deepEqual(avisos, ["corte"]);
+  assert.equal(estabaActivo, false);                                          // ya no graba cuando la pantalla se entera
+  assert.ok(await cortado.g.detener());                                       // lo grabado hasta ahí se entrega igual
+  assert.deepEqual(avisos, ["corte"]);
+
+  const detenido = armar({ maxSegundos: 5, alCortar: () => avisos.push("otro corte") });
+  detenido.g.iniciar(FLUJO);
+  await detenido.g.detener();                                                 // terminar por voluntad propia no es un corte
+  assert.deepEqual(avisos, ["corte"]);
+});
+
+test("un aviso de corte que falla no rompe el cierre ni se muestra: queda en la consola", async () => {
+  const { g, activos, avisos, hora } = armar({ maxSegundos: 5, alCortar: () => { throw new Error("la pantalla falló"); } });
+  hora(0);
+  g.iniciar(FLUJO);
+  hora(5000);
+  assert.doesNotThrow(() => activos()[0].f());
+  assert.match(avisos.join("\n"), /falló el aviso del corte/);
+  assert.equal((await g.detener()).duracion, 5);
+});
+
 test("detener libera el temporizador del máximo", async () => {
   const { g, activos } = armar({ maxSegundos: 10 });
   g.iniciar(FLUJO);
@@ -263,6 +292,28 @@ test("test_subir_devuelve_false_si_falla_la_red: sin conexión, con error del se
   assert.equal(await subirGrabacion(subida({ ok: true, status: 200 }, { ticket: null }).args), false);
   assert.equal(await subirGrabacion(subida({ ok: true, status: 200 }, { blob: null }).args), false);
   assert.equal(await subirGrabacion(subida({ ok: true, status: 200 }, { blob: new Blob([]) }).args), false);   // un archivo vacío no se sube
+});
+
+test("test_subir_devuelve_false_si_la_sesion_caduco: el 302 al login no es «subido» (no se sigue el redirect y se descarta el que se siguió)", async () => {
+  const { args, llamadas } = subida({ ok: false, status: 0, type: "opaqueredirect", redirected: false });
+  assert.equal(await subirGrabacion(args), false);
+  assert.equal(llamadas[0].init.redirect, "manual");                          // no se sigue al login: ahí contestaría un 200 con otra página
+  assert.equal(await subirGrabacion(subida({ ok: true, status: 200, type: "basic", redirected: true }).args), false);      // un navegador que sí lo siguió
+  assert.equal(await subirGrabacion(subida({ ok: true, status: 200, type: "opaqueredirect" }).args), false);
+  assert.equal(await subirGrabacion(subida({ ok: true, status: 200, type: "basic", redirected: false }).args), true);      // lo normal sigue siendo true
+  assert.equal(await subirGrabacion(subida({ ok: true, status: 204, type: "basic", redirected: false }).args), true);
+});
+
+test("paraTransporte entrega el aviso de corte al grabador de cada serie", async () => {
+  const { MediaRecorderFalso } = falsoMediaRecorder();
+  let cortes = 0;
+  const t = paraTransporte({ csrf: "x", MediaRecorder: MediaRecorderFalso, fetch: async () => ({ ok: true }), FormData: FORMULARIO,
+                             temporizador: { poner: (f) => { t.dispararMaximo = f; return 1; }, quitar() {} } });
+  const g = t.crear(60, () => { cortes += 1; });
+  g.iniciar(FLUJO);
+  t.dispararMaximo();
+  assert.equal(cortes, 1);
+  assert.ok(await g.detener());
 });
 
 // ------------------------------------------------------------------------------------------ transporte

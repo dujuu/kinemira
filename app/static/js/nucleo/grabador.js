@@ -9,7 +9,8 @@
  * Qué graba: solo video (la cámara se pide sin audio), a un ritmo bajo (BITS_POR_SEGUNDO, el mismo número que
  * app/services/grabaciones.py) y en VP8, que es lo más liviano de codificar en un equipo modesto; Safari graba MP4. La pausa de
  * «Ver ejemplo» pausa también la grabación: lo que pasa mientras la persona mira el ejemplo no queda en el video ni cuenta en su
- * duración. El servidor dice cuántos segundos como máximo (`max_segundos`): al llegar a ese tiempo grabado se corta sola.
+ * duración. El servidor dice cuántos segundos como máximo (`max_segundos`): al llegar a ese tiempo grabado se corta sola y lo avisa
+ * (`alCortar`), para que la pantalla deje de decir que se está grabando; lo ya grabado se sube al terminar la serie.
  *
  * Se carga como script clásico (window.Kinemira.Grabador) y como módulo de Node (pruebas).
  */
@@ -42,6 +43,7 @@
     const ahora = o.ahora || (() => Date.now());
     const reloj = o.temporizador || { poner: (f, ms) => setTimeout(f, ms), quitar: (id) => clearTimeout(id) };
     const consola = o.consola !== undefined ? o.consola : (typeof console !== "undefined" ? console : null);
+    const alCortar = typeof o.alCortar === "function" ? o.alCortar : null;     // se llama una vez si el máximo lo corta (nunca si lo detienen)
 
     let estado = "nuevo";           // nuevo | grabando | pausado | cerrando | cerrado
     let grabadora = null;
@@ -106,6 +108,7 @@
       corte = null;
       if (estado !== "grabando") return;
       fijarDuracion();
+      if (alCortar) { try { alCortar(); } catch (e) { avisar("falló el aviso del corte", e); } }       // ya no graba: `activo` es false
       pedirStop();
     }
 
@@ -169,7 +172,8 @@
     return { iniciar, pausar, reanudar, detener, get activo() { return estado === "grabando" || estado === "pausado"; } };
   }
 
-  /** Sube el video con su ticket. Resuelve true si el servidor lo guardó (o ya lo tenía) y false ante cualquier otra cosa. Nunca lanza. */
+  /** Sube el video con su ticket. Resuelve true si el servidor lo guardó (o ya lo tenía) y false ante cualquier otra cosa (también si
+   *  la sesión caducó: el servidor contesta con un redirect al login y eso no es «subido»). Nunca lanza. */
   async function subirGrabacion(o = {}) {
     const consola = o.consola !== undefined ? o.consola : (typeof console !== "undefined" ? console : null);
     try {
@@ -183,8 +187,9 @@
       formulario.append("duracion", o.duracion === undefined || o.duracion === null ? "" : String(o.duracion));
       formulario.append("video", archivo, tipo.split(";")[0].trim() === "video/mp4" ? "grabacion.mp4" : "grabacion.webm");
       // Sin «Content-Type»: el navegador lo pone con el borde del multipart.
-      const r = await enviar(o.url || URL_SUBIDA, { method: "POST", headers: { "X-CSRFToken": o.csrf || "" }, body: formulario, credentials: "same-origin" });
-      return Boolean(r && r.ok);
+      // `redirect: "manual"`: con la sesión caducada el servidor manda un 302 al login y `fetch` lo seguiría hasta recibir un 200 de esa página.
+      const r = await enviar(o.url || URL_SUBIDA, { method: "POST", headers: { "X-CSRFToken": o.csrf || "" }, body: formulario, credentials: "same-origin", redirect: "manual" });
+      return Boolean(r && r.ok && !r.redirected && r.type !== "opaqueredirect");
     } catch (e) {
       try { if (consola && consola.warn) consola.warn("Kinemira, subida del video: no llegó", e && e.message ? e.message : ""); } catch (e2) { /* nada */ }
       return false;
@@ -197,7 +202,7 @@
     const comun = {};
     if (MediaRecorder !== undefined) comun.MediaRecorder = MediaRecorder;
     return {
-      crear: (maxSegundos) => crearGrabador({ ...ajustes, ...comun, maxSegundos }),
+      crear: (maxSegundos, alCortar) => crearGrabador({ ...ajustes, ...comun, maxSegundos, alCortar }),
       subir: (datos) => subirGrabacion({ ...ajustes, fetch: enviar, FormData, url, csrf, ...datos }),
     };
   }

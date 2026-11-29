@@ -319,8 +319,6 @@ const G = require('./app/static/js/nucleo/grabador.js');
 
 
 @pytestmark_node
-@pytest.mark.xfail(strict=True, reason="DEFECTO (Menor): subirGrabacion devuelve true cuando la sesión caducó (fetch sigue el 302 al login y recibe 200); "
-                                       "hoy nadie usa el valor, pero «subió» no es verdad")
 def test_subir_con_la_sesion_caducada_no_se_da_por_subido():
     assert _node(_SUBIR_CON_REDIRECCION)["resultado"] is False
 
@@ -394,8 +392,6 @@ def test_al_llegar_al_maximo_el_ejercicio_sigue_y_el_video_hasta_ahi_se_sube():
 
 
 @pytestmark_node
-@pytest.mark.xfail(strict=True, reason="DEFECTO (Menor): al llegar a max_segundos el grabador se corta solo pero el transporte no se entera: la pantalla "
-                                       "sigue diciendo «Se está grabando este ejercicio» hasta que termina la serie, y ya no se graba")
 def test_tras_el_corte_por_maximo_la_pantalla_deja_de_decir_que_graba():
     secuencia = _node(_AVISO_TRAS_EL_CORTE)["secuencia"]
     assert secuencia and secuencia[-1] is False, secuencia

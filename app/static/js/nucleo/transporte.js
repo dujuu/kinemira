@@ -104,7 +104,7 @@
       const concedida = datos && datos.grabacion;
       if (!this.grabacion || !concedida || !concedida.ticket || !this.stream) return;
       try {
-        const grabador = this.grabacion.crear(concedida.max_segundos);
+        const grabador = this.grabacion.crear(concedida.max_segundos, () => this._grabacionCortada(grabador));
         if (!grabador || !grabador.iniciar(this.stream)) return;
         this._grabando = { grabador, ticket: concedida.ticket };
         if (this._pausaPersona) grabador.pausar();         // la pausa se pidió antes de que el servidor confirmara
@@ -112,6 +112,12 @@
       } catch (e) {
         this._registrarFalla("empezar", e);
       }
+    }
+
+    /** El grabador se cortó solo (llegó a su máximo): la pantalla deja de decir que graba. Lo grabado se sube al cerrar la serie, como siempre. */
+    _grabacionCortada(grabador) {
+      if (!this._grabando || this._grabando.grabador !== grabador) return;       // ya era de otra serie
+      try { this._aviso("onGrabando", false); } catch (e) { this._registrarFalla("avisar", e); }
     }
 
     /** Detiene la grabación en curso y sube lo grabado en segundo plano (nadie espera la subida). Inocua si no hay nada grabándose. */
