@@ -388,8 +388,6 @@ def test_ni_otro_kinesiologo_ni_la_persona_mayor_ni_un_anonimo_mueven_la_casilla
     assert _casilla(tocable)["autoriza_video"] is False
 
 
-@pytest.mark.xfail(strict=True, reason="DEFECTO (Importante): con su JWT el administrador puede cambiar Pacientes.autoriza_video directo contra la API "
-                                       "(kmr_pacientes_modificar incluye es_admin() y no hay permisos por columna): el ruling dice «solo el kinesiologo del paciente»")
 def test_el_administrador_no_puede_autorizar_el_video_de_un_paciente_por_la_api(mundo, tocable):
     r = mundo["como_admin"].pedir("PATCH", f"Pacientes?id_paciente=eq.{tocable['id_paciente']}",
                                   json={"autoriza_video": True, "autoriza_video_en": datetime.now(timezone.utc).isoformat()})
@@ -400,7 +398,6 @@ def test_el_administrador_no_puede_autorizar_el_video_de_un_paciente_por_la_api(
         servicio("PATCH", f"Pacientes?id_paciente=eq.{tocable['id_paciente']}", json={"autoriza_video": False, "autoriza_video_en": None})
 
 
-@pytest.mark.xfail(strict=True, reason="DEFECTO (Importante): el administrador tambien puede RETIRAR la autorizacion de un paciente por la API, sin que la auditoria de la aplicacion lo vea")
 def test_el_administrador_no_puede_retirar_la_autorizacion_de_un_paciente_por_la_api(mundo, tocable):
     servicio("PATCH", f"Pacientes?id_paciente=eq.{tocable['id_paciente']}", json={"autoriza_video": True, "autoriza_video_en": datetime.now(timezone.utc).isoformat()})
     r = mundo["como_admin"].pedir("PATCH", f"Pacientes?id_paciente=eq.{tocable['id_paciente']}", json={"autoriza_video": False, "autoriza_video_en": None})
@@ -408,7 +405,6 @@ def test_el_administrador_no_puede_retirar_la_autorizacion_de_un_paciente_por_la
     assert _casilla(tocable)["autoriza_video"] is True
 
 
-@pytest.mark.xfail(strict=True, reason="DEFECTO (Importante): el administrador puede DAR DE ALTA un paciente que nace ya autorizado (kmr_pacientes_insertar incluye es_admin())")
 def test_el_administrador_no_puede_crear_un_paciente_ya_autorizado_para_video(mundo):
     r = mundo["como_admin"].pedir("POST", "Pacientes", json={"fk_id_kinesiologo": mundo["k1"]["id"], "fk_id_limitacion": mundo["ninguna"],
                                                               "nombre_completo": "v3_paciente_alta_admin", "autoriza_video": True,
@@ -607,6 +603,20 @@ def test_la_casilla_con_la_base_real_solo_la_mueve_su_kinesiologo(actores, mundo
     cambios = servicio("GET", f"Auditoria?select=accion,username,paciente_id&paciente_id=eq.{tocable['id_paciente']}"
                               "&accion=in.(pacientes.video_autorizado,pacientes.video_retirado)&order=id").json()
     assert [(c["accion"], c["username"]) for c in cambios] == [("pacientes.video_autorizado", "v3_k1"), ("pacientes.video_retirado", "v3_k1")]
+
+
+def test_el_alta_de_un_paciente_ya_autorizado_funciona_con_la_base_real_solo_para_su_kinesiologo(actores, mundo, sin_errores):
+    """F1: el disparador de la base deja pasar a la aplicacion (identidad del kinesiologo dueño) y sigue sin dejar al administrador."""
+    datos = {"nombrePaciente": "v3_paciente_alta_app", "fechaNacimiento": "1950-01-01", "genero": "femenino", "fkIdLimitacion": str(mundo["ninguna"]),
+             "vision": "normal", "audicion": "normal", "autorizaVideo": "y"}
+    try:
+        assert actores["administrador"].post("/pacientes/nuevo", data=datos).status_code in (403, 404)
+        assert servicio("GET", "Pacientes?nombre_completo=eq.v3_paciente_alta_app&select=id_paciente").json() == []
+        assert actores["dueño"].post("/pacientes/nuevo", data=datos).status_code == 302
+        fila = servicio("GET", "Pacientes?nombre_completo=eq.v3_paciente_alta_app&select=fk_id_kinesiologo,autoriza_video,autoriza_video_en").json()
+        assert [(f["fk_id_kinesiologo"], f["autoriza_video"], f["autoriza_video_en"] is not None) for f in fila] == [(mundo["k1"]["id"], True, True)]
+    finally:
+        servicio("DELETE", "Pacientes?nombre_completo=eq.v3_paciente_alta_app")
 
 
 def test_la_auditoria_real_guarda_ver_archivo_y_descargar_con_su_paciente(actores, mundo, sin_errores):
