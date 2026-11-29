@@ -279,8 +279,6 @@ class _FlujoQueCuenta(io.BytesIO):
         return trozo
 
 
-@pytest.mark.xfail(strict=True, reason="DEFECTO (Menor): sin sesión, la verificación CSRF lee y analiza el cuerpo entero (hasta 30 MB) antes de que "
-                                       "login_required pueda decir que no; el tope previo (seguridad.py) es el mismo para anónimos y para quien sube")
 def test_a_un_anonimo_no_se_le_lee_un_cuerpo_de_30_mb_para_decirle_que_no(app_csrf, client_csrf, fake_db, almacen_fake):
     borde = "v2borde"
     cuerpo = (f'--{borde}\r\nContent-Disposition: form-data; name="ticket"\r\n\r\nx\r\n--{borde}\r\nContent-Disposition: form-data; name="video"; '
@@ -290,6 +288,13 @@ def test_a_un_anonimo_no_se_le_lee_un_cuerpo_de_30_mb_para_decirle_que_no(app_cs
     assert r.status_code in (302, 400, 401, 403, 413)                                  # se rechaza (esto ya es así)
     assert flujo.leidos < 1024 * 1024, f"se leyeron {flujo.leidos / 1024 / 1024:.1f} MB de una petición sin sesión"
     _sin_rastro(fake_db, almacen_fake)
+
+
+def test_el_tope_sin_sesion_es_diminuto_y_con_sesion_sigue_siendo_el_del_video(kine_a, autorizado, fake_db, almacen_fake):
+    assert grabaciones.tope_de_subida(False) == grabaciones.TOPE_SIN_SESION == 64 * 1024
+    assert grabaciones.tope_de_subida() == grabaciones.tope_de_subida(True) == grabaciones.bytes_maximos() + grabaciones.MARGEN_DEL_CUERPO
+    assert _subir(kine_a, _ticket(), WEBM + b"v" * (300 * 1024)).status_code == 200          # un video de verdad (mas de 64 KB) sigue entrando con sesion
+    assert len(fake_db.rows("Grabaciones")) == 1
 
 
 # ====================================================================================== el grabador del navegador (con node)

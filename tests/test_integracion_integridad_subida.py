@@ -703,10 +703,9 @@ def test_un_archivo_que_solo_empieza_como_webm_se_guarda_aunque_no_se_pueda_repr
 
 
 # ======================================================================== (d) un anónimo no debería hacer trabajar al servidor
-@pytest.mark.xfail(strict=True, reason="DEFECTO: un anónimo que declara 30 MB hace que el servidor lea todo el cuerpo (CSRF y login_required van después del tope)")
 def test_a_un_anonimo_se_le_responde_sin_esperar_a_que_termine_de_mandar_un_cuerpo_de_30_mb(servidor, mundo):
-    """Hoy el tope de 30 MB se pone antes que CSRF y ``login_required``: un anónimo que declara 30 MB hace que el servidor LEA (y guarde en
-    disco temporal) todo el cuerpo antes de decirle que no. Se mide así: se envían los encabezados y 100 KB y se espera 2 s por una
+    """Antes el tope de 30 MB era el mismo para todos y se ponía antes que CSRF y ``login_required``: un anónimo que declaraba 30 MB hacía
+    que el servidor LEYERA (y guardara en disco temporal) todo el cuerpo antes de decirle que no. Ahora sin sesión el tope es de 64 KB. Se mide así: se envían los encabezados y 100 KB y se espera 2 s por una
     respuesta; lo esperable es un rechazo inmediato (sin sesión no hay por qué leer el cuerpo)."""
     anonimo = Navegador(servidor)
     try:

@@ -30,6 +30,7 @@ BITS_POR_SEGUNDO = 600_000
 HOLGURA_DEL_TAMANO = 0.7
 MAX_SEGUNDOS_POR_VIDEO = 600             # aunque el tope de tamaño dé para más: una serie de ejercicio no dura tanto
 MARGEN_DEL_CUERPO = 64 * 1024            # lo que ocupan el borde del multipart y los demás campos además del video
+TOPE_SIN_SESION = 64 * 1024              # lo máximo que se lee de una subida sin sesión (el rechazo no necesita el cuerpo)
 INTERVALO_PURGA = timedelta(hours=1)
 LIMITE_EN_PETICION = 50                  # una purga dentro de una petición no se demora; el comando del cron barre todo
 
@@ -148,10 +149,11 @@ def bytes_maximos():
     return get_settings().grabaciones_max_mb * 1024 * 1024
 
 
-def tope_de_subida():
+def tope_de_subida(autenticado=True):
     """Lo que puede pesar el CUERPO de una subida: el video más el borde del multipart y el ticket. Lo que declare pesar más se
-    rechaza (413) sin leerlo."""
-    return bytes_maximos() + MARGEN_DEL_CUERPO
+    rechaza (413) sin leerlo. Sin sesión (``autenticado=False``) solo cabe un cuerpo diminuto: no hay video que recibir de nadie que ni
+    siquiera inició sesión, y leer 30 MB antes de decirle que no sería trabajo regalado."""
+    return bytes_maximos() + MARGEN_DEL_CUERPO if autenticado else TOPE_SIN_SESION
 
 
 def _utc(instante):
