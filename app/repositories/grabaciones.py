@@ -65,10 +65,14 @@ class GrabacionesMixin:
         return _filas(self._tabla("Grabaciones").select("id, fk_id_paciente, sesion_camara, eliminar_en").eq("fk_id_paciente", id_paciente)
                       .in_("sesion_camara", sesiones).gt("eliminar_en", _iso(ahora)).execute())
 
-    def listar_grabaciones_vencidas(self, ahora, limite):
-        """Hasta ``limite`` grabaciones que ya vencieron (``eliminar_en <= ahora``), las más viejas primero (la purga)."""
-        return _filas(self.como_servicio()._tabla("Grabaciones").select("*").lte("eliminar_en", _iso(ahora))
-                      .order("eliminar_en").order("id").limit(limite).execute())
+    def listar_grabaciones_vencidas(self, ahora, limite, excluir=()):
+        """Hasta ``limite`` grabaciones que ya vencieron (``eliminar_en <= ahora``), las más viejas primero (la purga).
+
+        ``excluir``: ids que no se piden (los que esta pasada ya intentó y fallaron: así no bloquean a las demás)."""
+        consulta = self.como_servicio()._tabla("Grabaciones").select("*").lte("eliminar_en", _iso(ahora))
+        if excluir:
+            consulta = consulta.not_.in_("id", sorted(excluir))
+        return _filas(consulta.order("eliminar_en").order("id").limit(limite).execute())
 
     def eliminar_grabacion(self, id_grabacion):
         """Borra la fila (el archivo se borra antes, en ``services/grabaciones.purgar``). Idempotente."""

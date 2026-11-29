@@ -91,8 +91,8 @@ class RepoV1(Repositorio):
     pacientes = ()
     falla_al_eliminar = ()
 
-    def listar_grabaciones_vencidas(self, ahora, limite):
-        todas = super().listar_grabaciones_vencidas(ahora, 1000)
+    def listar_grabaciones_vencidas(self, ahora, limite, excluir=()):
+        todas = super().listar_grabaciones_vencidas(ahora, 1000, excluir)
         return [f for f in todas if f["fk_id_paciente"] in self.pacientes][:limite]
 
     def eliminar_grabacion(self, id_grabacion):
@@ -533,8 +533,6 @@ def test_f_con_fallidas_el_comando_las_cuenta_y_conserva_las_filas(con_real):
     assert huerfanos(mundo) == (set(), set()) and filas(mundo) == []
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="DEFECTO (Importante): flask purgar-grabaciones sale con codigo 0 aunque "
-                   "todas las purgas hayan fallado; un cron/monitor no se entera de que se esta guardando video mas de 14 dias")
 def test_f_DEFECTO_con_fallidas_el_comando_sale_distinto_de_cero(con_real):
     mundo = con_real
     grabar(mundo, mundo.pa, 15)
@@ -544,6 +542,26 @@ def test_f_DEFECTO_con_fallidas_el_comando_sale_distinto_de_cero(con_real):
     r = flask_app.test_cli_runner().invoke(args=["purgar-grabaciones"])
     assert "Fallidas: 1" in r.output
     assert r.exit_code != 0, f"salio con {r.exit_code} aunque hubo 1 fallida"
+
+
+def test_f_las_que_fallan_siempre_no_bloquean_a_las_demas_y_se_cuentan_una_vez_con_la_base_real(con_real, monkeypatch):
+    """F2 contra PostgREST de verdad: el filtro ``id not in (...)`` de las rondas siguientes (rondas de 2 para no subir 200 videos)."""
+    import app.cli as comando
+    mundo = con_real
+    monkeypatch.setattr(comando, "_POR_RONDA", 2)
+    viejas = [grabar(mundo, mundo.pa, dias) for dias in (40, 35)]                     # las dos mas viejas: la purga empieza por ellas
+    buenas = [grabar(mundo, mundo.pa, dias) for dias in (30, 25, 20)]
+    roto = AlmacenManipulado(mundo.almacen)
+    roto.fallar_borrado = {v["ruta"] for v in viejas}
+    almacen_video.set_almacen(roto)
+    r = flask_app.test_cli_runner().invoke(args=["purgar-grabaciones"])
+    assert "Borradas: 3" in r.output and "Fallidas: 2" in r.output, r.output          # cada fallida una sola vez, y las demas si se purgaron
+    assert r.exit_code != 0, r.output
+    assert {f["id"] for f in filas(mundo)} == {v["id"] for v in viejas} and objetos(mundo) == {v["ruta"] for v in viejas}
+    assert not {b["ruta"] for b in buenas} & objetos(mundo)
+    almacen_video.set_almacen(mundo.almacen)                                           # vuelve el almacen: el siguiente pase termina y sale con 0
+    r = flask_app.test_cli_runner().invoke(args=["purgar-grabaciones"])
+    assert r.exit_code == 0 and "Borradas: 2" in r.output and huerfanos(mundo) == (set(), set()) and filas(mundo) == [], r.output
 
 
 def _entorno_de_la_app():

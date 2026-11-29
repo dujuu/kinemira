@@ -251,12 +251,16 @@ def _borrar_sin_error(almacen, ruta):
 
 # --------------------------------------------------------------------------------------------------------- purga
 
-def purgar(repo, almacen, ahora, limite=200, *, simular=False):
+def purgar(repo, almacen, ahora, limite=200, *, simular=False, intentadas=None):
     """Borra el archivo y la fila de hasta ``limite`` grabaciones vencidas; devuelve ``(borradas, fallidas)``.
 
     El archivo se borra primero: si falla, la fila queda (vencida, así que ya no se sirve) y el próximo pase lo reintenta; nunca
-    queda un archivo sin fila. Repetirla no hace daño. Con ``simular`` solo cuenta lo que borraría: ``(cuántas, 0)``."""
-    vencidas = repo.listar_grabaciones_vencidas(ahora, limite)
+    queda un archivo sin fila. Repetirla no hace daño. Con ``simular`` solo cuenta lo que borraría: ``(cuántas, 0)``.
+
+    ``intentadas``: conjunto de ids para varias rondas seguidas (el comando de la purga). Lo que ya contiene no se vuelve a pedir y
+    lo que falla se agrega: una fila que falla siempre se cuenta una sola vez y no tapa a las que vienen detrás."""
+    vencidas = (repo.listar_grabaciones_vencidas(ahora, limite, intentadas) if intentadas
+                else repo.listar_grabaciones_vencidas(ahora, limite))
     if simular:
         return len(vencidas), 0
     borradas = fallidas = 0
@@ -266,6 +270,8 @@ def purgar(repo, almacen, ahora, limite=200, *, simular=False):
             repo.eliminar_grabacion(fila["id"])
         except Exception:
             fallidas += 1
+            if intentadas is not None:
+                intentadas.add(fila["id"])
             log.exception("No se pudo purgar la grabación %s", fila.get("id"))
         else:
             borradas += 1

@@ -87,10 +87,12 @@ class _Consulta:
         self.filtros, self.op, self.payload = [], "select", None
         self.rangos, self.ventana, self.contar, self.orden = [], None, False, []
         self.filtros_in = []
+        self.filtros_not_in = []
         self.filtros_like = []
         self.filtros_neq = []
         self.filtros_nulos = []
         self.tope = None
+        self._negar = False
         self.con_ejercicio = False
         self.con_capsula = False
 
@@ -142,7 +144,14 @@ class _Consulta:
         return self
 
     def in_(self, k, valores):
-        self.filtros_in.append((k, list(valores)))
+        (self.filtros_not_in if self._negar else self.filtros_in).append((k, list(valores)))
+        self._negar = False
+        return self
+
+    @property
+    def not_(self):
+        """``not.`` de PostgREST: solo se sabe negar ``in_`` (lo unico que usa la aplicacion)."""
+        self._negar = True
         return self
 
     def limit(self, n):
@@ -169,6 +178,7 @@ class _Consulta:
         filas = self.db.setdefault(self.tabla, [])
         sel = [f for f in filas if all(f.get(k) == v for k, v in self.filtros)
                and all(f.get(k) in vs for k, vs in self.filtros_in)
+               and all(f.get(k) not in vs for k, vs in self.filtros_not_in)
                and all(_coincide(f, k, p) for k, p in self.filtros_like)
                and all(f.get(k) != v for k, v in self.filtros_neq)
                and all(f.get(k) is None for k in self.filtros_nulos)]

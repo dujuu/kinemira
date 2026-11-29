@@ -126,8 +126,6 @@ def test_m4_si_la_base_no_responde_el_comando_falla_con_error(app, repo, almacen
     assert r.exit_code != 0 and "Borradas" not in r.output                  # sin base el cron SI se entera
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="DEFECTO (Importante): purgar-grabaciones sale con 0 aunque no haya podido "
-                   "borrar ningun archivo (almacen caido o sin permisos): el cron no avisa y los videos pasan de los 14 dias")
 def test_m4_DEFECTO_con_fallidas_el_comando_sale_distinto_de_cero(app, repo, almacen_fake):
     _vencidas(repo, almacen_fake, 3)
     almacen_fake.fallar.add("borrar")
@@ -136,8 +134,6 @@ def test_m4_DEFECTO_con_fallidas_el_comando_sale_distinto_de_cero(app, repo, alm
     assert r.exit_code != 0, f"salio con {r.exit_code}"                     # ...pero un cron mira el codigo de salida
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="DEFECTO (Menor): el comando cuenta dos veces las filas que siguen fallando "
-                   "(las vuelve a listar en la ronda siguiente): 3 videos que fallan se informan como «Fallidas: 6»")
 def test_m4_DEFECTO_cada_fallida_se_cuenta_una_sola_vez(app, repo, almacen_fake, fake_db):
     filas = _vencidas(repo, almacen_fake, 250)                              # 250 vencidas > 200 por ronda
     almacen_fake.fallar_borrado = {f["ruta"] for f in filas[:3]}            # las 3 mas viejas fallan siempre
@@ -147,8 +143,6 @@ def test_m4_DEFECTO_cada_fallida_se_cuenta_una_sola_vez(app, repo, almacen_fake,
     assert "Fallidas: 3" in r.output, r.output
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="DEFECTO (Menor, improbable): 200 vencidas viejas que fallan siempre bloquean "
-                   "al comando: lista las mismas 200 en cada ronda, no avanza y nunca llega a las demas")
 def test_m4_DEFECTO_las_que_fallan_siempre_no_bloquean_a_las_demas(app, repo, almacen_fake, fake_db):
     filas = _vencidas(repo, almacen_fake, 205)
     almacen_fake.fallar_borrado = {f["ruta"] for f in filas[:200]}          # las 200 mas viejas fallan siempre

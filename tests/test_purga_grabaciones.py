@@ -130,8 +130,28 @@ def test_el_comando_avisa_de_las_fallidas_y_no_se_queda_dando_vueltas(app, repo,
     mala = _guardada(repo, almacen_fake, 1, ahora - timedelta(days=1))
     almacen_fake.fallar.add("borrar")
     r = app.test_cli_runner().invoke(args=["purgar-grabaciones"])
-    assert r.exit_code == 0 and "Borradas: 0" in r.output and "Fallidas: 1" in r.output, r.output
+    assert r.exit_code == 1 and "Borradas: 0" in r.output and "Fallidas: 1" in r.output, r.output      # distinto de 0: el cron se entera
     assert [f["id"] for f in fake_db.rows("Grabaciones")] == [mala["id"]]
+
+
+def test_el_comando_sale_con_cero_si_no_hubo_fallidas(app, repo, almacen_fake, fake_db):
+    ahora = datetime.now(timezone.utc)
+    _guardada(repo, almacen_fake, 1, ahora - timedelta(days=1))
+    r = app.test_cli_runner().invoke(args=["purgar-grabaciones"])
+    assert r.exit_code == 0 and "Borradas: 1" in r.output and "Fallidas: 0" in r.output, r.output
+    assert fake_db.rows("Grabaciones") == []
+    assert app.test_cli_runner().invoke(args=["purgar-grabaciones"]).exit_code == 0          # y sin nada que purgar tambien
+
+
+def test_si_todo_falla_el_comando_se_detiene_y_sale_distinto_de_cero(app, repo, almacen_fake, fake_db):
+    """El almacen caido: no pide filas sin fin (la lista de excluidas viaja en la URL); se detiene tras 400 fallidas."""
+    ahora = datetime.now(timezone.utc)
+    for n in range(1, 651):
+        _guardada(repo, almacen_fake, n, ahora - timedelta(days=1, minutes=2000 - n))
+    almacen_fake.fallar.add("borrar")
+    r = app.test_cli_runner().invoke(args=["purgar-grabaciones"])
+    assert r.exit_code == 1 and "Borradas: 0" in r.output and "Fallidas: 400" in r.output, r.output
+    assert len(fake_db.rows("Grabaciones")) == 650
 
 
 def test_purgar_si_toca_corre_a_lo_mas_una_vez_por_hora(repo, almacen_fake, fake_db):

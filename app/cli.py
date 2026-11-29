@@ -11,6 +11,7 @@ from app.services.almacen_video import get_almacen
 _POR_RONDA = 200
 _RONDAS_DE_PURGA = 100      # x 200 por ronda = 20.000 videos por pasada: de sobra para un cron diario
 _TOPE_DE_LA_BASE = 1000     # PostgREST nunca devuelve mas filas que esto en una respuesta (max_rows de supabase/config.toml)
+_TOPE_DE_FALLIDAS = 400     # los ids de las fallidas viajan en la URL de cada ronda: con tantas fallas el almacen no responde, y se corta
 
 
 def registrar_comandos(app):
@@ -36,12 +37,14 @@ def registrar_comandos(app):
             click.echo(f"Vencidas: {vencidas}" + (" o mas" if vencidas >= _TOPE_DE_LA_BASE else ""))
             return
         borradas = fallidas = 0
+        intentadas = set()      # las que fallan: se cuentan una vez y no se vuelven a pedir en esta pasada
         for _ in range(_RONDAS_DE_PURGA):
-            hechas, falladas = grabaciones.purgar(repo, almacen, ahora, _POR_RONDA)
+            hechas, falladas = grabaciones.purgar(repo, almacen, ahora, _POR_RONDA, intentadas=intentadas)
             borradas, fallidas = borradas + hechas, fallidas + falladas
-            if not hechas or hechas + falladas < _POR_RONDA:    # no queda mas, o lo que queda falla: otra vuelta daria lo mismo
+            if hechas + falladas < _POR_RONDA or len(intentadas) >= _TOPE_DE_FALLIDAS:     # no queda mas, o ya fallaron demasiadas: el almacen no responde
                 break
         click.echo(f"Borradas: {borradas}")
         click.echo(f"Fallidas: {fallidas}")
         if fallidas:
             click.echo("Las fallidas quedan para el proximo pase (la fila se conserva hasta borrar su archivo).")
+            click.get_current_context().exit(1)       # distinto de 0: un cron o un monitor se entera de que hay videos pasados de plazo
