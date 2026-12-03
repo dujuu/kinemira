@@ -1,46 +1,29 @@
 # Publicar Kinemira con dominio y certificado (HU-31)
 
+> **El procedimiento vigente es [DEPLOYMENT.md](../DEPLOYMENT.md)** (base y almacenamiento dentro del servidor, con Docker Compose).
+> Aquí quedan los criterios de HU-31 y los detalles del video.
+
 **Por qué hace falta.** La cámara del navegador solo funciona en un *contexto seguro*: `localhost` o una dirección con certificado.
 En el equipo del box se veía bien; desde una casa, sin certificado, **no hay cámara**. Esto es lo que se necesita y cómo se
 comprueba. El certificado y el dominio son trámites de calendario: conviene empezarlos antes.
 
-## Lo que ya está hecho en el código
+## Lo que ya está hecho
 
-- `deploy/Caddyfile` + `deploy/docker-compose.prod.yml`: **Caddy** como proxy inverso. Pide el certificado a Let's Encrypt, **lo
-  renueva solo** (una vez cada ~60 días) y lo guarda en el volumen `caddy_data`. El canal de la cámara (WebSocket) pasa por el
-  mismo dominio sin configuración extra.
-- La aplicación, con `FORZAR_HTTPS=true` y `PROXIES_CONFIABLES=1`, redirige a https, envía HSTS y marca las cookies `Secure`
-  (comprobado en `tests/test_despliegue.py`). El compose las fija; no hay que ponerlas a mano.
-- La aplicación no se publica: solo el proxy abre los puertos 80 y 443.
+- `deploy/Caddyfile` + `docker-compose.yml`: Caddy es lo único publicado. Pide el certificado, lo **renueva** solo y lo guarda en `caddy_data`.
+- La app corre con `FORZAR_HTTPS=true` detrás del proxy (HSTS y cookies `Secure`; `tests/test_despliegue.py`).
 
-## Lo que falta hacer (y no depende del código)
+## Lo que falta (no depende del código)
 
-1. **[PENDIENTE: dominio]** Un nombre (p. ej. `kinemira.hogardecristo.cl` o el que defina el cliente) con un registro A/AAAA que
-   apunte al servidor. Sin él Let's Encrypt no puede emitir.
-2. **[PENDIENTE: servidor]** Una máquina con Docker, con los puertos **80** y **443** abiertos hacia internet (el 80 lo usa
-   Let's Encrypt para comprobar el dominio y para redirigir a https).
-3. **[PENDIENTE: base de datos de producción]** Un proyecto de Supabase (o Postgres con PostgREST) con las migraciones de
-   `supabase/migrations` aplicadas **sin el seed** (las cuentas del seed son solo de desarrollo). Crear el primer administrador
-   a mano y entregarle su contraseña temporal.
-4. El `.env` de producción (nunca en el repositorio):
+1. **[PENDIENTE: dominio]** `DOMINIO` y `URL_PUBLICA=https://<DOMINIO>` en el `.env` del servidor.
+2. **[PENDIENTE: servidor]** Docker, puertos **80** y **443**, y salida a Internet.
+3. **[PENDIENTE: certificado]** lo gestiona la universidad: definir el modo (DEPLOYMENT.md §5).
 
-   | Variable | Valor |
-   |---|---|
-   | `DOMINIO` | el dominio, sin `https://` |
-   | `FLASK_SECRET_KEY` | `python -c "import secrets; print(secrets.token_urlsafe(32))"` |
-   | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_ANON_KEY` | los de tu proyecto |
-   | `SUPABASE_JWT_SECRET` | el secreto JWT del proyecto (≥ 32 caracteres); es tan sensible como la clave de servicio |
-   | `URL_PUBLICA` | `https://<DOMINIO>` (el compose ya la fija; con ella los enlaces de acceso de las personas mayores salen bien y el canal queda atado al dominio) |
-
-5. Si la base viene del prototipo (contraseñas en texto plano): `flask --app app migrar-contrasenas` y validar la restricción
-   (`alter table "Usuarios" validate constraint usuarios_password_derivada`).
+El `.env` lo crea `deploy/generar-env.sh` (incluye `SUPABASE_JWT_SECRET` y las llaves). Si se traen datos del prototipo con contraseñas
+en texto plano: `./dc exec -T kinemira flask --app app migrar-contrasenas`.
 
 ## Publicar
 
-```bash
-docker compose -f deploy/docker-compose.prod.yml --env-file .env up -d --build
-docker compose -f deploy/docker-compose.prod.yml logs -f caddy        # «certificate obtained successfully»
-```
+Ver [DEPLOYMENT.md](../DEPLOYMENT.md) §5 a §7.
 
 ## Comprobar (criterios de HU-31)
 
@@ -76,21 +59,19 @@ borra solo a los 14 días. Qué hay que saber al publicar:
 - **Proxy:** `deploy/Caddyfile` deja pasar cuerpos de hasta 53 MB **solo** en `/grabaciones/subir` (el resto de las rutas sigue en 3 MB). Si se pone otro proxy delante, hay que subir su tope de cuerpo para esa ruta: sin eso el video no llega (el ejercicio sigue igual, el navegador ignora el error). La app acota el cuerpo con `GRABACIONES_MAX_MB` antes de leerlo (y a 64 KB si quien sube no tiene sesión). Comprobado: `caddy validate` da *Valid configuration* y, con Caddy real y sin TLS, un video de 12 MB por `/grabaciones/subir` llega íntegro, mientras 4 MB a otra ruta y 54 MB a `/grabaciones/subir` se cortan con 413.
 - **La purga.** Un video vencido **deja de servirse en el instante en que vence**, haya corrido la purga o no; la purga solo libera el
   espacio (borra el archivo y después su fila). Corre sola al subir y al listar videos, a lo más una vez por hora por proceso, pero
-  **sin tráfico no corre**. Por eso hay que dejar un **cron diario en el servidor, y es un paso manual**: el compose de producción
-  (`deploy/docker-compose.prod.yml`) no define ningún servicio que lo haga. Se ejecuta con `flask` dentro del contenedor del servicio `kinemira`
-  y desde la carpeta del repositorio (donde está el `.env`).
+  **sin tráfico no corre**. Por eso hay que dejar un **cron diario en el servidor, y es un paso manual**: el compose (`docker-compose.yml`) no define ningún servicio que lo haga. Se ejecuta con `flask` dentro del contenedor del servicio `kinemira`
+  con el envoltorio `dc` de `DEPLOY_PATH`.
 
   Primero, probar a mano (`--simular` solo **cuenta** lo vencido: no borra nada, imprime `Vencidas: N` y sale con 0):
 
   ```bash
-  cd /ruta/a/kinemira
-  docker compose -f deploy/docker-compose.prod.yml --env-file .env exec -T kinemira flask --app app purgar-grabaciones --simular
+    /opt/kinemira/dc exec -T kinemira flask --app app purgar-grabaciones --simular
   ```
 
-  Después, la línea de `crontab -e` lista para copiar (una vez al día, a las 03:30; cambiar solo `/ruta/a/kinemira`):
+  Después, la línea de `crontab -e` lista para copiar (una vez al día, a las 03:30; cambiar `/opt/kinemira` si `DEPLOY_PATH` es otro):
 
   ```cron
-  30 3 * * * cd /ruta/a/kinemira && docker compose -f deploy/docker-compose.prod.yml --env-file .env exec -T kinemira flask --app app purgar-grabaciones >> /var/log/kinemira-purga.log 2>&1
+  30 3 * * * /opt/kinemira/dc exec -T kinemira flask --app app purgar-grabaciones >> /var/log/kinemira-purga.log 2>&1
   ```
 
   Informa `Borradas: N` y `Fallidas: M`. Una fallida (el almacén no respondió) conserva su fila y se reintenta en el pase siguiente;
@@ -101,14 +82,10 @@ borra solo a los 14 días. Qué hay que saber al publicar:
   a ese día para comprobarlo: `--simular` ya dice si el comando corre y llega a la base (no toca el almacén, así que no prueba el borrado).
 - **Respaldos:** el bucket no forma parte del respaldo de la base y los videos no se respaldan aparte: se borran a los 14 días.
 - **Antes de publicar el video (en orden):**
-  1. Aplicar las **tres migraciones nuevas** a la base de producción, en orden y sin el seed: `20261128100000_grabaciones.sql` (tabla,
-     bucket privado y políticas), `20261128110000_evaluacion_presencial.sql` (modo `presencial` de los registros) y
-     `20261128120000_proteger_autorizacion_video.sql` (solo el kinesiólogo dueño cambia la autorización de video, también contra la API;
-     sin ella el administrador podría hacerlo con su propio JWT). Son idempotentes y no tocan datos existentes.
+  1. Las migraciones las aplica solo el despliegue (servicio `migrate`), sin el seed.
   2. Programar el **cron** de `flask --app app purgar-grabaciones` (arriba) y comprobar que avisa: `--simular` cuenta sin borrar, y un código
      de salida distinto de 0 es la señal.
-  3. Publicar con `docker compose -f deploy/docker-compose.prod.yml --env-file .env up -d --build` de modo que el proxy cargue el
-     `Caddyfile` con la ruta `/grabaciones/subir` (53 MB); sin eso el video no llega.
+  3. Publicar (DEPLOYMENT.md); el `Caddyfile` ya trae la ruta `/grabaciones/subir` (53 MB).
   4. **En la demostración o la primera sesión real:** tras el último ejercicio, esperar unos **15 segundos** antes de pulsar «Ver cómo me fue».
      La última subida de video se pierde si la persona navega antes de que termine (límite conocido, abajo); el registro del ejercicio sí se guarda.
 - **Límites que conviene conocer** (detalle y pruebas en `docs/seguridad_controles.md`, «Límites conocidos del video de los ejercicios»):
@@ -123,5 +100,5 @@ borra solo a los 14 días. Qué hay que saber al publicar:
 
 ## Respaldo y restauración
 
-Con Supabase en la nube, el respaldo diario lo da el plan del proyecto; con Postgres propio, `pg_dump` programado y probar la
-restauración al menos una vez. **[PENDIENTE: definir quién respalda, con qué frecuencia y cuánto se conserva (Ley 21.719).]**
+`deploy/respaldar.sh` respalda antes de cada actualización y `deploy/restaurar.sh` repone (DEPLOYMENT.md §9). Quedan en el mismo servidor.
+**[PENDIENTE: definir quién respalda, con qué frecuencia y cuánto se conserva (Ley 21.719).]**

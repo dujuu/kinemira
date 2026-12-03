@@ -28,8 +28,7 @@ app/models/descargar_modelo.sh       # modelo de pose de MediaPipe (~5,6 MB; ver
 python -m venv venv && . venv/bin/activate && pip install -r requirements.txt
 python app.py                        # http://127.0.0.1:5000
 
-# Opción B: en contenedor
-docker compose up --build            # http://127.0.0.1:5000
+# Opción B: el stack completo en contenedores (base incluida): ver DEPLOYMENT.md §3
 ```
 
 Cuentas de **desarrollo** que crea el seed (solo sirven en la base local): `admin` / `admin123` (administrador) y `kine` /
@@ -80,7 +79,7 @@ navegador ── HTTPS ──► Flask (blueprints) ──► formularios (WTFor
 | `app/static/js/` | JavaScript sin bibliotecas: transporte y adaptación de la cámara, voz, guía, máquina de la cápsula |
 | `front/` | Todas las pantallas, como componentes Vue 3 (Vite): `cd front && npm ci && npm run build` genera `app/static/dist/`; Flask entrega los datos de cada una (`app/pagina.py`) |
 | `supabase/migrations/` | Esquema, políticas de fila y funciones SQL (`supabase db reset` rehace todo) |
-| `deploy/` | Publicación con certificado (Caddy): `docs/despliegue.md` |
+| `deploy/` | Proxy, migraciones y scripts de despliegue: `DEPLOYMENT.md` |
 | `tests/` | pytest, `tests/js` (node), `tests/e2e` (Chrome) |
 
 ## Documentación
@@ -90,7 +89,8 @@ navegador ── HTTPS ──► Flask (blueprints) ──► formularios (WTFor
 | `docs/decisiones_arquitectura.md` | Las decisiones de arquitectura y por qué se tomaron |
 | `docs/canal_tiempo_real.md` | Los eventos del canal de la cámara: qué manda el navegador y qué devuelve el servidor |
 | `docs/seguridad_controles.md` | Controles de seguridad (ISO/IEC 27001:2022 Anexo A y OWASP ASVS), dónde están y con qué prueba se comprueban |
-| `docs/despliegue.md` | Publicar el sistema con dominio y certificado |
+| `DEPLOYMENT.md` | Desplegar, actualizar, respaldar y recuperar |
+| `docs/despliegue.md` | Criterios de publicación (HU-31) y video |
 | `docs/accesibilidad.md`, `docs/pauta_prueba_persona_mayor.md` | El estándar de la pantalla de la persona mayor y cómo probarla con personas reales |
 | `docs/medicion_caudal.md` | Medición de la conexión y la adaptación para el domicilio (HU-28) |
 | `docs/validacion_alertas.md` | Cómo validar las alertas de calidad con repeticiones mal hechas (HU-33) |

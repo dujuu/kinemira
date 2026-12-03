@@ -1367,3 +1367,10 @@ el cliente. Ahora la evaluación nace de un ejercicio de la rutina y el servidor
   - Suite `-m "not vision and not e2e"`: **2425 pasan, 24 xfail** sin llaves de la base; **2783 pasan, 32 xfail** con la base y Storage locales (llaves de `supabase status`, no se guardaron); 0 XPASS. `node --test tests/js/*.test.js`: 219 pasan. `ruff check .` y `npm run build` limpios.
   - En Chromium con cámara simulada (guiones de V2): **S6** el aviso se oculta a los 9 s (el video dura 9,0 s y el ejercicio sigue); **S1** y **S4** siguen en verde (la subida con `redirect: "manual"` funciona y las fallas de red no se notan).
 - **No se arregló (límites aceptados, siguen como `xfail` etiquetados):** archivo huérfano o fila sin archivo ante una falla ambigua del almacén o de la base (V2 M-2/M-3); el ticket no vuelve a comprobar al kinesiólogo (V2 M-4, V4 token de 6 h); sin cuota por paciente (V2 M-5); el CSRF vence a 1 h (V2 M-6); detalles de la auditoría (V3 M-a/M-b/M-c), `HEAD` sin auditar y cada `Range` baja el archivo completo; el tope de 1000 filas de PostgREST (V4); dos subidas simultáneas de la misma sesión con tipos distintos (V1 D4). Quedó fuera de la lista de esta ronda V1 D8 (el administrador que borra un ejercicio con un video vigente recibe un mensaje genérico; la base lo impide y no quedan huérfanos).
+
+## 2026-12-03: despliegue con Docker Compose y GitHub Actions
+
+- Stack completo en `docker-compose.yml` (app sin root, Caddy, Postgres de Supabase, PostgREST, Storage); se elimina `deploy/docker-compose.prod.yml`.
+- `deploy/desplegar.sh` (respaldo, migraciones, comprobación y vuelta atrás), `restaurar.sh`, `generar-env.sh`, `crear-admin.sh`.
+- `deploy.yml` despliega `main` con runner propio (apagado hasta `DEPLOY_ENABLED=true`). Guía: `DEPLOYMENT.md`.
+- No probado: servidor de la UTA, runner, certificado real.

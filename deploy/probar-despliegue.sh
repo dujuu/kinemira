@@ -30,6 +30,17 @@ deploy/desplegar.sh segunda >"$tmp/log" 2>&1 || falla "segundo despliegue"
 ls "$DEPLOY_PATH"/respaldos/*.dump >/dev/null 2>&1 || falla "no respaldó antes de actualizar"
 [ "$(stat -c %a "$DEPLOY_PATH"/respaldos/*.dump | head -1)" = 600 ] || falla "el respaldo no quedó 600"
 
+# restauración de un respaldo
+sql "insert into \"Usuarios\" (username, password, rol, nombre_completo) values ('marca', 'scrypt:x', 'Administrador', 'Marca')" >/dev/null
+total=$(sql 'select count(*) from "Ejercicios"')
+bash deploy/respaldar.sh >"$tmp/log" 2>&1 || falla "respaldo"
+volcado=$(ls -1t "$DEPLOY_PATH"/respaldos/*.dump | head -1)
+sql "delete from \"Usuarios\" where username='marca'" >/dev/null
+bash deploy/restaurar.sh "$volcado" >"$tmp/log" 2>&1 || falla "restauración"
+[ "$(sql "select count(*) from \"Usuarios\" where username='marca'")" = 1 ] || falla "no recuperó el usuario"
+[ "$(sql 'select count(*) from "Ejercicios"')" = "$total" ] || falla "duplicó o perdió el catálogo"
+sana || falla "no responde tras restaurar"
+
 # (1) .env incompleto
 cp "$DEPLOY_PATH/.env" "$tmp/env.bueno"
 antes=$(id_app)
