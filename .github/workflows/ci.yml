@@ -2,8 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [main, "proyecto4-*", "feature/**"]
+    branches: ["proyecto4-*", "feature/**"]    # main lo cubre deploy.yml, que llama a este archivo antes de desplegar
   pull_request:
+  workflow_call:
 
 # Minimo privilegio: el CI solo lee el repositorio.
 permissions:
@@ -170,6 +171,16 @@ jobs:
             -o /dev/null -w "GET /login -> %{http_code}\n" http://127.0.0.1:5000/login
       - if: failure()
         run: docker logs app
+
+  despliegue:
+    name: Compose completo, persistencia y vuelta atrás
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Stack desde cero (migraciones, permisos, app, proxy, reinicio)
+        run: deploy/probar-stack.sh
+      - name: Ensayo del despliegue y de sus fallos
+        run: deploy/probar-despliegue.sh
 
   navegador:
     name: Pruebas de navegador (Chromium, cámara falsa y accesibilidad con axe)
