@@ -28,7 +28,8 @@ app/models/descargar_modelo.sh       # modelo de pose de MediaPipe (~5,6 MB; ver
 python -m venv venv && . venv/bin/activate && pip install -r requirements.txt
 python app.py                        # http://127.0.0.1:5000
 
-# Opción B: el stack completo en contenedores (base incluida): ver DEPLOYMENT.md §3
+# Opción B: el stack completo en contenedores, base incluida (antes, el .env aparte de DEPLOYMENT.md §3)
+docker compose --env-file ~/kinemira-local.env up -d --build
 ```
 
 Cuentas de **desarrollo** que crea el seed (solo sirven en la base local): `admin` / `admin123` (administrador) y `kine` /
