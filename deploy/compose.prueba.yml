@@ -1,0 +1,6 @@
+# Solo para las pruebas: publica la pasarela en este equipo. NO usar en el servidor.
+services:
+  pasarela:
+    ports:
+      - "127.0.0.1:${PUERTO_PRUEBA:-55999}:8000"
+    networks: [datos, publica]

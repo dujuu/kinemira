@@ -1,0 +1,16 @@
+# Pasarela INTERNA (sin puertos publicados): da a la app las mismas rutas que Supabase.
+{
+	auto_https off
+	admin off
+}
+
+:8000 {
+	handle_path /rest/v1/* {
+		reverse_proxy rest:3000
+	}
+	handle_path /storage/v1/* {
+		reverse_proxy storage:5000
+	}
+	respond /salud 200
+	respond 404
+}

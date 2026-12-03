@@ -1,23 +1,117 @@
+# Kinemira completa en un servidor. Guía: DEPLOYMENT.md
+# Para desarrollar NO se usa este archivo: `supabase start` + `python app.py` (ver README).
+# Nunca usar `docker compose down -v`: borra la base y los videos.
+name: kinemira
+
+x-comun: &comun
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "3" }
+
 services:
-  kinemira:
-    build: .
-    ports:
-      - "127.0.0.1:5000:5000"  # solo accesible desde esta maquina
-    env_file:
-      - .env
+  db:
+    <<: *comun
+    image: public.ecr.aws/supabase/postgres:17.12.0.000
     environment:
-      # Supabase local (`supabase start`) corre en el host, fuera de este
-      # compose, escuchando en 127.0.0.1:54321. Desde dentro del
-      # contenedor "127.0.0.1" apuntaría al propio contenedor, así que se
-      # usa host.docker.internal (funciona igual en Linux/Mac/Windows
-      # gracias a extra_hosts más abajo) en vez del valor de .env.
-      SUPABASE_URL: "http://host.docker.internal:54321"
-    extra_hosts:
-      # host.docker.internal ya existe por defecto en Docker Desktop
-      # (Windows/Mac); en Linux hay que agregarlo explícitamente.
-      - "host.docker.internal:host-gateway"
-    # Sin captura de cámara server-side no hace falta --device ni
-    # privileged: el navegador del cliente (en su propio equipo) es quien
-    # accede a la webcam. Esto es lo que permite que esta misma imagen
-    # corra igual en Linux, Windows y macOS.
-    restart: unless-stopped
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?falta POSTGRES_PASSWORD en el .env}"
+    volumes:
+      - db_data:/var/lib/postgresql/data
+      - ./deploy/db/roles.sql:/docker-entrypoint-initdb.d/init-scripts/99-roles.sql:ro
+    healthcheck:
+      # Por TCP: mientras inicializa, la base temporal solo escucha en el socket.
+      test: ["CMD", "pg_isready", "-U", "postgres", "-h", "127.0.0.1"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+    networks: [datos]
+
+  storage:
+    <<: *comun
+    image: public.ecr.aws/supabase/storage-api:v1.96.0
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      DATABASE_URL: "postgres://supabase_storage_admin:${POSTGRES_PASSWORD}@db:5432/postgres"
+      AUTH_JWT_SECRET: "${SUPABASE_JWT_SECRET:?falta SUPABASE_JWT_SECRET en el .env}"
+      ANON_KEY: "${SUPABASE_ANON_KEY:?falta SUPABASE_ANON_KEY en el .env}"
+      SERVICE_KEY: "${SUPABASE_SERVICE_ROLE_KEY:?falta SUPABASE_SERVICE_ROLE_KEY en el .env}"
+      STORAGE_BACKEND: file
+      FILE_STORAGE_BACKEND_PATH: /var/lib/storage
+      FILE_SIZE_LIMIT: "52428800"
+      TENANT_ID: stub
+      GLOBAL_S3_BUCKET: stub
+      STORAGE_S3_REGION: local
+      ENABLE_IMAGE_TRANSFORMATION: "false"
+    volumes:
+      - storage_data:/var/lib/storage
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:5000/status"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    networks: [datos]
+
+  # Una sola pasada: aplica las migraciones pendientes. Va después de Storage porque una migración crea el bucket de videos.
+  migrate:
+    image: public.ecr.aws/supabase/postgres:17.12.0.000
+    restart: "no"
+    depends_on:
+      db: { condition: service_healthy }
+      storage: { condition: service_healthy }
+    environment:
+      PGHOST: db
+      PGUSER: postgres
+      PGDATABASE: postgres
+      PGPASSWORD: "${POSTGRES_PASSWORD}"
+    volumes:
+      - ./supabase/migrations:/migraciones:ro
+      - ./deploy/migrar.sh:/migrar.sh:ro
+    entrypoint: ["sh", "/migrar.sh"]
+    networks: [datos]
+
+  rest:
+    <<: *comun
+    image: public.ecr.aws/supabase/postgrest:v16.5
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    environment:
+      PGRST_DB_URI: "postgres://authenticator:${POSTGRES_PASSWORD}@db:5432/postgres"
+      PGRST_JWT_SECRET: "${SUPABASE_JWT_SECRET}"
+      PGRST_DB_SCHEMAS: public
+      PGRST_DB_EXTRA_SEARCH_PATH: "public,extensions"
+      PGRST_DB_MAX_ROWS: "1000"
+      PGRST_DB_ANON_ROLE: anon
+      PGRST_SERVER_HOST: "0.0.0.0"          # sin una dirección concreta `--ready` se niega a funcionar
+      PGRST_ADMIN_SERVER_PORT: "3001"
+    healthcheck:
+      test: ["CMD", "/bin/postgrest", "--ready"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    networks: [datos]
+
+  pasarela:
+    <<: *comun
+    image: caddy:2.10-alpine
+    depends_on:
+      rest: { condition: service_healthy }
+      storage: { condition: service_healthy }
+    volumes:
+      - ./deploy/pasarela.Caddyfile:/etc/caddy/Caddyfile:ro
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8000/salud"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks: [datos]
+
+networks:
+  datos:
+    internal: true      # base, API y almacenamiento no salen a Internet ni se publican
+  publica:
+
+volumes:
+  db_data:
+  storage_data:
