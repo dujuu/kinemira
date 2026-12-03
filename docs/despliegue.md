@@ -71,7 +71,7 @@ borra solo a los 14 días. Qué hay que saber al publicar:
   Después, la línea de `crontab -e` lista para copiar (una vez al día, a las 03:30; cambiar `/opt/kinemira` si `DEPLOY_PATH` es otro):
 
   ```cron
-  30 3 * * * /opt/kinemira/dc exec -T kinemira flask --app app purgar-grabaciones >> /var/log/kinemira-purga.log 2>&1
+  30 3 * * * /opt/kinemira/dc exec -T kinemira flask --app app purgar-grabaciones >> /opt/kinemira/purga.log 2>&1
   ```
 
   Informa `Borradas: N` y `Fallidas: M`. Una fallida (el almacén no respondió) conserva su fila y se reintenta en el pase siguiente;

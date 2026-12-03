@@ -40,6 +40,24 @@ bash deploy/restaurar.sh "$volcado" >"$tmp/log" 2>&1 || falla "restauración"
 [ "$(sql "select count(*) from \"Usuarios\" where username='marca'")" = 1 ] || falla "no recuperó el usuario"
 [ "$(sql 'select count(*) from "Ejercicios"')" = "$total" ] || falla "duplicó o perdió el catálogo"
 sana || falla "no responde tras restaurar"
+grep -q 'Respaldo:' "$tmp/log" || falla "restaurar no respaldó lo actual antes de borrar"
+( exec 8>"$DEPLOY_PATH/.candado"; flock 8; bash deploy/restaurar.sh "$volcado" >"$tmp/log" 2>&1 ) && falla "restauró con un despliegue en curso"
+
+# retención: no se borran respaldos recientes por muchos que sean; sí los viejos que sobran
+for i in $(seq -w 1 12); do touch "$DEPLOY_PATH/respaldos/20000101-0000$i.dump"; done
+touch -d '40 days ago' "$DEPLOY_PATH/respaldos/19990101-000000.dump"
+bash deploy/respaldar.sh >"$tmp/log" 2>&1 || falla "respaldo con retención"
+[ -e "$DEPLOY_PATH/respaldos/20000101-000001.dump" ] || falla "borró un respaldo reciente"
+[ ! -e "$DEPLOY_PATH/respaldos/19990101-000000.dump" ] || falla "no borró uno de hace 40 días"
+rm -f "$DEPLOY_PATH"/respaldos/2000*.dump
+
+# DOMINIO que no coincide con PROXY_SITIO: debe fallar antes de tocar nada
+cp "$DEPLOY_PATH/.env" "$tmp/env.bueno"; antes=$(id_app)
+sed -i '/^DOMINIO=/d' "$DEPLOY_PATH/.env"
+deploy/desplegar.sh prueba >"$tmp/log" 2>&1 && falla "aceptó un .env sin DOMINIO"
+grep -q DOMINIO "$tmp/log" || falla "no nombra DOMINIO"
+cp "$tmp/env.bueno" "$DEPLOY_PATH/.env"
+[ "$(id_app)" = "$antes" ] || falla "recreó contenedores por un .env sin DOMINIO"
 
 # (1) .env incompleto
 cp "$DEPLOY_PATH/.env" "$tmp/env.bueno"
@@ -54,6 +72,7 @@ cp "$tmp/env.bueno" "$DEPLOY_PATH/.env"
 printf 'FROM caddy:2.10-alpine\nCMD ["sleep","600"]\n' | docker build -q -t kinemira:rota - >/dev/null
 ESPERA=60 deploy/desplegar.sh rota >"$tmp/log" 2>&1 && falla "(2) dio por buena una imagen rota"
 sana || falla "(2) no volvió a la versión anterior"
+grep -qE '^(kinemira|proxy)-1 +\|' "$tmp/log" && falla "(2) volcó logs de la app (datos personales) a la salida del CI"
 [ "$(cat "$DEPLOY_PATH/version-actual")" = segunda ] || falla "(2) cambió la versión anotada"
 
 # (3) migración con error

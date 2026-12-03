@@ -31,6 +31,7 @@ python app.py                        # http://127.0.0.1:5000
 # Opción B: todo en contenedores, con su propia base (usa un .env APARTE del de desarrollo; ver DEPLOYMENT.md §3)
 deploy/generar-env.sh ~/kinemira-local.env localhost
 export ENV_FILE=~/kinemira-local.env COMPOSE_ENV_FILES=~/kinemira-local.env
+export COMPOSE_PROJECT_NAME=kinemira-local   # nombre propio: nunca pisa el de un servidor
 docker compose up -d --build         # https://localhost (certificado local)
 ```
 

@@ -18,6 +18,12 @@ leer() { grep "^$1=" "$env_file" | tail -1 | cut -d= -f2- || true; }
 exec 9>"$DEPLOY_PATH/.candado"
 flock -n 9 || { echo "ERROR: ya hay otro despliegue en curso" >&2; exit 1; }
 anterior=$(cat "$DEPLOY_PATH/version-actual" 2>/dev/null || true)
+# La comprobación final entra por DOMINIO: si no coincide con el sitio que sirve Caddy, se avisa antes de tocar nada.
+sitio_env=$(leer PROXY_SITIO)
+if [[ $sitio_env != :* && $(leer DOMINIO) != "$sitio_env" ]]; then
+  echo "ERROR: en el .env, DOMINIO debe ser igual a PROXY_SITIO (o PROXY_SITIO=:80 si el HTTPS lo pone otro proxy)." >&2
+  exit 1
+fi
 
 copiar() {   # solo lo que Compose necesita en el servidor
   rm -rf "$2"; mkdir -p "$2/supabase"
@@ -95,7 +101,9 @@ if "$DEPLOY_PATH/dc" up -d --no-build --remove-orphans --wait --wait-timeout "$E
   exit 0
 fi
 echo "ERROR: la versión $version no quedó sana." >&2
-"$DEPLOY_PATH/dc" logs --tail 60 kinemira proxy >&2 || true
+# Los logs traen usuarios e IP: se quedan en el servidor, no van a la salida del CI.
+( umask 077; "$DEPLOY_PATH/dc" logs --tail 200 kinemira proxy > "$DEPLOY_PATH/ultimo-fallo.log" 2>&1 ) || true
+echo "Detalle en $DEPLOY_PATH/ultimo-fallo.log" >&2
 if [ -n "$anterior" ]; then
   echo "Volviendo a $anterior (la base NO se revierte: ver DEPLOYMENT.md)." >&2
   restaurar_archivos

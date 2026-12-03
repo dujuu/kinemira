@@ -98,7 +98,9 @@ con la etiqueta `kinemira-prod`:
 sudo ./svc.sh install <usuario> && sudo ./svc.sh start        # lo hace el administrador
 ```
 
-Usar runner propio solo es razonable porque el repositorio es privado. Si se hace público, hay que quitarlo.
+**Riesgo que hay que aceptar a sabiendas:** cualquier persona con permiso de escritura en el repositorio puede subir una rama con un
+workflow que use este runner y, como está en el grupo `docker`, actuar como root en el servidor y leer los datos de pacientes y el `.env`.
+Da acceso de escritura solo a quien pueda tener ese poder. Si el repositorio se hace público, hay que quitar el runner.
 
 ## 6. Configurar GitHub
 
@@ -144,7 +146,7 @@ cd /opt/kinemira
 ./dc logs --tail 200 kinemira proxy        # logs (también: db, rest, storage)
 ./dc restart kinemira
 ./dc stop            # detener            ./dc up -d --no-build   # volver a levantar
-DEPLOY_PATH=$PWD app/deploy/respaldar.sh                        # respaldo manual (se conservan 10)
+DEPLOY_PATH=$PWD app/deploy/respaldar.sh                        # respaldo manual (se borran los de más de 14 días)
 DEPLOY_PATH=$PWD app/deploy/restaurar.sh respaldos/<archivo>.dump
 ```
 
@@ -153,13 +155,13 @@ DEPLOY_PATH=$PWD app/deploy/restaurar.sh respaldos/<archivo>.dump
 | Una versión nueva no quedó sana | Ya volvió sola. Revisar el log del workflow, corregir y subir otra |
 | Quedó sana pero con un error | `git revert` del cambio y push. Urgente: `DEPLOY_PATH=/opt/kinemira app/deploy/desplegar.sh <commit anterior>` desde `/opt/kinemira` |
 | Una migración falló | No se aplicó nada de ese archivo y la app no se tocó. Corregir la migración y volver a subir |
-| Se dañaron o borraron datos | `restaurar.sh` con el último respaldo bueno (reemplaza **todos** los datos) |
+| Se dañaron o borraron datos | `restaurar.sh` con el último respaldo bueno (reemplaza **todos** los datos; antes respalda lo actual). Los videos posteriores a ese respaldo quedan sin registro: la purga no los borra, ver la consulta de huérfanos en `docs/despliegue.md` |
 | Se perdió el volumen de la base | Desplegar de nuevo (crea el esquema) y luego `restaurar.sh`. Los videos no se respaldan |
 
 No cambies `POSTGRES_PASSWORD` con la base ya creada: los roles internos conservan la anterior. Para rotarla, primero
 `alter user` de `postgres`, `supabase_admin`, `authenticator` y `supabase_storage_admin`, y después el `.env`.
 
-## 10. Purga de videos (obligatoria)
+## 10. Tareas diarias (obligatorias)
 
 Los videos vencen a los 14 días. Agregar con `crontab -e`:
 
@@ -168,6 +170,15 @@ Los videos vencen a los 14 días. Agregar con `crontab -e`:
 ```
 
 Probar antes con `--simular` (solo cuenta).
+
+Respaldo diario de la base (además del que se hace en cada despliegue):
+
+```cron
+0 3 * * * DEPLOY_PATH=/opt/kinemira /opt/kinemira/app/deploy/respaldar.sh >> /opt/kinemira/respaldo.log 2>&1
+```
+
+**Pendiente:** los respaldos quedan en el mismo disco que la base. Hay que acordar con la universidad dónde copiarlos fuera del
+servidor; hasta entonces, un fallo del disco se lleva ambos.
 
 ## 11. Si solo hay acceso por SSH
 
