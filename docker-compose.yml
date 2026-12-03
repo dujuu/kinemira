@@ -107,6 +107,47 @@ services:
       retries: 10
     networks: [datos]
 
+  kinemira:
+    <<: *comun
+    image: "${IMAGEN:-kinemira}:${VERSION:-local}"
+    build: .
+    depends_on:
+      pasarela: { condition: service_healthy }
+    env_file: "${ENV_FILE:-.env}"
+    environment:
+      SUPABASE_URL: "http://pasarela:8000"
+      APP_HOST: "0.0.0.0"
+      FLASK_DEBUG: "false"
+      FORZAR_HTTPS: "true"
+      PROXIES_CONFIABLES: "1"          # siempre 1: el proxy le entrega ya resuelta la IP real
+      URL_PUBLICA: "${URL_PUBLICA:?falta URL_PUBLICA en el .env}"
+      FLASK_SECRET_KEY: "${FLASK_SECRET_KEY:?falta FLASK_SECRET_KEY en el .env}"
+      POSTGRES_PASSWORD: ""            # la app no la necesita
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "-H", "X-Forwarded-Proto: https", "http://127.0.0.1:5000/login"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 40s
+    networks: [datos, publica]
+
+  proxy:
+    <<: *comun
+    image: caddy:2.10-alpine
+    depends_on:
+      kinemira: { condition: service_healthy }
+    ports:
+      - "${PUERTO_HTTP:-80}:80"
+      - "${PUERTO_HTTPS:-443}:443"
+    environment:
+      PROXY_SITIO: "${PROXY_SITIO:?falta PROXY_SITIO en el .env}"
+      PROXY_REDES_CONFIABLES: "${PROXY_REDES_CONFIABLES:-127.0.0.1/32}"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data         # certificados: sin este volumen se pediría uno nuevo en cada arranque
+      - caddy_config:/config
+    networks: [publica]
+
 networks:
   datos:
     internal: true      # base, API y almacenamiento no salen a Internet ni se publican
@@ -115,3 +156,5 @@ networks:
 volumes:
   db_data:
   storage_data:
+  caddy_data:
+  caddy_config:

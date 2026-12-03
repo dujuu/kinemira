@@ -1,7 +1,16 @@
-# Proxy inverso con HTTPS automático (HU-31): Caddy pide el certificado (Let's Encrypt), lo renueva solo y lo guarda en el volumen
-# caddy_data. Solo necesita que DOMINIO apunte (registro A/AAAA) a este servidor y que lleguen los puertos 80 y 443.
-# WebSocket (el canal de la cámara) pasa por el mismo dominio sin configuración extra.
-{$DOMINIO} {
+# Único servicio publicado. Dos modos según PROXY_SITIO (ver DEPLOYMENT.md):
+#   PROXY_SITIO=kinemira.midominio.cl  -> Caddy pide y renueva el certificado (necesita puertos 80 y 443 abiertos).
+#   PROXY_SITIO=:80                    -> el HTTPS lo pone el proxy de la universidad; su IP va en PROXY_REDES_CONFIABLES.
+{
+	admin off
+	servers {
+		# Solo a estos proxies se les cree la IP del cliente y el X-Forwarded-Proto.
+		trusted_proxies static {$PROXY_REDES_CONFIABLES}
+		trusted_proxies_strict
+	}
+}
+
+{$PROXY_SITIO} {
 	encode zstd gzip
 
 	# Un cuadro de cámara pesa ~35 KB; el servidor descarta lo que pase de 2 MiB. Aquí se corta antes de que llegue.
@@ -22,8 +31,8 @@
 	reverse_proxy kinemira:5000 {
 		# Sin esto un cuadro quedaría detenido en el búfer del proxy esperando juntarse con otros.
 		flush_interval -1
-		health_uri /login
-		health_interval 30s
+		# La IP real ya resuelta (también si hay un proxy delante): la app confía en un solo salto.
+		header_up X-Forwarded-For {client_ip}
 	}
 
 	header {

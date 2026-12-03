@@ -15,12 +15,27 @@ def leer(*ruta):
         return f.read()
 
 
+def servicios(compose):
+    """{nombre: bloque} de la seccion services del compose, sin depender de una biblioteca de YAML."""
+    cuerpo = re.search(r"^services:\n(.*?)(?=^\S)", compose, re.M | re.S).group(1)
+    partes = re.split(r"^  (\w[\w-]*):\n", cuerpo, flags=re.M)
+    return dict(zip(partes[1::2], partes[2::2]))
+
+
 def test_el_proxy_apunta_al_servicio_de_la_app_y_solo_el_proxy_publica_puertos():
-    caddy, compose = leer("deploy", "Caddyfile"), leer("deploy", "docker-compose.prod.yml")
-    assert "{$DOMINIO}" in caddy and "reverse_proxy kinemira:5000" in caddy
-    servicio_app = compose.split("  caddy:")[0]
-    assert re.search(r"^  kinemira:", servicio_app, re.M) and "ports:" not in servicio_app          # la app no se publica
-    assert '"80:80"' in compose and '"443:443"' in compose and "caddy_data:/data" in compose        # certificados persistentes
+    caddy, compose = leer("deploy", "Caddyfile"), leer("docker-compose.yml")
+    assert "{$PROXY_SITIO}" in caddy and "reverse_proxy kinemira:5000" in caddy
+    todos = servicios(compose)
+    assert {"kinemira", "proxy", "db"} <= set(todos)
+    assert [n for n, bloque in todos.items() if re.search(r"^    ports:", bloque, re.M)] == ["proxy"]
+    assert "caddy_data:/data" in todos["proxy"] and ":80" in todos["proxy"] and ":443" in todos["proxy"]
+
+
+def test_la_imagen_no_corre_como_root_ni_se_lleva_los_env():
+    usuarios = re.findall(r"^USER\s+(\S+)", leer("Dockerfile"), re.M)
+    assert usuarios and usuarios[-1] not in ("root", "0")
+    ignorados = leer(".dockerignore").splitlines()
+    assert ".env" in ignorados and ".env.*" in ignorados
 
 
 def test_detras_del_proxy_la_app_fuerza_https_sin_bucle_y_marca_las_cookies():

@@ -733,6 +733,7 @@ def caddy(servidor):
     with open(os.path.join(RAIZ, "deploy", "Caddyfile"), encoding="utf-8") as f:
         texto = f.read()
     assert "kinemira:5000" in texto
+    texto = re.sub(r"^\{\n.*?^\}\n", "", texto, count=1, flags=re.M | re.S)      # el bloque global de producción
     texto = "{\n\tadmin off\n\tauto_https off\n}\n\n" + texto.replace("kinemira:5000", f"127.0.0.1:{servidor['puerto']}")
     puerto = _puerto_libre()
     nombre = f"v2_caddy_{puerto}"
@@ -741,7 +742,7 @@ def caddy(servidor):
         archivo = os.path.join(carpeta, "Caddyfile")
         with open(archivo, "w", encoding="utf-8") as f:
             f.write(texto)
-        subprocess.run(["docker", "run", "-d", "--rm", "--name", nombre, "--network", "host", "-e", f"DOMINIO=http://127.0.0.1:{puerto}",
+        subprocess.run(["docker", "run", "-d", "--rm", "--name", nombre, "--network", "host", "-e", f"PROXY_SITIO=http://127.0.0.1:{puerto}",
                         "-v", f"{archivo}:/etc/caddy/Caddyfile:ro", "caddy:2-alpine"], check=True, capture_output=True)
         base = f"http://127.0.0.1:{puerto}"
         try:

@@ -44,13 +44,19 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-COPY . .
+# Solo lo que se ejecuta: ni el código fuente del front, ni pruebas, ni archivos de despliegue.
+COPY app.py ./
+COPY app/ app/
 # Lo compilado en la etapa anterior (la carpeta app/static/dist no se versiona).
 COPY --from=front /app/static/dist app/static/dist
 
 # El modelo de MediaPipe no se versiona en git por su tamaño (~5.6MB);
 # se descarga durante el build de la imagen (ver app/models/descargar_modelo.sh).
-RUN chmod +x app/models/descargar_modelo.sh && app/models/descargar_modelo.sh
+RUN bash app/models/descargar_modelo.sh
+
+# Sin privilegios: el código queda de root (solo lectura para el proceso) y la app corre como UID 10001.
+RUN useradd --uid 10001 --create-home --shell /usr/sbin/nologin kinemira
+USER 10001
 
 EXPOSE 5000
 

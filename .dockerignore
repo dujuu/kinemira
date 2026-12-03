@@ -1,16 +1,20 @@
 venv/
-__pycache__/
-*.pyc
+**/__pycache__/
+**/*.pyc
 .git/
 .env
+.env.*
 app/models/*.task
 # Solo lo necesario para ejecutar la app: ni pruebas, ni documentos, ni migraciones
-# (se aplican aparte con la CLI de Supabase), ni configuración del CI o cachés.
+# (las aplica el servicio `migrate` desde el disco), ni archivos de despliegue o cachés.
 tests/
 docs/
 supabase/
 scripts/
+deploy/
 .github/
+.superpowers/
+.hypothesis/
 .pytest_cache/
 .ruff_cache/
 .coverage
