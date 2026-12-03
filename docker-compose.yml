@@ -94,6 +94,8 @@ services:
 
   pasarela:
     <<: *comun
+    labels:
+      kinemira.config: "${HUELLA_PASARELA:-}"
     image: caddy:2.10-alpine
     depends_on:
       rest: { condition: service_healthy }
@@ -133,6 +135,8 @@ services:
 
   proxy:
     <<: *comun
+    labels:
+      kinemira.config: "${HUELLA_PROXY:-}"
     image: caddy:2.10-alpine
     depends_on:
       kinemira: { condition: service_healthy }
