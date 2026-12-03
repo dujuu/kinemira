@@ -48,6 +48,7 @@ FIN
 responde() {
   local dominio http https sitio codigo
   sitio=$(leer PROXY_SITIO); http=$(leer PUERTO_HTTP); https=$(leer PUERTO_HTTPS); dominio=$(leer DOMINIO)
+  http=${http##*:}; https=${https##*:}      # admiten la forma 127.0.0.1:8080
   for _ in $(seq 1 15); do
     if [[ $sitio == :* ]]; then
       codigo=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:${http:-80}/login" || true)

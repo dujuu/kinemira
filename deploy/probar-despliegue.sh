@@ -83,4 +83,8 @@ printf 'create table public.a_medias (id int);\nselect 1/0;\n' > "$tmp/fuente/su
 sana || falla "(3) la versión anterior dejó de servir"
 [ -z "$(sql "select to_regclass('public.a_medias')")" ] || falla "(3) quedó un cambio a medias"
 [ ! -e "$DEPLOY_PATH/app/supabase/migrations/99999999999999_mala.sql" ] || falla "(3) no restauró los archivos anteriores"
+# detrás de un túnel o proxy en el mismo equipo: puerto atado a 127.0.0.1
+sed -i 's/^PROXY_SITIO=.*/PROXY_SITIO=:80/; s/^PUERTO_HTTP=.*/PUERTO_HTTP=127.0.0.1:58080/; s/^PROXY_REDES_CONFIABLES=.*/PROXY_REDES_CONFIABLES=private_ranges/' "$DEPLOY_PATH/.env"
+deploy/desplegar.sh prueba >"$tmp/log" 2>&1 || falla "puerto atado a 127.0.0.1"
+[ "$(curl -s -o /dev/null -w '%{http_code}' -H 'X-Forwarded-Proto: https' http://127.0.0.1:58080/login)" = 200 ] || falla "con X-Forwarded-Proto del proxy no responde 200"
 echo "OK: despliegue, respaldo y vuelta atrás"
