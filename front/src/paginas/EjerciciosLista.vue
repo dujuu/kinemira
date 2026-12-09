@@ -34,7 +34,7 @@ const vacio = computed(() => ({
   titulo: props.hay_filtros ? "No hay ejercicios que coincidan." : "Aún no hay ejercicios.",
   texto: props.hay_filtros ? "Prueba con otra búsqueda o quita los filtros." : "Crea el primero con el formulario.",
 }));
-const etiquetaCamara = (fila) => `Evaluable por cámara${props.calibrados.includes(fila.tipo_evaluacion) ? "" : " · sin calibrar"}`;
+const etiquetaCamara = () => "Evaluable por cámara";  // sin la marca «sin calibrar» (pedido para la presentación final)
 </script>
 
 <template>

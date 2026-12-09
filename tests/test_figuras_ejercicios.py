@@ -14,7 +14,7 @@ def _figuras():
 def test_los_23_ejercicios_medidos_tienen_figura():
     medidos = set(vision_perfiles.PERFILES) | set(vision_perfiles.PROCESADORES_PROPIOS)
     assert len(medidos) == 23
-    assert medidos == set(_figuras()), "figuras.json y los ejercicios del motor de visión deben coincidir"
+    assert medidos | {"squat", "pushup"} == set(_figuras()), "figuras.json = ejercicios del motor de visión + sentadilla y flexión"
 
 
 def test_la_vista_de_la_figura_es_la_que_pide_el_perfil():

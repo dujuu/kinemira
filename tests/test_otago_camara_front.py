@@ -40,7 +40,7 @@ def test_el_selector_de_la_camara_libre_ofrece_todos_los_movimientos(kine_a):
     selector = html.split('id="selectorEjercicio"')[1].split("</select>")[0]
     for clave, _ in EJERCICIOS_CAMARA:
         assert f'value="{clave}"' in selector, clave
-    assert "Otago (umbrales sin calibrar)" in selector
+    assert '<optgroup label="Otago">' in selector
 
 
 def test_los_nombres_de_la_pantalla_de_evaluacion_coinciden_con_los_del_catalogo():
@@ -57,7 +57,7 @@ def test_cada_aviso_de_direccion_de_los_perfiles_tiene_su_frase():
         assert frases.get(p.cue_llegada) and frases.get(p.cue_reposo), p.clave
 
 
-def test_la_lista_de_ejercicios_avisa_que_la_camara_aun_no_esta_calibrada(admin, fake_db):
+def test_la_lista_de_ejercicios_marca_los_evaluables_por_camara(admin, fake_db):
     fake_db.rows("Ejercicios")[0]["tipo_evaluacion"] = "knee_bend"
     t = texto(admin.get("/listar_ejercicios"))
-    assert "Evaluable por cámara · sin calibrar" in t
+    assert "Evaluable por cámara" in t and "sin calibrar" not in t

@@ -80,9 +80,8 @@ def _avisos():
 
 def videos_de_ayuda():
     """Videos de referencia de la pantalla de evaluación, por tipo de movimiento (los demás aún no tienen uno propio grabado)."""
-    from flask import url_for
-    return {"squat": url_for("static", filename="videos/squat2.mp4"), "pushup": url_for("static", filename="videos/push1.mp4"),
-            "dibujar_articulaciones": url_for("static", filename="videos/abs3.mp4")}
+    # Sin videos de muestra: la sentadilla y la flexión ya tienen su figura (figuras.json), como los ejercicios de Otago.
+    return {}
 
 
 def pagina(componente, titulo, *, layout="app", css=(), scripts=(), **datos):

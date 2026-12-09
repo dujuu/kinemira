@@ -66,7 +66,7 @@ const descripcion = computed(() => {
   return partes.join(" · ") || null;
 });
 const pestanas = computed(() => [
-  ["datos", "Datos", null], ["sesiones", "Sesiones", props.sesiones.length], ["rutinas", "Rutinas", props.rutinas.length],
+  ["datos", "Datos", null], ["sesiones", "Sesiones", props.sesiones.length],  // pestaña «Rutinas» oculta: todo se trabaja con cápsulas
   ["programa", "Programa", null], ["evolucion", "Evolución", null], ["historial", "Historial", null],
 ]);
 </script>

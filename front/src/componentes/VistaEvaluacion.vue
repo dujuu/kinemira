@@ -94,7 +94,7 @@ const anchoGauge = computed(() => `${props.ui.gauge}%`);
         </template>
         <select v-else id="selectorEjercicio" class="form-select form-select-lg" v-model="ui.tipo" :disabled="bloqueado">
           <option v-for="t in PRINCIPALES" :key="t" :value="t" :disabled="sinEjercicio(t)">{{ textoDeMovimiento(NOMBRES_EJERCICIO[t], sinEjercicio(t)) }}</option>
-          <optgroup label="Otago (umbrales sin calibrar)">
+          <optgroup label="Otago">
             <option v-for="t in OTAGO" :key="t" :value="t" :disabled="sinEjercicio(t)">{{ textoDeMovimiento(NOMBRES_EJERCICIO[t], sinEjercicio(t)) }}</option>
           </optgroup>
           <option value="dibujar_articulaciones" :disabled="sinEjercicio('dibujar_articulaciones')">{{ textoDeMovimiento(NOMBRES_EJERCICIO.dibujar_articulaciones, sinEjercicio("dibujar_articulaciones")) }}</option>
@@ -220,7 +220,7 @@ const anchoGauge = computed(() => `${props.ui.gauge}%`);
     </div>
   </section>
 
-  <section id="videoTutorial" class="gt-card" :hidden="ui.enVivo" aria-labelledby="titulo-tutorial">
+  <section id="videoTutorial" class="gt-card" :hidden="ui.enVivo || !hayFigura" aria-labelledby="titulo-tutorial">
     <h2 class="h3" id="titulo-tutorial">{{ hayFigura ? "Demostración" : "Video tutorial" }}</h2>
     <FiguraEjercicio v-if="hayFigura && !ui.enVivo" :tipo="ui.tipo" :nombre="tituloEjercicio" />
     <template v-else-if="!hayFigura">

@@ -960,5 +960,103 @@
    }
   ],
   "flechas": []
+ },
+ "squat": {
+  "vista": "perfil",
+  "ancla": 0,
+  "rotulos": [
+   "De pie, derecho",
+   "Baja como si te sentaras"
+  ],
+  "poses": [
+   {
+    "hombro": [
+     10,
+     10
+    ],
+    "codo": [
+     10,
+     10
+    ]
+   },
+   {
+    "tronco": 35,
+    "cadera": [
+     95,
+     95
+    ],
+    "rodilla": [
+     110,
+     110
+    ],
+    "hombro": [
+     85,
+     85
+    ],
+    "codo": [
+     0,
+     0
+    ]
+   }
+  ],
+  "flechas": []
+ },
+ "pushup": {
+  "vista": "perfil",
+  "rotulos": [
+   "Brazos estirados, rodillas apoyadas",
+   "Baja el pecho doblando los codos"
+  ],
+  "poses": [
+   {
+    "tronco": 72,
+    "cabeza": -15,
+    "cadera": [
+     -50,
+     -50
+    ],
+    "rodilla": [
+     40,
+     40
+    ],
+    "pie": [
+     -90,
+     -90
+    ],
+    "hombro": [
+     0,
+     0
+    ],
+    "codo": [
+     0,
+     0
+    ]
+   },
+   {
+    "tronco": 82,
+    "cabeza": -15,
+    "cadera": [
+     -50,
+     -50
+    ],
+    "rodilla": [
+     40,
+     40
+    ],
+    "pie": [
+     -90,
+     -90
+    ],
+    "hombro": [
+     -35,
+     -35
+    ],
+    "codo": [
+     90,
+     90
+    ]
+   }
+  ],
+  "flechas": []
  }
 }

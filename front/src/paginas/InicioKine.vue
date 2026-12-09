@@ -21,7 +21,7 @@ const pagina = inject("pagina");
         <a class="gt-tile" :href="urlFor('pacientes.listar')">
           <span class="gt-tile__icon" aria-hidden="true"><i class="fa-solid fa-users"></i></span>
           <h2 class="gt-tile__title">Pacientes</h2>
-          <p class="gt-tile__text">Consulta tus pacientes, registra sesiones y crea rutinas.</p>
+          <p class="gt-tile__text">Consulta tus pacientes, registra sesiones y asígnales cápsulas.</p>
           <span class="gt-tile__go">Ir a pacientes <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span>
         </a>
       </div>

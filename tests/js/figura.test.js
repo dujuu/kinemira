@@ -13,7 +13,7 @@ const tramos = (f, M, i, t) => M.armar(f.vista, M.poseEntre(f, i, t));
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 
 test("hay una figura por cada ejercicio con 2 poses o más, vista válida y rótulos", () => {
-  assert.equal(Object.keys(DATOS).length, 23);
+  assert.equal(Object.keys(DATOS).length, 25);  // 23 de Otago + sentadilla y flexión
   for (const [clave, f] of Object.entries(DATOS)) {
     assert.ok(["perfil", "frente"].includes(f.vista), clave);
     assert.ok(f.poses.length >= 2, clave);
