@@ -73,9 +73,9 @@ const nombreCapsula = (a) => (a.Capsulas ? a.Capsulas.nombre : "Cápsula elimina
             {{ programa.vigente.frecuencia_semanal }} {{ programa.vigente.frecuencia_semanal === 1 ? "vez" : "veces" }} por semana</p>
           <div class="gt-actions-row">
             <a class="btn btn-success" :href="urlFor('programa.supervisada', { id_paciente: idP })"><i class="fa-solid fa-play" aria-hidden="true"></i> Sesión supervisada</a>
-            <button type="button" class="btn btn-outline-danger" data-confirm-target="#confirmar-finalizar-programa" data-confirm-title="¿Terminar la cápsula hoy?"
-                    data-confirm-body="La cápsula dejará de estar vigente. Queda en el historial del paciente."
-                    :data-confirm-action="urlFor('programa.finalizar', { id_paciente: idP, id_asignacion: programa.vigente.id })" data-confirm-label="Terminar hoy">Terminar hoy</button>
+            <button type="button" class="btn btn-outline-danger" data-confirm-target="#confirmar-finalizar-programa" data-confirm-title="¿Quitar la cápsula ahora?"
+                    data-confirm-body="El paciente dejará de verla de inmediato, aunque esté en medio de una sesión. Sus resultados anteriores se conservan."
+                    :data-confirm-action="urlFor('programa.finalizar', { id_paciente: idP, id_asignacion: programa.vigente.id })" data-confirm-label="Quitar cápsula">Quitar cápsula</button>
           </div>
         </template>
         <p v-else class="gt-text-muted mb-0">{{ nombre }} no tiene una cápsula vigente. Asigna una con el formulario de abajo.</p>
@@ -125,6 +125,6 @@ const nombreCapsula = (a) => (a.Capsulas ? a.Capsulas.nombre : "Cápsula elimina
     <p><code class="user-select-all">{{ acceso_nuevo.enlace }}</code></p>
     <p class="gt-text-muted mb-0">Vale 180 días. No lo compartas con nadie más: da acceso a la cápsula de {{ nombre }}.</p>
   </ModalResultado>
-  <ModalConfirmar id="confirmar-finalizar-programa" titulo="¿Terminar la cápsula hoy?" cuerpo="Queda en el historial del paciente." confirmar-etiqueta="Terminar hoy" confirmar-estilo="danger" />
+  <ModalConfirmar id="confirmar-finalizar-programa" titulo="¿Quitar la cápsula ahora?" cuerpo="El paciente dejará de verla de inmediato. Sus resultados anteriores se conservan." confirmar-etiqueta="Quitar cápsula" confirmar-estilo="danger" />
   <ModalConfirmar id="confirmar-quitar-programa" titulo="¿Quitar la asignación?" cuerpo="Aún no empieza: no hay datos que perder." confirmar-etiqueta="Quitar" confirmar-estilo="danger" />
 </template>

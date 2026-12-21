@@ -21,8 +21,8 @@ class CapsulasMixin:
         return _primera(self._tabla("Capsulas").select("*").eq("id", id).limit(1).execute())
 
     def listar_capsulas_de(self, id_usuario):
-        """Capsulas del usuario, la editada mas recientemente primero."""
-        filas = _filas(self._tabla("Capsulas").select("*").eq("fk_id_usuario", id_usuario).execute())
+        """Capsulas del usuario (sin las archivadas), la editada mas recientemente primero."""
+        filas = _filas(self._tabla("Capsulas").select("*").eq("fk_id_usuario", id_usuario).is_("archivada_en", "null").execute())
         return sorted(filas, key=lambda c: (str(c.get("modificado_en") or ""), c.get("id") or 0), reverse=True)
 
     def listar_items_de_capsula(self, id_capsula):
@@ -59,6 +59,11 @@ class CapsulasMixin:
 
     def eliminar_capsula(self, id_capsula):
         self._tabla("Capsulas").delete().eq("id", id_capsula).execute()
+
+    def archivar_capsula(self, id_capsula, instante):
+        """«Elimina» una capsula que ya tiene historial: deja de listarse y de poder asignarse, pero la fila (y sus
+        ejercicios) se conserva porque los resultados y asignaciones pasadas apuntan a ella."""
+        self._tabla("Capsulas").update({"archivada_en": instante}).eq("id", id_capsula).execute()
 
     def contar_asignaciones_de_capsula(self, id_capsula):
         return len(_filas(self._tabla("AsignacionesCapsula").select("id").eq("fk_id_capsula", id_capsula).execute()))

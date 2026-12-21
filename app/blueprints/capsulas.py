@@ -5,6 +5,7 @@ el formulario completo con ``accion`` y el servidor vuelve a pintar el estado qu
 guarda hasta ``guardar``, que persiste la secuencia final en una sola operacion (funcion SQL)."""
 
 import logging
+from datetime import datetime, timezone
 
 from flask import Blueprint, abort, flash, redirect, request, url_for
 from flask_login import current_user, login_required
@@ -16,7 +17,9 @@ from app.constants import (APOYOS, CATEGORIAS_EJERCICIO, MAX_EJERCICIOS_CAPSULA,
 from app.forms.capsulas import CapsulaForm, errores_items, valores_items
 from app.pagina import pagina
 from app.repositories import get_repo
+from app.services import asignaciones
 from app.services import capsulas as reglas
+from app.utils import formato
 from app.utils.formato import numero_texto
 
 log = logging.getLogger(__name__)
@@ -26,8 +29,8 @@ bp = Blueprint("capsulas", __name__)
 def _capsula_propia(id_capsula):
     """La capsula es privada: 404 si no existe, 403 si es de otro kinesiologo."""
     capsula = get_repo().get_capsula(id_capsula)
-    if capsula is None:
-        abort(404)
+    if capsula is None or capsula.get("archivada_en"):
+        abort(404)                 # una archivada es una eliminada: ya no existe para el kinesiologo
     if str(capsula.get("fk_id_usuario")) != str(current_user.id):
         abort(403)
     return capsula
@@ -51,11 +54,14 @@ def listar():
         items = repo.listar_items_de_capsulas([c["id"] for c in lista])
         catalogo, _ = _catalogo()
         objetivos = dict(OBJETIVOS_CAPSULA)
+        en_uso = {}
+        for a in repo.listar_asignaciones_activas_de_capsulas([c["id"] for c in lista], formato.hoy().isoformat()):
+            en_uso.setdefault(a["fk_id_capsula"], set()).add(a["fk_id_paciente"])
         for c in lista:
             duracion = reglas.duracion_estimada(items.get(c["id"], []), catalogo)
             filas.append({"id": c["id"], "nombre": c["nombre"], "objetivo": objetivos.get(c.get("objetivo"), "Sin objetivo"),
                           "ejercicios": len(items.get(c["id"], [])), "duracion": reglas.duracion_texto(duracion),
-                          "modificado_en": c.get("modificado_en")})
+                          "modificado_en": c.get("modificado_en"), "en_uso": len(en_uso.get(c["id"], ()))})
     except Exception:
         log.exception("Error al listar las capsulas del usuario %s", current_user.id)
         flash(MSG_CARGA_ERROR, "danger")
@@ -210,15 +216,15 @@ def duplicar(id_capsula):
 def eliminar(id_capsula):
     capsula = _capsula_propia(id_capsula)
     repo = get_repo()
-    if repo.contar_asignaciones_de_capsula(id_capsula):
-        flash("No se puede eliminar: la cápsula está o estuvo asignada a un paciente. Duplícala si quieres una versión nueva.",
-              "warning")
-        return redirect(url_for("capsulas.listar"))
     try:
-        repo.eliminar_capsula(id_capsula)
+        resultado = asignaciones.eliminar_capsula(repo, id_capsula, formato.hoy(), datetime.now(timezone.utc))
     except Exception:
         log.exception("Error al eliminar la capsula %s", id_capsula)
         flash(MSG_GUARDADO_ERROR, "danger")
     else:
-        flash(f"Cápsula «{capsula['nombre']}» eliminada.", "success")
+        aviso = ""
+        if resultado["pacientes"]:
+            n = resultado["pacientes"]
+            aviso = f" {n} paciente{'s' if n != 1 else ''} dejó de verla; sus resultados anteriores se conservan."
+        flash(f"Cápsula «{capsula['nombre']}» eliminada.{aviso}", "success")
     return redirect(url_for("capsulas.listar"))

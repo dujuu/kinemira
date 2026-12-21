@@ -49,7 +49,8 @@ def asignar(id_paciente):
     hoy = formato.hoy()
 
     capsula = repo.get_capsula(int(form.fkIdCapsula.data)) if form.fkIdCapsula.data and not errores.get("fkIdCapsula") else None
-    if not errores.get("fkIdCapsula") and (capsula is None or str(capsula.get("fk_id_usuario")) != str(current_user.id)):
+    if not errores.get("fkIdCapsula") and (capsula is None or capsula.get("archivada_en")
+                                                or str(capsula.get("fk_id_usuario")) != str(current_user.id)):
         errores["fkIdCapsula"] = "Selecciona una de tus cápsulas."       # solo se asignan las propias
     inicio, termino = a_fecha(form.fechaInicio.data), a_fecha(form.fechaTermino.data)
     if valido and not errores:
@@ -84,11 +85,36 @@ def asignar(id_paciente):
 
 
 def _asignacion_de(id_paciente, id_asignacion):
-    """Asignacion del paciente de la URL; 404 si no existe o es de otro paciente (no se confia en la URL)."""
+    """Asignacion del paciente de la URL; 404 si es de otro paciente (no se confia en la URL).
+
+    Devuelve None si ya no existe: pasa cuando se pulsa dos veces «Quitar» o la quito otra pestana; no es un error."""
     asignacion = get_repo().get_asignacion(id_asignacion)
-    if asignacion is None or str(asignacion.get("fk_id_paciente")) != str(id_paciente):
+    if asignacion is None:
+        return None
+    if str(asignacion.get("fk_id_paciente")) != str(id_paciente):
         abort(404)
     return asignacion
+
+
+def _quitar(id_paciente, id_asignacion):
+    """Quita la asignacion YA (en cualquier momento, tambien con el paciente a mitad de su sesion): ver ``reglas.retiro``."""
+    asignacion = _asignacion_de(id_paciente, id_asignacion)
+    if asignacion is None:
+        flash("Esa asignación ya no existe: puede que ya la hayas quitado.", "info")
+        return redirect(url_ficha(id_paciente, "programa"))
+    try:
+        accion = reglas.retirar(get_repo(), asignacion, formato.hoy())
+    except Exception:
+        log.exception("Error al quitar la asignacion %s", id_asignacion)
+        flash(MSG_GUARDADO_ERROR, "danger")
+        return redirect(url_ficha(id_paciente, "programa"))
+    if accion is None:
+        flash("Esa asignación ya terminó: queda en el historial y no se puede quitar.", "warning")
+    elif accion == "terminar":
+        flash("Cápsula quitada. El paciente ya no la verá y sus resultados quedan en el historial.", "success")
+    else:
+        flash("Asignación quitada.", "success")
+    return redirect(url_ficha(id_paciente, "programa"))
 
 
 @bp.route("/paciente/<int:id_paciente>/programa/<int:id_asignacion>/finalizar", methods=["POST"])
@@ -96,19 +122,7 @@ def _asignacion_de(id_paciente, id_asignacion):
 @roles_required("Kinesiologo")
 @owns_paciente
 def finalizar(id_paciente, id_asignacion):
-    asignacion = _asignacion_de(id_paciente, id_asignacion)
-    hoy = formato.hoy()
-    if reglas.estado(asignacion, hoy) != "vigente":
-        flash("Solo se puede terminar una cápsula que está vigente.", "warning")
-        return redirect(url_ficha(id_paciente, "programa"))
-    try:
-        get_repo().finalizar_asignacion(id_asignacion, hoy.isoformat())
-    except Exception:
-        log.exception("Error al terminar la asignacion %s", id_asignacion)
-        flash(MSG_GUARDADO_ERROR, "danger")
-    else:
-        flash("La cápsula terminó hoy. Queda en el historial del paciente.", "success")
-    return redirect(url_ficha(id_paciente, "programa"))
+    return _quitar(id_paciente, id_asignacion)
 
 
 @bp.route("/paciente/<int:id_paciente>/programa/<int:id_asignacion>/quitar", methods=["POST"])
@@ -116,19 +130,8 @@ def finalizar(id_paciente, id_asignacion):
 @roles_required("Kinesiologo")
 @owns_paciente
 def quitar(id_paciente, id_asignacion):
-    """Anula una asignacion que aun no empieza (no tiene datos clinicos asociados todavia)."""
-    asignacion = _asignacion_de(id_paciente, id_asignacion)
-    if reglas.estado(asignacion, formato.hoy()) != "futura":
-        flash("Solo se puede quitar una asignación que aún no empieza.", "warning")
-        return redirect(url_ficha(id_paciente, "programa"))
-    try:
-        get_repo().eliminar_asignacion(id_asignacion)
-    except Exception:
-        log.exception("Error al quitar la asignacion %s", id_asignacion)
-        flash(MSG_GUARDADO_ERROR, "danger")
-    else:
-        flash("Asignación quitada.", "success")
-    return redirect(url_ficha(id_paciente, "programa"))
+    """Quita una asignacion futura o en curso (la vigente termina de inmediato y queda en el historial)."""
+    return _quitar(id_paciente, id_asignacion)
 
 
 # ------------------------------------------------------ acceso de la persona mayor (HU-12)
