@@ -11,7 +11,7 @@ from flask import current_app, jsonify, request, url_for
 from flask_login import current_user
 
 from app.repositories import get_repo
-from app.services import evaluacion, frases_guia, plan_paciente, progreso, recorrido, sesion_capsula
+from app.services import frases_guia, plan_paciente, progreso, recorrido, sesion_capsula
 from app.utils import formato
 
 log = logging.getLogger(__name__)
@@ -61,23 +61,13 @@ def responder_token(id_paciente, modo, paciente=None):
     return jsonify({"token": token})
 
 
-def _plan_cambio_desde_el_token(token):
-    """True si el token es valido pero la asignacion o el ejercicio al que apunta ya no estan en el plan de hoy (el
-    kinesiologo quito o cambio la capsula mientras la persona hacia la serie): guardar apuntaria a algo que ya no existe."""
-    ctx = evaluacion.verificar(current_app.secret_key, token, current_user.get_id(), max_age=6 * 3600)
-    if ctx is None or ctx.get("asignacion") is None:
-        return False          # un token que no sirve se rechaza mas abajo, con su propio mensaje
-    plan = cargar_plan(ctx["paciente"])
-    return (plan is None or str(plan["asignacion"]["id"]) != str(ctx["asignacion"])
-            or all(str(p["id_item"]) != str(ctx.get("item_capsula")) for p in plan["pasos"]))
-
-
 def responder_paso(modo):
     """POST JSON ``{token}`` -> registra la serie de tiempo o declarada. No acepta ningun valor del navegador."""
     datos = _json()
     token = datos.get("token")
-    if _plan_cambio_desde_el_token(token):
-        return jsonify({"mensaje": "Tu kinesiólogo cambió tus ejercicios. Vuelve al inicio para ver lo nuevo."}), 409
+    # Si el kinesiologo quito o cambio la capsula mientras la persona hacia la serie, lo que hizo es real y se guarda igual: la base
+    # rechaza el vinculo roto y el repositorio lo suelta (``_guardar_sin_vinculos_rotos``). Antes de integrar se devolvia un 409 sin
+    # guardar; eso perdia su trabajo, que es dato clinico.
     try:
         fila, creado = sesion_capsula.registrar_sin_camara(get_repo().como_servicio(), current_app.secret_key, token, current_user.get_id())
     except Exception:

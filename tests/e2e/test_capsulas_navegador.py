@@ -87,10 +87,10 @@ def test_asignar_una_capsula_desde_la_ficha_y_terminarla(sesion_kine, servidor, 
             pagina.click("button:has-text('Asignar cápsula')")
         assert "Cápsula vigente" in pagina.inner_text("main") and "Asignable E2E" in pagina.inner_text("main")
         assert "3 veces por semana" in pagina.inner_text("main")
-        pagina.click("button:has-text('Terminar hoy')")                      # abre el modal de confirmación
+        pagina.click("button:has-text('Quitar cápsula')")                    # abre el modal de confirmación
         with pagina.expect_navigation():
-            pagina.click(".modal.show button:has-text('Terminar hoy')")
-        assert "terminó hoy" in pagina.inner_text("main")
+            pagina.click(".modal.show button:has-text('Quitar cápsula')")
+        assert "quitada" in pagina.inner_text("main")                        # quitar es inmediato: el paciente deja de verla (bug 5; si empezó hoy se borra la asignación)
     finally:
         pagina.close()
         repo._tabla("AsignacionesCapsula").delete().eq("fk_id_capsula", capsula).execute()

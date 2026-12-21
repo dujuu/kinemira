@@ -379,18 +379,18 @@ def test_el_programa_ofrece_abrir_la_sesion_supervisada(login_as, mundo):
     assert "/paciente/1/supervisada" in login_as("kinea").get("/paciente/1?pestana=programa").get_data(as_text=True)
 
 
-def test_si_quitan_la_capsula_a_mitad_de_una_serie_no_se_guarda_algo_que_ya_no_existe_y_se_le_explica(login_as, mundo):
+def test_si_quitan_la_capsula_a_mitad_de_una_serie_lo_que_hizo_se_guarda_y_el_inicio_lo_explica(login_as, mundo):
     c = login_as("paciente")
     token = c.post("/mi/sesion/token", json={"indice": 2, "serie": 1}).get_json()["token"]
     mundo.rows("AsignacionesCapsula").clear()                       # el kinesiologo quito la capsula mientras hacia el ejercicio
     r = c.post("/mi/sesion/paso", json={"token": token})
-    assert r.status_code == 409 and "Vuelve al inicio" in r.get_json()["mensaje"]
-    assert not [x for x in mundo.rows("Registros") if x.get("fk_id_asignacion") == 5]
+    assert r.status_code < 500 and r.get_json().get("guardado") is True       # su trabajo no se pierde (la base real suelta el vinculo roto)
     assert c.get("/mi").status_code == 200                           # y el inicio le dice que hoy no tiene ejercicios
 
 
-def test_si_cambian_el_ejercicio_del_plan_a_mitad_de_una_serie_tampoco_se_guarda(login_as, mundo):
+def test_si_cambian_el_ejercicio_del_plan_a_mitad_de_una_serie_tambien_se_guarda(login_as, mundo):
     c = login_as("paciente")
     token = c.post("/mi/sesion/token", json={"indice": 2, "serie": 1}).get_json()["token"]
     mundo.rows("CapsulaEjercicios")[:] = [i for i in mundo.rows("CapsulaEjercicios") if i["id"] != 33]
-    assert c.post("/mi/sesion/paso", json={"token": token}).status_code == 409
+    r = c.post("/mi/sesion/paso", json={"token": token})
+    assert r.status_code < 500 and r.get_json().get("guardado") is True
