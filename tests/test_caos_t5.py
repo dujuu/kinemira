@@ -126,7 +126,7 @@ def test_series_de_un_solo_punto_y_valores_raros(kine_a, fake_db):
 # ------------------------------------------------------------------------------------------------ grabaciones
 from datetime import timedelta  # noqa: E402
 
-from tests.test_ver_grabaciones import WEBM, _ahora, _sembrar  # noqa: E402
+from tests.test_ver_grabaciones import _ahora, _sembrar  # noqa: E402
 
 RANGES = ["bytes=0-", "bytes=-5", "bytes=5-2", "bytes=99999-", "bytes=0-0,5-9", "bytes=abc", "bytes=", "items=0-5", "bytes=-0", "bytes=0-99999999999999999999",
           "bytes=-99999", "\x00", "bytes=1-2-3"]

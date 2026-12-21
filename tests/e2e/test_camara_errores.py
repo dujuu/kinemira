@@ -1,6 +1,5 @@
 """La pantalla de evaluación del kinesiólogo siempre dice qué pasó con la cámara y qué hacer (negada, ausente, ocupada, sin soporte)."""
 
-import time
 
 import pytest
 from playwright.sync_api import expect
