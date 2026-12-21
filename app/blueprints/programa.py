@@ -191,7 +191,8 @@ def revocar_acceso(id_paciente):
 def voz(id_paciente):
     """HU-22: activa o desactiva la guia por voz del paciente. Responde JSON si lo pide el script de la sesion supervisada
     (cambia en vivo, sin recargar) y redirige a la ficha si viene del formulario."""
-    activa = (request.get_json(silent=True) or {}).get("activa") if request.is_json else request.form.get("activa") == "1"
+    cuerpo = request.get_json(silent=True) if request.is_json else None
+    activa = (cuerpo.get("activa") if isinstance(cuerpo, dict) else None) if request.is_json else request.form.get("activa") == "1"
     if not isinstance(activa, bool):
         return jsonify({"mensaje": "Valor no válido."}), 400
     try:
