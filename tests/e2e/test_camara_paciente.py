@@ -171,6 +171,26 @@ def test_un_navegador_sin_camara_ni_soporte_lo_dice_y_deja_seguir(chrome, servid
         contexto.close()
 
 
+def test_un_corte_breve_de_internet_se_avisa_y_la_serie_no_queda_duplicada(chrome, servidor, t7, repo):
+    contexto, pagina, consola = abrir_sesion(chrome, t7["enlace"], ESPIA)
+    try:
+        a_la_camara(pagina)
+        esperar_conteo(pagina, "1 de 2")
+        pagina.evaluate("window.__sock.io.engine.close()")          # se corta el WebSocket; socket.io reconecta solo
+        pagina.wait_for_timeout(150)
+        aviso = pagina.inner_text("[data-campo=corte]").lower()
+        assert "internet" in aviso and "detener" in aviso, "no avisó del corte: " + repr(aviso)
+        assert pagina.inner_text("[data-campo=estado-camara]") == ""                # y no deja lo último que veía la cámara
+        esperar_texto(pagina, "[data-pantalla=presentando]:not([hidden])", "Declarado", segundos=60)     # y la serie se completa sola
+        assert mensaje(pagina) == "", "el aviso del corte quedó pegado: " + mensaje(pagina)
+        camara = [r for r in registros(repo, t7["paciente"]) if r["medicion"] == "camara"]
+        completas = [r for r in camara if r["motivo_fin"] == "finalizada"]
+        assert len(completas) == 1 and completas[0]["repeticiones"] >= 2
+        assert not consola, consola
+    finally:
+        pagina.close(); contexto.close()
+
+
 def test_detener_mientras_el_navegador_pide_permiso_no_deja_la_camara_prendida(chrome, servidor, t7):
     contexto, pagina, consola = abrir_sesion(chrome, t7["enlace"], "window.__retrasoCamara = 2000;" + ESPIA)
     try:
@@ -228,5 +248,28 @@ def test_si_el_servidor_no_confirma_la_camara_no_se_queda_esperando_en_silencio(
         assert "«Terminé»" in mensaje(pagina) and not consola, consola
         pagina.click("[data-accion=termine]")                                       # y puede seguir sin cámara
         pagina.wait_for_selector("[data-pantalla=presentando]:not([hidden])", timeout=10_000)
+    finally:
+        pagina.close(); contexto.close()
+
+
+def test_sin_internet_por_un_buen_rato_la_persona_sigue_sin_camara_y_sin_perder_nada(chrome, servidor, t7, repo):
+    contexto, pagina, consola = abrir_sesion(chrome, t7["enlace"], ESPIA)
+    try:
+        a_la_camara(pagina)
+        esperar_conteo(pagina, "1 de 2")
+        contexto.set_offline(True)
+        pagina.evaluate("window.__sock.io.engine.close()")
+        esperar_texto(pagina, "[data-campo=corte]", "internet", segundos=5)
+        esperar_texto(pagina, "[data-campo=error]", "Sigue sin haber internet", segundos=45)       # a los ~30 s deja de esperar
+        assert pagina.locator("[data-accion=termine]").is_visible() and pagina.inner_text("[data-campo=corte]") == ""
+        contexto.set_offline(False)
+        pagina.click("[data-accion=termine]")                                                    # ya con red: se guarda como declarada
+        pagina.wait_for_selector("[data-pantalla=presentando]:not([hidden])", timeout=15_000)
+        assert "[T7] Declarado" in pagina.inner_text("main") and not consola, consola
+        limite = time.monotonic() + 8
+        while time.monotonic() < limite and not any(r["medicion"] == "declarada" for r in registros(repo, t7["paciente"])):
+            time.sleep(0.3)
+        medidas = sorted((r["medicion"], r["motivo_fin"]) for r in registros(repo, t7["paciente"]))
+        assert ("declarada", "finalizada") in medidas and len([m for m in medidas if m[0] == "camara"]) == 1, medidas
     finally:
         pagina.close(); contexto.close()

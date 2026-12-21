@@ -225,6 +225,52 @@ test("la serie siguiente (iniciarSesion) tambien espera la confirmacion con plaz
   assert.equal(avisos.filter((a) => a[0] === "onSesionSinRespuesta").length, 1);
 });
 
+test("al reconectar se descartan los cuadros que estaban en vuelo (no se contestaran) y se avisa de la reconexion", async () => {
+  const { t, socket, avisos } = armar({ adaptar: true });
+  t.conectar();
+  socket.recibir("connect");
+  socket.recibir("sesion_lista", {});
+  await esperar();
+  assert.ok(t._vuelo.length >= 1);                               // hay cuadros enviados sin respuesta
+  socket.recibir("disconnect", "transport close");
+  socket.recibir("connect");                                     // Socket.IO reconecta solo
+  assert.deepEqual(t._vuelo, []);                                // si no, el canal se creeria lleno y no saldria ningun cuadro
+  assert.ok(avisos.some((a) => a[0] === "onReconectado"));
+  assert.ok(avisos.some((a) => a[0] === "onDesconexion" && a[1] === "transport close"));
+  socket.recibir("sesion_lista", {});
+  await esperar();
+  assert.ok(socket.enviados("frame").length >= 2);               // y vuelve a mandar cuadros
+});
+
+test("si el servidor cierra la conexion Socket.IO no reconecta solo: se pide", () => {
+  const { t, socket } = armar();
+  let reconexiones = 0;
+  socket.connect = () => { reconexiones++; };
+  t.conectar();
+  socket.recibir("disconnect", "transport close");
+  assert.equal(reconexiones, 0);                                 // ese motivo ya se reintenta solo
+  socket.recibir("disconnect", "io server disconnect");
+  assert.equal(reconexiones, 1);
+});
+
+test("sin serie en curso (payloadIniciar devuelve null) la conexion no abre ninguna sesion", () => {
+  let carga = null;
+  const { t, socket } = armar({ payloadIniciar: () => carga });
+  t.conectar();
+  socket.recibir("connect");
+  assert.equal(socket.enviados("iniciar_sesion").length, 0);
+  carga = { token: "t2" };
+  assert.equal(t.iniciarSesion(), true);
+  assert.equal(socket.enviados("iniciar_sesion").length, 1);
+});
+
+test("los rechazos y fallos al conectar se avisan (la sesion vencio o no hay red)", () => {
+  const { t, socket, avisos } = armar();
+  t.conectar();
+  socket.recibir("connect_error", new Error("no autenticado"));
+  assert.ok(avisos.some((a) => a[0] === "onErrorConexion" && a[1].message === "no autenticado"));
+});
+
 // ---- HU-28: varios cuadros en vuelo y calidad que se adapta a la conexion medida
 test("con adaptacion hay hasta dos cuadros en vuelo sin esperar la respuesta del primero", async () => {
   const { t, socket } = armar({ adaptar: true });

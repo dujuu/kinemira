@@ -148,7 +148,7 @@
 
   /**
    * Una transicion: (estado, evento, ahora) -> { estado, efectos }.
-   * Eventos: empezar | saltar_video | comenzar | cuadro{conteo} | termine | mas_tiempo | tick | detener | pausar | reanudar
+   * Eventos: empezar | saltar_video | comenzar | cuadro{conteo} | reiniciar_conteo | termine | mas_tiempo | tick | detener | pausar | reanudar
    * (pausar/reanudar solo actuan en `ejecutando` de pasos de camara o tiempo; en pausa solo se atiende reanudar, detener,
    * saltar_paso y camara_no_disponible)
    */
@@ -193,6 +193,9 @@
 
       case FASE.EJECUTANDO: {
         const p = pasoActual(e);
+        // La conexion con el servidor se corto y volvio: el motor abre una sesion nueva y cuenta desde cero, asi que la pantalla tambien
+        // (si no, mostraria las repeticiones de antes del corte y la persona haria de mas o de menos sin saberlo).
+        if (p.tipo === "camara" && evento.tipo === "reiniciar_conteo") return { estado: copiar(e, { conteo: 0 }), efectos };
         if (e.pausadoDesde !== null) {
           // En pausa solo se reanuda; cuadros, ticks y «Termine» se ignoran. La cuenta regresiva se corre lo que duro la
           // pausa (por marca de tiempo, no sumando intervalos), asi retoma con lo que faltaba.

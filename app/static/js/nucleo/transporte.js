@@ -52,7 +52,7 @@
      *   grabacion          { crear(maxSegundos) -> grabador, subir({ticket, blob, mime, duracion}) -> Promise } (Grabador.paraTransporte);
      *                      sin ella no se graba nada
      *   hooks              onCamaraPerdida, onConectado, onSesionLista, onErrorSesion, onErrorFrame,
-     *                      onFrame(datos, meta), onDesconexion, onReconectando, onConexionLenta(bool), onGrabando(bool), onSesionSinRespuesta
+     *                      onFrame(datos, meta), onDesconexion(motivo), onReconectando, onReconectado, onErrorConexion(error), onConexionLenta(bool), onGrabando(bool), onSesionSinRespuesta
      */
     constructor(opciones) {
       this.video = opciones.video;
@@ -68,6 +68,7 @@
       this.grabacion = opciones.grabacion || null;
       this.esperaSesionMs = opciones.esperaSesionMs ?? ESPERA_SESION_LISTA_MS;
       this._esperaLista = null;  // temporizador de la confirmación del servidor
+      this._yaConecto = false;   // la conexión ya estuvo arriba alguna vez: un «connect» posterior es una reconexión
       this._grabando = null;     // { grabador, ticket } de la serie que se está grabando
       this.stream = null;
       this.socket = null;
@@ -213,9 +214,17 @@
       socket.on("connect", () => {
         // Se re-emite en cada reconexión (Socket.IO reconecta solo ante un corte breve): el backend crea una
         // sesión de ejercicio nueva y el contador reinicia.
+        if (this._yaConecto) {
+          // Los cuadros que estaban en vuelo al cortarse no se responderán nunca: si se dejaran, `_enviarCuadro` creería que el
+          // canal sigue lleno y no mandaría ninguno (la cuenta quedaría congelada sin ningún aviso).
+          this._vuelo = [];
+          this._descartar = 0;
+          this._codificando = false;
+          this._aviso("onReconectado");
+        }
+        this._yaConecto = true;
         this._aviso("onConectado");
-        socket.emit("iniciar_sesion", this.payloadIniciar());
-        this._esperarSesionLista();
+        this._emitirIniciarSesion();
       });
       socket.on("sesion_lista", (datos) => {
         this._cancelarEsperaLista();
@@ -253,11 +262,16 @@
         if (this._pausado) return;
         this._programar(this._retraso());
       });
-      socket.on("disconnect", () => {
+      socket.on("disconnect", (motivo) => {
         this._cancelarTemporizador();
         this._cancelarEsperaLista();
-        this._aviso("onDesconexion");
+        this._pausado = true;       // hasta que el servidor confirme la sesión nueva no se manda nada
+        this._aviso("onDesconexion", motivo);
+        // Socket.IO reconecta solo ante un corte de red, pero NO cuando el servidor cierra la conexión (p. ej. se reinició): hay que pedirlo.
+        if (motivo === "io server disconnect" && this.socket === socket) socket.connect();
       });
+      // No se pudo (re)conectar: el servidor rechazó la conexión (la sesión venció) o no hay red. Socket.IO sigue intentando solo.
+      socket.on("connect_error", (error) => this._aviso("onErrorConexion", error));
       socket.on("reconnect_attempt", () => this._aviso("onReconectando"));
       return socket;
     }
@@ -268,9 +282,17 @@
       if (!this.conectado) return false;
       this._pausar();
       this._cerrarGrabacion();
-      this.socket.emit("iniciar_sesion", this.payloadIniciar());
-      this._esperarSesionLista();
+      this._emitirIniciarSesion();
       return true;
+    }
+
+    /** Pide la sesión de ejercicio con lo que diga `payloadIniciar()`. Si devuelve null no hay una serie en curso (p. ej. la conexión
+     *  volvió durante el descanso): no se abre ninguna sesión, para que no cuente repeticiones «fantasma» de la serie anterior. */
+    _emitirIniciarSesion() {
+      const carga = this.payloadIniciar();
+      if (carga === null) return;
+      this.socket.emit("iniciar_sesion", carga);
+      this._esperarSesionLista();
     }
 
     emitir(evento, datos) {

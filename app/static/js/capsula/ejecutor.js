@@ -52,6 +52,8 @@
     return MSG_CAMARA;
   }
   const MSG_SIN_CONTADOR = `No pudimos conectar la cámara con el contador. ${SIGUE}`;
+  const MSG_SIN_INTERNET = `Sigue sin haber internet y no pudimos usar la cámara. ${SIGUE}`;
+  const ESPERA_CORTE_MS = 30000;     // cuánto se espera a que vuelva la conexión antes de seguir el ejercicio sin cámara
   const MSG_GUARDAR = "No pudimos guardar este ejercicio, pero puedes seguir.";
 
   class Ejecutor {
@@ -75,6 +77,8 @@
       this.camaraLista = false;
       this._ticker = null;
       this._cerrado = false;
+      this.esperaCorteMs = o.esperaCorteMs ?? ESPERA_CORTE_MS;
+      this._plazoCorte = null;        // temporizador: la conexion se corto y se espera a que vuelva
       if (this.transporte) {
         this.transporte.payloadIniciar = () => this._payload();
         this.transporte.hooks = this.transporte.hooks || {};
@@ -84,6 +88,8 @@
           onGrabando: (activo) => { if (this.vista.alGrabar) this.vista.alGrabar(activo); },
           onCamaraPerdida: () => this._camaraNoDisponible(),
           onErrorSesion: () => this._camaraNoDisponible(MSG_SIN_CONTADOR),
+          onDesconexion: () => this._conexionPerdida(),
+          onReconectado: () => this._conexionVuelta(),
           onSesionSinRespuesta: () => this._camaraNoDisponible(MSG_SIN_CONTADOR),
         });
       }
@@ -200,26 +206,48 @@
       // Sobre todo: una pausa vencida (la maquina la limpio sin avisar al saltar el ejercicio o al detener, mientras el
       // envio seguia en pausa) no deja congelada la serie nueva. Ademas, una pausa pedida mientras se abria la camara se respeta.
       this._sincronizarPausa();
+      // Antes de pedir la sesion: el payload se arma en ese momento y, sin serie abierta, no se abre ninguna (ver _payload).
+      this.sesionAbierta = true;
       if (this.transporte.socket) this.transporte.iniciarSesion();
       else this.transporte.conectar();
-      this.sesionAbierta = true;
     }
 
     _payload() {
+      if (!this.sesionAbierta) return null;      // la conexion volvio entre series (descanso): no hay nada que abrir
       return { token: this._ultimoToken, tipo_ejercicio: this._paso(this.estado.paso).tipo_evaluacion, usar_filtro: true, modo_overlay: true };
+    }
+
+    // Se corto internet con una serie de camara en curso: se avisa de inmediato y se espera un rato a que vuelva (Socket.IO reconecta
+    // solo y abre la sesion de nuevo). Si no vuelve, la persona no se queda mirando una cuenta congelada: sigue sin camara.
+    _conexionPerdida() {
+      if (this._cerrado || !this.sesionAbierta) return;
+      if (this.vista.alCorte) this.vista.alCorte("cortada");
+      clearTimeout(this._plazoCorte);
+      this._plazoCorte = setTimeout(() => this._camaraNoDisponible(MSG_SIN_INTERNET), this.esperaCorteMs);
+    }
+
+    _conexionVuelta() {
+      clearTimeout(this._plazoCorte);
+      this._plazoCorte = null;
+      if (this._cerrado || !this.sesionAbierta) return;
+      this._despachar({ tipo: "reiniciar_conteo" });        // el servidor cuenta desde cero en la sesion nueva
+      if (this.vista.alCorte) this.vista.alCorte("vuelta");
     }
 
     async _camaraNoDisponible(mensaje = MSG_CAMARA) {
       if (this._cerrado || this.estado.fase !== FASE.EJECUTANDO || !this._usaCamara(this.estado.paso)) return;
+      clearTimeout(this._plazoCorte);
       this.vista.error(mensaje);
+      if (this.vista.alCorte) this.vista.alCorte("");
       if (this.sesionAbierta) { this.sesionAbierta = false; this.transporte.cerrarConexion(); }
       // Si la cámara llegó a abrirse y falló después (no reproduce, se desconectó), se suelta: no debe quedar encendida sin servir.
       this.camaraLista = false;
       if (this.transporte.cerrarCamara) this.transporte.cerrarCamara();
       await this._despachar({ tipo: "camara_no_disponible" });
-      const efecto = this.serieAbierta;
-      this.token = this._pedirToken(efecto, true);
-      this.token.catch(() => this.vista.error(MSG_GUARDAR));
+      // Sin avisar si este pedido falla (p. ej. no hay internet): ya se explico por que no hay camara, y el token se vuelve a pedir
+      // al terminar la serie (ver _tokenDeLaSerie), cuando quizá ya haya red; solo si ahí también falla se dice que no se guardó.
+      this.token = this._pedirToken(this.serieAbierta, true);
+      this.token.catch(() => {});
       this.vista.render(this.vm);
     }
 
@@ -227,6 +255,18 @@
       if (this.vista.alCuadro) this.vista.alCuadro(datos);
       if (this.estado.fase === FASE.EJECUTANDO && this._usaCamara(this.estado.paso) && typeof datos.count === "number") {
         this._despachar({ tipo: "cuadro", conteo: datos.count });
+      }
+    }
+
+    // El token de una serie sin camara se pide al empezar; si fallo (sin internet, servidor ocupado) se intenta una vez mas al terminar.
+    async _tokenDeLaSerie(efecto) {
+      try {
+        return await this.token;
+      } catch (e) {
+        const paso = this._paso(efecto.paso);
+        if (paso.tipo === "tiempo") throw e;       // el servidor mide el tiempo desde que emitio el token: uno nuevo diria «aun no paso el tiempo»
+        this.token = this._pedirToken(efecto, paso.tipo === "camara");
+        return this.token;
       }
     }
 
@@ -242,7 +282,7 @@
           if (error) this.vista.error(MSG_GUARDAR);
           else logro = (respuesta && respuesta.logro) || null;
         } else {
-          const token = await this.token;
+          const token = await this._tokenDeLaSerie(efecto);
           const r = await this.fetch(this.urlPaso, {
             method: "POST", headers: { "Content-Type": "application/json", "X-CSRFToken": this.csrf }, body: JSON.stringify({ token }),
           });
@@ -275,6 +315,8 @@
 
     _cerrar() {
       this._cerrado = true;
+      clearTimeout(this._plazoCorte);
+      if (this.vista.alCorte) this.vista.alCorte("");
       if (this._ticker !== null) { this.reloj.parar(this._ticker); this._ticker = null; }
       if (this.transporte) this.transporte.cerrarTodo();
     }

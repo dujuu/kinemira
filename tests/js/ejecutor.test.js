@@ -16,7 +16,7 @@ function armar(planObjeto, opciones = {}) {
   const vista = { renders: [], errores: [], terminada: 0, detenida: 0, cuadros: [], inicios: 0, cierres: [], pausas: 0, reanudadas: 0,
                   alIniciarSerie() { this.inicios++; }, alCerrarSerie(r) { this.cierres.push(r); }, render(v) { this.renders.push(v); },
                   error(t) { this.errores.push(t); }, alTerminar() { this.terminada++; }, alDetener() { this.detenida++; },
-                  alCuadro(d) { this.cuadros.push(d); }, alPausar() { this.pausas++; }, alReanudar() { this.reanudadas++; } };
+                  alCuadro(d) { this.cuadros.push(d); }, alCorte(estado) { this.cortes.push(estado); }, cortes: [], alPausar() { this.pausas++; }, alReanudar() { this.reanudadas++; } };
   const transporte = {
     hooks: {}, socket: null, aperturas: 0, conexiones: 0, reinicios: 0, finalizaciones: 0, cierres: 0, cierresConexion: 0,
     enPausa: false, pausasEnvio: 0, reanudaciones: 0,
@@ -371,4 +371,71 @@ test("si el servidor no responde o falla el motor, avisa en simple, suelta la ca
     assert.equal(e.vm.fase, M.FASE.EJECUTANDO);
     assert.equal(e.vm.sinCamara, true);
   }
+});
+
+// ---- corte de internet a mitad de una serie con camara
+test("si se corta internet en plena serie avisa, y al volver la conexion la cuenta empieza de cero (el servidor tambien)", async () => {
+  const { e, vista, transporte } = armar(plan(camara()));
+  await e.empezar();
+  await e.comenzar();
+  await reposo();
+  transporte.hooks.onFrame({ count: 2, detectado: true });
+  assert.equal(e.vm.conteo, 2);
+  transporte.hooks.onDesconexion("transport close");
+  assert.deepEqual(vista.cortes, ["cortada"]);
+  transporte.hooks.onReconectado();
+  await reposo();
+  assert.equal(e.vm.conteo, 0);
+  assert.deepEqual(vista.cortes, ["cortada", "vuelta"]);
+  assert.equal(e.vm.fase, M.FASE.EJECUTANDO);
+  assert.equal(vista.errores.length, 0);
+});
+
+test("si internet no vuelve en el plazo, la persona sigue sin camara en vez de mirar una cuenta congelada", async () => {
+  const { e, vista, transporte } = armar(plan(camara({ series: 1 })), {});
+  e.esperaCorteMs = 10;
+  await e.empezar();
+  await e.comenzar();
+  await reposo();
+  transporte.hooks.onDesconexion("transport close");
+  await new Promise((r) => setTimeout(r, 40));
+  assert.ok(vista.errores.at(-1).startsWith("Sigue sin haber internet"), vista.errores.at(-1));
+  assert.equal(e.vm.sinCamara, true);
+  assert.equal(transporte.cierresConexion, 1);
+  assert.deepEqual(vista.cortes.at(-1), "");
+});
+
+test("un corte durante el descanso no abre una sesion fantasma: el payload es null sin serie abierta", async () => {
+  const { e, transporte, poner } = armar(plan(camara({ series: 2 })));
+  await e.empezar();
+  await e.comenzar();
+  await reposo();
+  transporte.hooks.onFrame({ count: 3 });
+  await reposo();
+  assert.equal(e.vm.fase, M.FASE.DESCANSANDO);
+  assert.equal(transporte.payloadIniciar(), null);
+  poner(60000);
+  await e.tick();
+  await reposo();
+  assert.deepEqual(transporte.payloadIniciar().token, "tok-2");                  // ya con la serie 2 abierta
+});
+
+test("la cuenta de la maquina no se reinicia fuera de un ejercicio con camara", () => {
+  const e = M.crear(plan(tiempo()));
+  const r = M.transicion(M.transicion(e, { tipo: "empezar" }, 0).estado, { tipo: "reiniciar_conteo" }, 0);
+  assert.equal(r.efectos.length, 0);
+});
+
+test("si el token de una serie sin camara fallo al empezar (sin internet), se pide de nuevo al terminar y se guarda", async () => {
+  let fallar = true;
+  const { e, vista, llamadas } = armar(plan(declarado()), {});
+  const original = e.fetch;
+  e.fetch = async (url, init) => (fallar && url.endsWith("/token") ? { ok: false, json: async () => ({}) } : original(url, init));
+  await e.empezar();
+  await e.comenzar();
+  await reposo();
+  fallar = false;                                                                // vuelve internet
+  await e.termine();
+  assert.equal(llamadas.filter((l) => l.url === "/mi/sesion/paso").length, 1);
+  assert.equal(vista.terminada, 1);
 });
