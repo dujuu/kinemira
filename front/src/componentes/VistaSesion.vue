@@ -109,8 +109,20 @@ function render(nuevo) {
   }
 }
 
-function accionEjecucion(nombre) {
-  if (performance.now() < quietoHasta) return;
+// Un doble toque (o doble clic) es casi siempre un descuido de quien tiembla o no suelta rápido el dedo: el primer toque cambia
+// la pantalla y el segundo caería sobre OTRO botón que quedó en el mismo lugar (p. ej. «Empezar» y justo debajo «Ver ejemplo», que
+// pausa el ejercicio). El navegador numera los clics seguidos en `detail`: del segundo en adelante no se toman en cuenta.
+function esRepeticion(evento) {
+  return Boolean(evento && evento.detail > 1);
+}
+
+function tocar(evento, nombre) {
+  if (esRepeticion(evento)) return;
+  emit("accion", nombre);
+}
+
+function accionEjecucion(evento, nombre) {
+  if (esRepeticion(evento) || performance.now() < quietoHasta) return;
   emit("accion", nombre);
 }
 
@@ -180,8 +192,8 @@ defineExpose({
     <video class="px-video" data-campo="video" muted autoplay playsinline :src="paso && paso.video ? paso.video : undefined"
            aria-label="Video que muestra cómo se hace el ejercicio" @ended="emit('video-terminado')"></video>
     <div class="px-acciones">
-      <button type="button" class="px-boton px-boton--secundario" data-accion="saltar-video" @click="emit('accion', 'saltar-video')"><i class="fa-solid fa-forward-step" aria-hidden="true"></i>Saltar el video</button>
-      <button type="button" class="px-boton px-boton--peligro" data-accion="detener" @click="emit('accion', 'detener')">Detener</button>
+      <button type="button" class="px-boton px-boton--secundario" data-accion="saltar-video" @click="tocar($event, 'saltar-video')"><i class="fa-solid fa-forward-step" aria-hidden="true"></i>Saltar el video</button>
+      <button type="button" class="px-boton px-boton--peligro" data-accion="detener" @click="tocar($event, 'detener')">Detener</button>
     </div>
   </section>
 
@@ -195,8 +207,8 @@ defineExpose({
       <li v-for="(texto, i) in (paso && paso.instrucciones) || []" :key="i">{{ texto }}</li>
     </ol>
     <div class="px-acciones">
-      <button type="button" class="px-boton" data-accion="empezar" @click="emit('accion', 'empezar')"><i class="fa-solid fa-play" aria-hidden="true"></i>Empezar</button>
-      <button type="button" class="px-boton px-boton--peligro" data-accion="detener" @click="emit('accion', 'detener')">Detener</button>
+      <button type="button" class="px-boton" data-accion="empezar" @click="tocar($event, 'empezar')"><i class="fa-solid fa-play" aria-hidden="true"></i>Empezar</button>
+      <button type="button" class="px-boton px-boton--peligro" data-accion="detener" @click="tocar($event, 'detener')">Detener</button>
     </div>
   </section>
 
@@ -235,8 +247,8 @@ defineExpose({
       <FiguraEjercicio v-if="pausado && hayFigura" :tipo="paso.tipo_evaluacion" :nombre="paso.nombre" />
     </div>
     <div class="px-acciones">
-      <button type="button" class="px-boton" :class="{ 'px-boton--secundario': accionSecundaria === 'ver-ejemplo' }" :data-accion="accionSecundaria" :hidden="!accionSecundaria" @click="accionEjecucion(accionSecundaria)"><i v-if="secundaria" class="fa-solid" :class="secundaria.icono" aria-hidden="true"></i>{{ secundaria ? secundaria.texto : "" }}</button>
-      <button type="button" class="px-boton px-boton--peligro" data-accion="detener" @click="accionEjecucion('detener')">Detener</button>
+      <button type="button" class="px-boton" :class="{ 'px-boton--secundario': accionSecundaria === 'ver-ejemplo' }" :data-accion="accionSecundaria" :hidden="!accionSecundaria" @click="accionEjecucion($event, accionSecundaria)"><i v-if="secundaria" class="fa-solid" :class="secundaria.icono" aria-hidden="true"></i>{{ secundaria ? secundaria.texto : "" }}</button>
+      <button type="button" class="px-boton px-boton--peligro" data-accion="detener" @click="accionEjecucion($event, 'detener')">Detener</button>
     </div>
   </section>
 
@@ -248,8 +260,8 @@ defineExpose({
     </div>
     <p class="px-grande px-centro">Sigue: <strong data-campo="nombre-descanso">{{ siguiente }}</strong></p>
     <div class="px-acciones">
-      <button type="button" class="px-boton px-boton--secundario" data-accion="mas-tiempo" :hidden="!vm.puedeExtender" @click="emit('accion', 'mas-tiempo')"><i class="fa-solid fa-plus" aria-hidden="true"></i>Más tiempo</button>
-      <button type="button" class="px-boton px-boton--peligro" data-accion="detener" @click="emit('accion', 'detener')">Detener</button>
+      <button type="button" class="px-boton px-boton--secundario" data-accion="mas-tiempo" :hidden="!vm.puedeExtender" @click="tocar($event, 'mas-tiempo')"><i class="fa-solid fa-plus" aria-hidden="true"></i>Más tiempo</button>
+      <button type="button" class="px-boton px-boton--peligro" data-accion="detener" @click="tocar($event, 'detener')">Detener</button>
     </div>
   </section>
 

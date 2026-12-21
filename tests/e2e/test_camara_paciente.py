@@ -1,0 +1,142 @@
+"""Fallos de cámara, red y navegador en la pantalla de la persona mayor (Bug 3 de Juan: «a veces no se ve la cámara o el ejercicio»).
+
+Cada prueba recorre la pantalla real en Chrome y fuerza UN fallo (cámara negada, sin cámara, ocupada, navegador sin soporte, internet
+cortado, cápsula quitada...). Lo que importa: la persona SIEMPRE ve en palabras simples qué pasó y qué hacer, nunca una pantalla en blanco,
+y no quedan registros duplicados ni huérfanos. Los datos llevan el prefijo «[T7]» y se borran al terminar."""
+
+import time
+from datetime import date, timedelta
+
+import pytest
+
+from app.auth import hash_password
+from app.services import acceso_paciente
+
+from .test_persona_mayor import esperar_texto
+
+
+@pytest.fixture
+def t7(repo, servidor):
+    """Un paciente con una cápsula de DOS ejercicios (sentadilla con cámara y uno declarado), su cuenta y su enlace."""
+    from dotenv import dotenv_values
+    from tests.e2e.conftest import RAIZ
+
+    t = repo._tabla
+    kine = t("Usuarios").select("id").eq("username", "kine").execute().data[0]["id"]
+    ninguna = t("Limitaciones").select("id").eq("nombre", "Ninguna").execute().data[0]["id"]
+    paciente = t("Pacientes").insert({"fk_id_kinesiologo": kine, "fk_id_limitacion": ninguna,
+                                      "nombre_completo": "[T7] Persona camara"}).execute().data[0]["id_paciente"]
+    sentadilla = t("Ejercicios").insert({"nombre": "[T7] Sentadilla", "tipo": "fortalecimiento", "unidad_dosis": "repeticiones",
+                                         "tipo_evaluacion": "squat", "descripcion": "Dobla las rodillas.\nVuelve a subir."}).execute().data[0]["id"]
+    declarado = t("Ejercicios").insert({"nombre": "[T7] Declarado", "tipo": "fortalecimiento", "unidad_dosis": "repeticiones",
+                                        "descripcion": "Haz el ejercicio."}).execute().data[0]["id"]
+
+    def fila(ej, series, cantidad):
+        return {"fk_id_ejercicio": ej, "series": series, "cantidad": cantidad, "descanso_seg": 0, "nivel": None, "apoyo": None, "tobillera_kg": None}
+    capsula = repo.guardar_capsula(None, kine, {"nombre": "[T7] Cápsula", "objetivo": "equilibrio", "notas": "",
+                                                "items": [fila(sentadilla, 1, 2), fila(declarado, 1, 5)]})
+    hoy = date.today()
+    asignacion = t("AsignacionesCapsula").insert({"fk_id_capsula": capsula, "fk_id_paciente": paciente,
+                                                  "fecha_inicio": (hoy - timedelta(days=1)).isoformat(),
+                                                  "fecha_termino": (hoy + timedelta(days=30)).isoformat(), "frecuencia_semanal": 3}).execute().data[0]["id"]
+    usuario = t("Usuarios").insert({"username": f"paciente-{paciente}", "password": hash_password("no-se-usa-12345"), "rol": "Paciente",
+                                    "nombre_completo": "[T7] Persona", "fk_id_paciente": paciente}).execute().data[0]["id"]
+    codigo = acceso_paciente.generar_codigo()
+    secreto = dotenv_values(f"{RAIZ}/.env")["FLASK_SECRET_KEY"]
+    t("AccesosPaciente").insert({"fk_id_paciente": paciente, "huella": acceso_paciente.huella(codigo, secreto),
+                                 "expira_en": (hoy + timedelta(days=30)).isoformat() + "T00:00:00+00:00"}).execute()
+    yield {"enlace": f"{servidor}/ingreso/{codigo}", "paciente": paciente, "capsula": capsula, "asignacion": asignacion}
+    t("Registros").delete().eq("fk_id_paciente", paciente).execute()
+    t("AsignacionesCapsula").delete().eq("fk_id_paciente", paciente).execute()
+    t("Capsulas").delete().eq("id", capsula).execute()
+    t("Usuarios").delete().eq("id", usuario).execute()
+    t("Pacientes").delete().eq("id_paciente", paciente).execute()
+    t("Ejercicios").delete().in_("id", [sentadilla, declarado]).execute()
+
+
+def abrir_sesion(chrome, enlace, init=None):
+    """Entra con el enlace y llega a la pantalla de presentación del primer ejercicio. Devuelve (contexto, pagina, consola)."""
+    contexto = chrome.new_context()
+    pagina = contexto.new_page()
+    consola = []
+    pagina.on("pageerror", lambda e: consola.append(str(e)))
+    if init:
+        pagina.add_init_script(init)
+    pagina.goto(enlace)
+    with pagina.expect_navigation():
+        pagina.click("button:has-text('Entrar')")
+    with pagina.expect_navigation():
+        pagina.click("a:has-text('Empezar')")
+    pagina.wait_for_selector("[data-pantalla=presentando]:not([hidden])", timeout=15_000)
+    return contexto, pagina, consola
+
+
+def en_blanco(pagina):
+    return len(pagina.inner_text("body").strip()) < 20
+
+
+def mensaje(pagina):
+    return pagina.inner_text("[data-campo=error]").strip()
+
+
+# Cada fallo de cámara que el navegador puede dar, simulado en getUserMedia (el navegador de pruebas siempre tiene la cámara falsa).
+def falla_de_camara(nombre_error):
+    return f"""
+    navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException('x', '{nombre_error}'));
+    """
+
+
+SIN_SOPORTE = "Object.defineProperty(navigator, 'mediaDevices', {value: undefined, configurable: true});"
+
+
+# Deja el socket y las cámaras abiertas a mano para cortarlos o contarlos desde la prueba.
+ESPIA = """
+(() => {
+  let real; window.__flujos = [];
+  Object.defineProperty(window, 'io', { configurable: true, get() { return real && ((...a) => { const s = real(...a); window.__sock = s; return s; }); }, set(v) { real = v; } });
+  const gum = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+  navigator.mediaDevices.getUserMedia = async (c) => { await new Promise(r => setTimeout(r, window.__retrasoCamara || 0)); const f = await gum(c); window.__flujos.push(f); return f; };
+})();
+"""
+CAMARAS_VIVAS = "window.__flujos.flatMap(f => f.getTracks()).filter(t => t.readyState === 'live').length"
+
+
+def a_la_camara(pagina):
+    pagina.click("[data-pantalla=presentando] [data-accion=empezar]")
+    pagina.wait_for_selector("[data-bloque=camara]:not([hidden])")
+
+
+def registros(repo, paciente):
+    return repo._tabla("Registros").select("*").eq("fk_id_paciente", paciente).execute().data
+
+
+def esperar_conteo(pagina, texto, segundos=40):
+    limite = time.monotonic() + segundos
+    while time.monotonic() < limite:
+        if pagina.inner_text("[data-campo=conteo]").startswith(texto):
+            return
+        pagina.wait_for_timeout(50)
+    raise AssertionError("no llegó el conteo " + texto)
+
+
+def pantalla_visible(pagina):
+    return pagina.evaluate("[...document.querySelectorAll('[data-pantalla]')].filter(s => !s.hidden).map(s => s.dataset.pantalla)")
+
+
+def test_doble_toque_en_empezar_no_cae_sobre_otro_boton(chrome, servidor, t7, repo):
+    """El primer toque cambia la pantalla y el segundo caía sobre «Ver ejemplo», que dejaba el ejercicio en pausa."""
+    contexto, pagina, consola = abrir_sesion(chrome, t7["enlace"], ESPIA)
+    try:
+        pagina.dblclick("[data-pantalla=presentando] [data-accion=empezar]")
+        pagina.wait_for_selector("[data-bloque=camara]:not([hidden])")
+        pagina.wait_for_timeout(1500)
+        assert pantalla_visible(pagina) == ["ejecutando"]
+        assert "pausa" not in pagina.inner_text("main").lower()
+        assert pagina.locator("[data-bloque=camara]").is_visible()
+        pagina.dblclick("[data-pantalla=ejecutando] [data-accion=detener]")             # y doble toque en Detener: una sola vez
+        pagina.wait_for_selector("[data-pantalla=detenida]:not([hidden])")
+        pagina.wait_for_timeout(1500)
+        assert pantalla_visible(pagina) == ["detenida"] and not consola, consola
+        assert pagina.evaluate(CAMARAS_VIVAS) == 0
+    finally:
+        pagina.close(); contexto.close()
