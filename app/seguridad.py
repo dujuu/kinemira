@@ -6,8 +6,9 @@ Permissions-Policy) y Flask-Limiter; aqui solo se declara la politica.
 
 from datetime import timedelta
 
-from flask import request
+from flask import Request, request
 from flask_login import current_user
+from werkzeug.datastructures import ImmutableMultiDict
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 from app.extensions import limiter, login_manager, talisman
@@ -37,11 +38,23 @@ CSP = {
 PERMISSIONS_POLICY = {"camera": "(self)", "microphone": "()", "geolocation": "()", "payment": "()"}
 
 
+class SolicitudSinNulos(Request):
+    """Quita el caracter NUL (\\x00) de los textos de un formulario. Postgres no puede guardarlo («cannot contain NUL») y cualquier campo
+    de texto que lo recibia respondia 500; nadie lo escribe a proposito (viene de pegar basura de otro programa), asi que se descarta."""
+
+    def _load_form_data(self):
+        super()._load_form_data()
+        form = self.__dict__.get("form")
+        if form and any("\x00" in v for v in form.values()):
+            self.__dict__["form"] = ImmutableMultiDict([(k, v.replace("\x00", "")) for k, v in form.items(multi=True)])
+
+
 def _es_estatico():
     return request.endpoint == "static"
 
 
 def configurar_seguridad(app, s: Settings):
+    app.request_class = SolicitudSinNulos
     app.config.update(
         SESSION_COOKIE_HTTPONLY=True,
         REMEMBER_COOKIE_DURATION=timedelta(days=30),   # la persona mayor no vuelve a escribir su codigo cada dia

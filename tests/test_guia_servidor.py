@@ -143,6 +143,8 @@ def test_la_sesion_supervisada_cambia_la_voz_en_vivo_por_json(login_as, mundo):
     assert c.post("/paciente/1/voz", json={"activa": False}).get_json() == {"activa": False}
     assert mundo.rows("Pacientes")[0]["guia_por_voz"] is False
     assert c.post("/paciente/1/voz", json={"activa": "no"}).status_code == 400
+    for cuerpo in ([1, 2], 5, "x", [[[]]]):          # un JSON que no es un objeto: 400, no 500
+        assert c.post("/paciente/1/voz", json=cuerpo).status_code == 400, cuerpo
 
 
 def test_un_kinesiologo_no_cambia_la_voz_de_un_paciente_ajeno_ni_la_persona_mayor_la_suya(login_as, mundo):

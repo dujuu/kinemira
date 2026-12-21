@@ -7,6 +7,12 @@ let mapa = {};
 
 export function fijarRutas(nuevo) { mapa = nuevo || {}; }
 
+/* ¿El rol de quien mira esta pantalla puede usar ese endpoint? (el servidor solo entrega las rutas de su rol; sin esto el enlace sería «#»). */
+export function hayRuta(endpoint) { return Boolean(mapa[endpoint] && mapa[endpoint].length); }
+
+/* Inicio del rol actual (kinesiólogo o administrador). */
+export function urlInicio() { return urlFor(hayRuta("kine.inicio") ? "kine.inicio" : "admin.inicio"); }
+
 export function urlFor(endpoint, parametros = {}) {
   const reglas = (mapa[endpoint] || []).filter((r) => r.args.every((a) => parametros[a] !== undefined && parametros[a] !== null));
   if (!reglas.length) return "#";

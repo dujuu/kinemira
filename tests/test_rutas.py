@@ -147,3 +147,32 @@ def test_navbar_enlaza_perfil_y_cierre_de_sesion_a_rutas_reales(login_as, usuari
     assert f'href="{perfil}"' in html
     assert f'action="{salir}"' in html
     assert 'href="#"' not in html
+
+
+def test_un_id_enorme_en_la_direccion_es_404_y_no_500(app, login_as):
+    """/paciente/99999999999999999999 desbordaba el bigint de Postgres y daba 500: ningun <int:...> pasa de 2**63-1."""
+    c = login_as("kinea")
+    for ruta in ("/paciente/99999999999999999999", "/paciente/9223372036854775808", "/capsulas/99999999999999999999/editar",
+                 "/sesion/99999999999999999999/editar", "/rutina/99999999999999999999/editar"):
+        assert c.get(ruta).status_code == 404, ruta
+    assert c.post("/paciente/99999999999999999999/eliminar").status_code in (404, 400)
+    assert c.get("/paciente/9223372036854775807").status_code == 404      # el limite exacto sigue siendo un id valido que no existe
+
+
+def test_ninguna_ruta_acepta_un_entero_mayor_que_el_bigint(app):
+    """Con la base falsa un id enorme tambien da 404, asi que se comprueba el enrutador: ni una regla con <int:...> lo recibe."""
+    from werkzeug.exceptions import NotFound
+    enrutador = app.url_map.bind("localhost")
+    con_entero = [r for r in app.url_map.iter_rules() if any(a for a in r.arguments) and "<int" in r.rule]
+    assert con_entero
+    for regla in con_entero:
+        ruta = regla.rule
+        for a in regla.arguments:
+            ruta = re.sub(r"<[^>]*:%s>" % a, "99999999999999999999" if a == "id_paciente" or True else "1", ruta)
+        try:
+            enrutador.match(ruta, method="GET" if "GET" in regla.methods else "POST")
+        except NotFound:
+            continue
+        except Exception:
+            continue       # 405 u otra regla que no admite el metodo: lo que importa es que no case con el entero enorme
+        raise AssertionError(f"{regla.rule} acepta un entero fuera del bigint")
