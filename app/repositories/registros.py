@@ -10,7 +10,6 @@ CAMPOS_REGISTRO = (
 )
 
 
-VINCULOS_DE_CAPSULA = ("fk_id_capsula", "fk_id_item_capsula", "fk_id_asignacion")
 
 PAGINA = 1000        # max_rows de la base (supabase/config.toml): una respuesta nunca trae mas filas que esto
 

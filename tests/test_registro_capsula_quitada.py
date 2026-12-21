@@ -32,9 +32,23 @@ class _Tabla:
     def insert(self, datos): return _Consulta(self, "insert", datos)
 
 
+class _Existentes:
+    """``select`` de una tabla de apoyo: devuelve la fila si el vinculo existe y nada si ya no (lo que mira ``_guardar_sin_vinculos_rotos``)."""
+    def __init__(self, existe): self.existe = existe
+    def select(self, *a, **k): return self
+    def eq(self, *a, **k): return self
+    def limit(self, *a, **k): return self
+    def execute(self): return type("R", (), {"data": [{"id": 1}] if self.existe else []})()
+
+
 class _Repo(RegistrosMixin):
     def __init__(self, tabla): self.tabla = tabla
-    def _tabla(self, nombre): return self.tabla
+    def _tabla(self, nombre):
+        if nombre == "CapsulaEjercicios":
+            return _Existentes("fk_id_item_capsula" not in self.tabla.rotas)
+        return self.tabla
+    def get_asignacion(self, id_asignacion): return None if "fk_id_asignacion" in self.tabla.rotas else {"id": id_asignacion}
+    def get_capsula(self, id_capsula): return None if "fk_id_capsula" in self.tabla.rotas else {"id": id_capsula}
 
 
 DATOS = {"fk_id_paciente": 1, "fk_id_ejercicio": 2, "sesion_camara": "uuid-1", "iniciado_en": "2026-01-01T00:00:00+00:00",
@@ -43,16 +57,14 @@ DATOS = {"fk_id_paciente": 1, "fk_id_ejercicio": 2, "sesion_camara": "uuid-1", "
 
 
 @pytest.mark.parametrize("rota", ["fk_id_asignacion", "fk_id_capsula", "fk_id_item_capsula"])
-def test_si_la_asignacion_ya_no_existe_se_guarda_igual_sin_esos_vinculos(rota):
+def test_si_el_vinculo_ya_no_existe_se_guarda_igual_soltando_solo_ese_vinculo(rota):
     tabla = _Tabla(rotas=(rota,))
     fila, creado = _Repo(tabla).guardar_registro_de_camara(dict(DATOS))
     assert creado is True and fila["repeticiones"] == 5
+    assert len(tabla.intentos) == 2
     ultimo = tabla.intentos[-1]
-    assert ultimo["fk_id_asignacion"] is None
-    if rota == "fk_id_asignacion":                                                    # solo se suelta lo que sobraba
-        assert len(tabla.intentos) == 2 and ultimo["fk_id_capsula"] == 7 and ultimo["fk_id_item_capsula"] == 8
-    else:
-        assert ultimo["fk_id_capsula"] is None and ultimo["fk_id_item_capsula"] is None
+    for vinculo in ("fk_id_asignacion", "fk_id_capsula", "fk_id_item_capsula"):
+        assert (ultimo[vinculo] is None) == (vinculo == rota), vinculo                  # solo se suelta lo que se rompio
     assert ultimo["fk_id_paciente"] == 1 and ultimo["fk_id_ejercicio"] == 2           # lo demás queda intacto
 
 
@@ -60,7 +72,7 @@ def test_un_error_de_llave_ajena_que_no_es_de_la_capsula_no_se_traga():
     tabla = _Tabla(rotas=("fk_id_paciente",))                                         # p. ej. la persona fue eliminada
     with pytest.raises(Exception, match="foreign key"):
         _Repo(tabla).guardar_registro_de_camara(dict(DATOS))
-    assert len(tabla.intentos) == 3                                                   # sin asignación, sin todos los vínculos y se rinde
+    assert len(tabla.intentos) == 1                                                   # los vinculos de la capsula existen: no se disimula nada
 
 
 def test_sin_vinculos_de_capsula_un_error_de_llave_ajena_sigue_siendo_error():
