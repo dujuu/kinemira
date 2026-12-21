@@ -305,8 +305,8 @@ def test_el_paso_rechaza_un_token_de_camara_uno_ajeno_y_basura_con_mensajes_simp
 
 
 def test_la_persona_mayor_no_puede_pedir_tokens_de_otra_cuenta_ni_otros_roles_usar_sus_rutas(login_as, mundo):
-    assert login_as("kinea").post("/mi/sesion/token", json={"indice": 0, "serie": 1}).status_code == 302   # sin sesion en la zona del paciente
-    assert login_as("kinea").post("/mi/sesion/paso", json={"token": "x"}).status_code == 302
+    assert login_as("kinea").post("/mi/sesion/token", json={"indice": 0, "serie": 1}).status_code == 401   # sin sesion en la zona del paciente: 401 con JSON (antes 302 a una pagina HTML que la pantalla del ejercicio no entiende)
+    assert login_as("kinea").post("/mi/sesion/paso", json={"token": "x"}).status_code == 401
 
 
 def test_el_token_pide_csrf_y_sin_el_responde_400(app_csrf, client_csrf, fake_db):
@@ -377,3 +377,20 @@ def test_sin_capsula_vigente_la_supervisada_vuelve_al_programa_con_un_aviso(logi
 
 def test_el_programa_ofrece_abrir_la_sesion_supervisada(login_as, mundo):
     assert "/paciente/1/supervisada" in login_as("kinea").get("/paciente/1?pestana=programa").get_data(as_text=True)
+
+
+def test_si_quitan_la_capsula_a_mitad_de_una_serie_no_se_guarda_algo_que_ya_no_existe_y_se_le_explica(login_as, mundo):
+    c = login_as("paciente")
+    token = c.post("/mi/sesion/token", json={"indice": 2, "serie": 1}).get_json()["token"]
+    mundo.rows("AsignacionesCapsula").clear()                       # el kinesiologo quito la capsula mientras hacia el ejercicio
+    r = c.post("/mi/sesion/paso", json={"token": token})
+    assert r.status_code == 409 and "Vuelve al inicio" in r.get_json()["mensaje"]
+    assert not [x for x in mundo.rows("Registros") if x.get("fk_id_asignacion") == 5]
+    assert c.get("/mi").status_code == 200                           # y el inicio le dice que hoy no tiene ejercicios
+
+
+def test_si_cambian_el_ejercicio_del_plan_a_mitad_de_una_serie_tampoco_se_guarda(login_as, mundo):
+    c = login_as("paciente")
+    token = c.post("/mi/sesion/token", json={"indice": 2, "serie": 1}).get_json()["token"]
+    mundo.rows("CapsulaEjercicios")[:] = [i for i in mundo.rows("CapsulaEjercicios") if i["id"] != 33]
+    assert c.post("/mi/sesion/paso", json={"token": token}).status_code == 409

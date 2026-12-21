@@ -8,7 +8,7 @@ import logging
 from datetime import datetime, timezone
 
 from flask import Blueprint, current_app, redirect, request, session, url_for
-from flask_login import current_user, login_user
+from flask_login import current_user, login_user, logout_user
 
 from app.auditoria import marcar_paciente
 from app.constants import ROL_PACIENTE
@@ -24,6 +24,10 @@ bp = Blueprint("ingreso", __name__)
 
 MSG_CODIGO = "No reconocemos ese código. Revisa que esté bien escrito o pídele uno nuevo a tu kinesiólogo."
 MSG_TECNICO = "No pudimos entrar en este momento. Intenta de nuevo en un rato."
+
+
+def _esta_dentro():
+    return current_user.is_authenticated and getattr(current_user, "rol", None) == ROL_PACIENTE
 
 
 def _limite():
@@ -61,6 +65,8 @@ def _entrar(codigo_escrito, plantilla_error, **contexto_error):
     if resuelto is None:
         return _pagina(plantilla_error, 401, error=MSG_CODIGO, **contexto_error)
     fila, paciente, usuario = resuelto
+    if _esta_dentro() and str(current_user.get_id()) != str(usuario["id"]):
+        logout_user()      # otra persona usa este navegador: se cierra la sesion anterior ANTES de abrir la nueva, nunca se mezclan
     login_user(usuario_desde_fila(usuario))
     # Sesion «permanente» (30 dias, en la cookie propia de la zona del paciente, app/zonas.py): Flask-Login en modo
     # estricto cierra la sesion si cambian la IP o el navegador, y la IP de una casa cambia. La cuenta de la persona
@@ -79,9 +85,9 @@ def _entrar(codigo_escrito, plantilla_error, **contexto_error):
 @bp.route("/ingreso", methods=["GET", "POST"])
 @limiter.limit(_limite, methods=["POST"])
 def formulario():
-    if current_user.is_authenticated and getattr(current_user, "rol", None) == ROL_PACIENTE:
-        return redirect(url_for("mi.inicio"))
     if request.method == "GET":
+        if _esta_dentro():
+            return redirect(url_for("mi.inicio"))
         return _pagina("IngresoPaciente", error=None, escrito="")
     escrito = (request.form.get("codigo") or "")[:40]
     return _entrar(escrito, "IngresoPaciente", escrito=escrito)
@@ -92,8 +98,6 @@ def formulario():
 def enlace(codigo):
     """El enlace personal: muestra un saludo con UN boton y recien al pulsarlo se inicia la sesion (abrir un enlace,
     p. ej. una vista previa de mensajeria, no inicia sesion por si solo)."""
-    if current_user.is_authenticated and getattr(current_user, "rol", None) == ROL_PACIENTE:
-        return redirect(url_for("mi.inicio"))
     if request.method == "POST":
         return _entrar(codigo, "IngresoPaciente", escrito="")
     try:
@@ -103,6 +107,9 @@ def enlace(codigo):
         return _pagina("IngresoPaciente", 500, error=MSG_TECNICO, escrito="")
     if resuelto is None:
         return _pagina("IngresoPaciente", 401, error=MSG_CODIGO, escrito="")
-    _, paciente, _ = resuelto
+    _, paciente, usuario = resuelto
+    if _esta_dentro() and str(current_user.get_id()) == str(usuario["id"]):
+        return redirect(url_for("mi.inicio"))      # ya esta dentro con este mismo enlace
+    # Si dentro hay OTRA persona, se le muestra el saludo de quien trae el enlace: no se entra a ciegas a la sesion ajena.
     primer_nombre = (paciente.get("nombre_completo") or "").split(" ")[0]
     return _pagina("ConfirmarIngreso", nombre=primer_nombre, codigo=codigo)

@@ -41,9 +41,17 @@ def create_app() -> Flask:
     def _sin_sesion():
         """Quien no tiene sesión va a entrar. La persona mayor (/mi) entra con su código, no con el usuario y la clave del personal:
         si vuelve «atrás» después de salir, debe verse la pantalla de su código y no un formulario que no es para ella."""
-        from flask import flash, redirect, request, url_for
+        from flask import flash, jsonify, redirect, request, url_for
         from flask_login.utils import login_url
         if request.blueprint == "mi":
+            texto = ("Tu sesión terminó. Escribe tu código para volver a entrar. "
+                     "Si ya no te sirve, pídele uno nuevo a tu kinesiólogo.")
+            if request.path == "/mi/salir":
+                return redirect(url_for("ingreso.formulario"))      # ya salio: no hay nada que explicar
+            if request.method != "GET":
+                # Las pantallas del ejercicio piden sus datos por JSON: una redireccion a una pagina HTML las confundiria.
+                return jsonify({"mensaje": texto, "ingreso": url_for("ingreso.formulario")}), 401
+            flash(texto, "info")
             return redirect(url_for("ingreso.formulario"))
         flash(login_manager.login_message, login_manager.login_message_category)
         return redirect(login_url(login_manager.login_view, next_url=request.url))
