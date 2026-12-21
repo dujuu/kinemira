@@ -85,3 +85,12 @@ class RutinasMixin:
     def contar_rutinas_con_ejercicio(self, id_ejercicio):
         filas = _filas(self._tabla("RutinaEjercicios").select("fk_id_rutina").eq("fk_id_ejercicio", id_ejercicio).execute())
         return len({f["fk_id_rutina"] for f in filas})
+
+    def contar_capsulas_con_ejercicio(self, id_ejercicio):
+        """Cuantas capsulas (de cualquier kinesiologo) incluyen el ejercicio: ``CapsulaEjercicios`` lo protege con ``on delete restrict``."""
+        filas = _filas(self._tabla("CapsulaEjercicios").select("fk_id_capsula").eq("fk_id_ejercicio", id_ejercicio).execute())
+        return len({f["fk_id_capsula"] for f in filas})
+
+    def contar_grabaciones_con_ejercicio(self, id_ejercicio):
+        """Grabaciones vigentes del ejercicio: ``Grabaciones`` tambien lo protege con ``on delete restrict``."""
+        return len(_filas(self._tabla("Grabaciones").select("id").eq("fk_id_ejercicio", id_ejercicio).execute()))
