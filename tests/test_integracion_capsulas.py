@@ -102,6 +102,18 @@ def test_editar_reemplaza_la_secuencia_completa(escenario):
     assert len(f) == 1 and f[0]["cantidad"] == 30 and api("GET", f"Capsulas?id=eq.{id_}").json()[0]["nombre"] == "Nueva CAPSULA"
 
 
+def test_editar_conserva_el_id_de_los_ejercicios_que_siguen(escenario):
+    """Migracion 20261221110000: editar no debe cambiar el id de los ejercicios (los resultados apuntan a ellos)."""
+    id_ = guardar(escenario, [item(escenario), item(escenario, "una_pierna"), item(escenario)]).json()
+    antes = {(x["fk_id_ejercicio"], x["orden"]): x["id"] for x in filas(id_)}
+    assert guardar(escenario, [item(escenario, "una_pierna", cantidad=20), item(escenario), item(escenario), item(escenario, "una_pierna")],
+                   id_=id_).status_code == 200
+    f = filas(id_)
+    assert [x["fk_id_ejercicio"] for x in f] == [escenario["una_pierna"], escenario["sentarse"], escenario["sentarse"], escenario["una_pierna"]]
+    assert [x["id"] for x in f][:3] == [antes[(escenario["una_pierna"], 20)], antes[(escenario["sentarse"], 10)], antes[(escenario["sentarse"], 30)]]
+    assert f[0]["cantidad"] == 20
+
+
 @pytest.mark.parametrize("items, codigo", [([], "22023"), (None, "22023")])
 def test_una_capsula_sin_ejercicios_se_rechaza(escenario, items, codigo):
     r = guardar(escenario, items)
