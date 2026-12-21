@@ -42,7 +42,7 @@ const nombreCapsula = (a) => (a.Capsulas ? a.Capsulas.nombre : "Cápsula elimina
         </p>
         <div class="gt-actions-row">
           <FormularioPost :action="urlFor('programa.generar_acceso', { id_paciente: idP })" class="d-inline">
-            <button type="submit" class="btn btn-primary">{{ acceso.estado !== "sin_acceso" ? "Generar un código nuevo" : "Generar acceso" }}</button>
+            <button type="submit" class="btn btn-primary" data-loading-text="Generando...">{{ acceso.estado !== "sin_acceso" ? "Generar un código nuevo" : "Generar acceso" }}</button>
           </FormularioPost>
           <button v-if="acceso.estado === 'activo'" type="button" class="btn btn-outline-danger" data-confirm-target="#confirmar-revocar-acceso"
                   :data-confirm-action="urlFor('programa.revocar_acceso', { id_paciente: idP })">Dejar sin efecto</button>

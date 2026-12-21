@@ -1,13 +1,15 @@
 """Usuario en sesion (Flask-Login) y su carga desde la base de datos."""
 
 import logging
+from datetime import datetime, timezone
 
-from flask import has_request_context
+from flask import has_request_context, session
 from flask_login import UserMixin
 
 from app.constants import ROLES  # noqa: F401  (se reexporta por compatibilidad)
 from app.extensions import login_manager
 from app.repositories import get_repo
+from app.services import acceso_paciente
 from app.zonas import rol_permitido_en_la_zona
 
 log = logging.getLogger(__name__)
@@ -31,7 +33,25 @@ def load_user(id):
         return None        # una cookie del otro tipo de cuenta (p. ej. un «remember» antiguo) no inicia sesion en esta zona
     if fila.get("rol") == "Paciente" and _paciente_dado_de_baja(fila.get("fk_id_paciente")):
         return None        # dar de baja la ficha cierra tambien la cuenta de la persona mayor
+    if fila.get("rol") == "Paciente" and has_request_context() and not _acceso_sigue_vigente(fila.get("fk_id_paciente")):
+        return None        # revocar, regenerar o dejar caducar el codigo cierra tambien la sesion abierta con el
     return usuario_desde_fila(fila)
+
+
+def _acceso_sigue_vigente(id_paciente):
+    """La sesion de la persona mayor vale mientras el codigo con el que entro (``acceso_id``, guardado al ingresar) siga
+    vigente: sin revocar, sin caducar y de su misma ficha. Una cookie anterior a este control no trae ``acceso_id``: la
+    persona vuelve a escribir su codigo (una vez)."""
+    id_acceso = session.get("acceso_id")
+    if id_acceso is None:
+        return False
+    try:
+        fila = get_repo().como_servicio().get_acceso(id_acceso)
+    except Exception:
+        log.exception("No se pudo revisar el acceso %s de la sesion", id_acceso)
+        return False
+    return (fila is not None and fila.get("fk_id_paciente") == id_paciente
+            and acceso_paciente.esta_vigente(fila, datetime.now(timezone.utc)))
 
 
 def _paciente_dado_de_baja(id_paciente):
