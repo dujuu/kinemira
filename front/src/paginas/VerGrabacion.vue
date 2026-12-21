@@ -4,13 +4,15 @@
   muestra: el id para armar las direcciones y los textos ya resueltos.
 -->
 <script setup>
-import { computed } from "vue";
+import { computed, ref } from "vue";
 import EncabezadoPagina from "../componentes/EncabezadoPagina.vue";
 import { fechaHora } from "../lib/formato.js";
 import { urlFor } from "../lib/rutas.js";
 
 const props = defineProps({ grabacion: { type: Object, required: true } });
 const urlHistorial = computed(() => urlFor("pacientes.ficha", { id_paciente: props.grabacion.id_paciente, pestana: "historial" }));
+// Si el archivo ya no esta (vencio mientras la pagina estaba abierta, o se perdio del almacen) el reproductor quedaba negro y mudo.
+const fallo = ref(false);
 const urlFicha = computed(() => urlFor("pacientes.ficha", { id_paciente: props.grabacion.id_paciente }));
 </script>
 
@@ -21,10 +23,16 @@ const urlFicha = computed(() => urlFor("pacientes.ficha", { id_paciente: props.g
                                { etiqueta: grabacion.paciente, url: urlFicha }, { etiqueta: 'Historial', url: urlHistorial }, { etiqueta: 'Video' }]" />
     <section class="gt-card" aria-labelledby="titulo-reproductor">
       <h2 class="visually-hidden" id="titulo-reproductor">Reproductor del video</h2>
-      <video class="gt-video" controls playsinline preload="metadata" :src="urlFor('grabaciones.archivo', { id_grabacion: grabacion.id })"
+      <video class="gt-video" controls playsinline preload="metadata" @error="fallo = true" :src="urlFor('grabaciones.archivo', { id_grabacion: grabacion.id })"
              :aria-label="`Video del ejercicio ${grabacion.ejercicio} de ${grabacion.paciente}, sin sonido`">
         Tu navegador no puede mostrar este video. Puedes descargarlo con el botón de abajo.
       </video>
+
+      <div v-if="fallo" class="alert gt-alert gt-alert--danger mb-4" role="alert">
+        <i class="fa-solid fa-circle-exclamation gt-alert__icon" aria-hidden="true"></i>
+        <div class="gt-alert__body"><strong class="gt-alert__title">No pudimos reproducir este video</strong>
+          Puede que ya se haya eliminado o que no esté disponible por ahora. Vuelve al historial y revisa si sigue en la lista; si no, ya no se puede recuperar.</div>
+      </div>
 
       <div class="alert gt-alert gt-alert--info mb-4" role="note">
         <i class="fa-solid fa-hourglass-half gt-alert__icon" aria-hidden="true"></i>

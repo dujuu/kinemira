@@ -121,3 +121,62 @@ def test_series_de_un_solo_punto_y_valores_raros(kine_a, fake_db):
     for ruta in ("/panel", "/panel/datos.xlsx", "/paciente/1/datos.xlsx", "/paciente/1/reporte.pdf", "/paciente/1?pestana=evolucion",
                  "/paciente/1?pestana=sesiones"):
         assert kine_a.get(ruta).status_code == 200, ruta
+
+
+# ------------------------------------------------------------------------------------------------ grabaciones
+from datetime import timedelta  # noqa: E402
+
+from tests.test_ver_grabaciones import WEBM, _ahora, _sembrar  # noqa: E402
+
+RANGES = ["bytes=0-", "bytes=-5", "bytes=5-2", "bytes=99999-", "bytes=0-0,5-9", "bytes=abc", "bytes=", "items=0-5", "bytes=-0", "bytes=0-99999999999999999999",
+          "bytes=-99999", "\x00", "bytes=1-2-3"]
+
+
+@pytest.mark.parametrize("rango", RANGES)
+def test_range_raros_no_500(kine_a, fake_db, almacen_fake, rango):
+    _sembrar(fake_db, almacen_fake)
+    for ruta in ("/grabaciones/1/archivo", "/grabaciones/1/descargar"):
+        r = kine_a.get(ruta, headers={"Range": rango})
+        assert r.status_code in (200, 206, 416), (rango, r.status_code)
+
+
+def test_grabaciones_vencida_ajena_inexistente_sin_archivo(kine_a, kine_b, fake_db, almacen_fake):
+    _sembrar(fake_db, almacen_fake, id=1)
+    _sembrar(fake_db, almacen_fake, id=2, sesion="0b9d4f6a-1e2c-4a3b-8c7d-5e6f7a8b9c0d", creado=_ahora() - timedelta(days=30))
+    _sembrar(fake_db, almacen_fake, id=3, sesion="7a1e5c30-9d44-4b0c-8e2f-1c3d5e7f9a02", con_archivo=False)
+    _sembrar(fake_db, almacen_fake, id=4, paciente=3, sesion="11111111-1e2c-4a3b-8c7d-5e6f7a8b9c0d")
+    for suf in ("", "/archivo", "/descargar"):
+        assert kine_a.get(f"/grabaciones/2{suf}").status_code == 410
+        assert kine_a.get(f"/grabaciones/4{suf}").status_code == 404
+        assert kine_a.get(f"/grabaciones/777{suf}").status_code == 404
+        assert kine_b.get(f"/grabaciones/1{suf}").status_code == 404
+    assert kine_a.get("/grabaciones/3/archivo").status_code == 410
+    assert kine_a.get("/grabaciones/3").status_code in (200, 410)
+    # mime raro en la fila
+    fake_db.rows("Grabaciones")[0]["mime"] = "text/html"
+    assert kine_a.get("/grabaciones/1/archivo").status_code == 404
+
+
+def test_pagina_de_video_con_datos_faltantes(kine_a, fake_db, almacen_fake):
+    f = _sembrar(fake_db, almacen_fake)
+    f["duracion"] = None
+    f["creado_en"] = None
+    f["fk_id_ejercicio"] = 99999
+    r = kine_a.get("/grabaciones/1")
+    assert r.status_code < 500
+
+
+def test_purga_mezclada(fake_db, almacen_fake):
+    from app.repositories import Repositorio
+    from app.services import grabaciones
+    ahora = _ahora()
+    _sembrar(fake_db, almacen_fake, id=1)                                                        # vigente
+    _sembrar(fake_db, almacen_fake, id=2, sesion="0b9d4f6a-1e2c-4a3b-8c7d-5e6f7a8b9c0d", creado=ahora - timedelta(days=30))   # vencida
+    _sembrar(fake_db, almacen_fake, id=3, sesion="7a1e5c30-9d44-4b0c-8e2f-1c3d5e7f9a02", creado=ahora - timedelta(days=30), con_archivo=False)  # sin archivo
+    _sembrar(fake_db, almacen_fake, id=4, paciente=3, sesion="11111111-1e2c-4a3b-8c7d-5e6f7a8b9c0d", creado=ahora - timedelta(days=15))
+    repo = Repositorio(fake_db)
+    assert grabaciones.purgar(repo, almacen_fake, ahora, simular=True) == (3, 0)
+    assert grabaciones.purgar(repo, almacen_fake, ahora) == (3, 0)
+    assert [f["id"] for f in fake_db.rows("Grabaciones")] == [1]
+    assert len(almacen_fake.archivos) == 1
+    assert grabaciones.purgar(repo, almacen_fake, ahora) == (0, 0)           # repetirla no daña
