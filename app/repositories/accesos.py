@@ -22,6 +22,13 @@ class AccesosMixin:
     def get_acceso_por_huella(self, huella):
         return _primera(self._tabla("AccesosPaciente").select("*").eq("huella", huella).limit(1).execute())
 
+    def get_acceso(self, id_acceso):
+        try:
+            id_acceso = int(id_acceso)
+        except (TypeError, ValueError):
+            return None
+        return _primera(self._tabla("AccesosPaciente").select("*").eq("id", id_acceso).limit(1).execute())
+
     def get_acceso_activo_de(self, id_paciente):
         """El codigo vigente (sin revocar) del paciente, aunque haya caducado; None si no tiene."""
         return _primera(self._tabla("AccesosPaciente").select("*").eq("fk_id_paciente", id_paciente)
