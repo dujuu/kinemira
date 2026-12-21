@@ -218,3 +218,11 @@ def test_una_categoria_invalida_se_ignora_y_sin_resultados_hay_mensaje(admin, bi
 def test_el_kinesiologo_tambien_filtra_la_biblioteca_al_armar_una_rutina(kine_a, biblioteca):
     t = texto(kine_a.get("/seleccionar_ejercicio/1?categoria=equilibrio"))
     assert "Pararse sobre una pierna" in t and "Elevación de talón" not in t
+
+
+def test_un_caracter_nul_en_el_formulario_no_rompe_el_guardado(admin, fake_db):
+    """Postgres no guarda NUL en un texto: se descarta en vez de dar un 500."""
+    r = admin.post("/listar_ejercicios", data={**EJERCICIO, "nombre": "[T4] a\x00b", "descripcion": "x\x00y"})
+    assert r.status_code == 302
+    nuevo = fake_db.rows("Ejercicios")[-1]
+    assert nuevo["nombre"] == "[T4] ab" and nuevo["descripcion"] == "xy"

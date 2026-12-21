@@ -9,8 +9,9 @@ from wtforms import BooleanField, FloatField, Form, IntegerField  # noqa: F401  
 
 
 def limpiar(valor):
-    """strip() tolerante a None, para usar como filtro de campo."""
-    return valor.strip() if isinstance(valor, str) else valor
+    """strip() tolerante a None, para usar como filtro de campo. Quita tambien el caracter NUL (\\x00): Postgres no puede
+    guardarlo en un texto y la escritura fallaba con un 500."""
+    return valor.replace("\x00", "").strip() if isinstance(valor, str) else valor
 
 
 def en_minusculas(valor):
