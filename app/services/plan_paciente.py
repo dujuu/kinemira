@@ -27,7 +27,7 @@ def plan_de_hoy(repo, id_paciente, hoy, existe_video=lambda ruta: False):
     if not asignacion:
         return None
     capsula = repo.get_capsula(asignacion["fk_id_capsula"])
-    if capsula is None:
+    if capsula is None or capsula.get("archivada_en"):
         return None
     items = repo.listar_items_de_capsula(capsula["id"])
     catalogo = {e["id"]: e for e in repo.listar_ejercicios()}

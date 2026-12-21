@@ -262,6 +262,30 @@ def test_editar_la_copia_no_altera_la_original(kine_a, biblioteca):
     assert original == [(21, 5)] and biblioteca.rows("Capsulas")[0]["nombre"] == "Mi cápsula"
 
 
+def test_editar_una_capsula_en_uso_conserva_el_id_de_cada_ejercicio(kine_a, biblioteca):
+    """Si el guardado reinsertara los ejercicios, el avance de hoy del paciente (que apunta a ellos) se perderia."""
+    id_ = capsula(biblioteca, items=((21, 1, 10), (23, 1, 10), (21, 2, 8)))
+    antes = {(i["fk_id_ejercicio"], i["series"]): i["id"] for i in biblioteca.rows("CapsulaEjercicios")}
+    kine_a.post(f"/capsulas/{id_}/editar", data=cuerpo(fila(0, 23, cantidad="15"), fila(1, 21, cantidad="12"), fila(2, 21, series="2", cantidad="8"),
+                                                       fila(3, 23)))
+    despues = sorted(biblioteca.rows("CapsulaEjercicios"), key=lambda i: i["orden"])
+    assert [(i["fk_id_ejercicio"], i["cantidad"]) for i in despues] == [(23, 15), (21, 12), (21, 8), (23, 10)]
+    assert [i["id"] for i in despues][:3] == [antes[(23, 1)], antes[(21, 1)], antes[(21, 2)]]       # los tres de antes, mismos ids
+    assert despues[3]["id"] not in antes.values()                                                     # el nuevo es nuevo
+    kine_a.post(f"/capsulas/{id_}/editar", data=cuerpo(fila(0, 21)))
+    assert [i["id"] for i in biblioteca.rows("CapsulaEjercicios")] == [antes[(21, 1)]]               # el resto se quito
+
+
+def test_editar_una_capsula_en_uso_avisa_cuantos_pacientes_la_ven_y_si_algo_no_es_apto(kine_a, biblioteca):
+    id_ = capsula(biblioteca)
+    biblioteca.rows("AsignacionesCapsula").append({"id": 1, "fk_id_capsula": id_, "fk_id_paciente": 1, "fecha_inicio": "2000-01-01",
+                                                   "fecha_termino": "2999-01-01", "frecuencia_semanal": 3})
+    limitacion = biblioteca.rows("Pacientes")[0]["fk_id_limitacion"]
+    biblioteca.rows("EjercicioIncompatibilidades").append({"fk_id_ejercicio": 23, "fk_id_limitacion": limitacion, "motivo": "carga"})
+    t = texto(kine_a.post(f"/capsulas/{id_}/editar", data=cuerpo(fila(0, 21), fila(1, 23)), follow_redirects=True))
+    assert "1 paciente usa esta cápsula" in t and "Pararse sobre una pierna" in t and "no apto" in t
+
+
 # -------------------------------------------------------------------- eliminar
 def test_eliminar_borra_la_capsula_y_sus_ejercicios(kine_a, biblioteca):
     id_ = capsula(biblioteca)
@@ -269,12 +293,79 @@ def test_eliminar_borra_la_capsula_y_sus_ejercicios(kine_a, biblioteca):
     assert r.status_code == 302 and biblioteca.rows("Capsulas") == [] and biblioteca.rows("CapsulaEjercicios") == []
 
 
-def test_una_capsula_asignada_no_se_puede_eliminar(kine_a, biblioteca):
+def _asignar_a_mano(fake, id_capsula, inicio, termino, id_=None, paciente=1):
+    fake.rows("AsignacionesCapsula").append({"id": id_ or len(fake.rows("AsignacionesCapsula")) + 1, "fk_id_capsula": id_capsula,
+                                             "fk_id_paciente": paciente, "fecha_inicio": inicio, "fecha_termino": termino,
+                                             "frecuencia_semanal": 3})
+
+
+def _dia(n):
+    from datetime import timedelta
+    from app.utils import formato
+    return (formato.hoy() + timedelta(days=n)).isoformat()
+
+
+def test_una_capsula_con_un_paciente_en_curso_se_puede_eliminar_y_se_archiva(kine_a, biblioteca):
+    """BUG 5 de Juan: antes decia «no se puede eliminar: esta o estuvo asignada». Ahora siempre se puede."""
     id_ = capsula(biblioteca)
-    biblioteca.rows("AsignacionesCapsula").append({"id": 1, "fk_id_capsula": id_, "fk_id_paciente": 1,
-                                                   "fecha_inicio": "2026-10-01", "fecha_termino": "2026-12-01"})
+    _asignar_a_mano(biblioteca, id_, _dia(-5), _dia(30))
     t = texto(kine_a.post(f"/capsulas/{id_}/eliminar", follow_redirects=True))
-    assert "está o estuvo asignada" in t and len(biblioteca.rows("Capsulas")) == 1
+    assert "eliminada" in t and "1 paciente dejó de verla" in t and "no se puede eliminar" not in t
+    (c,) = biblioteca.rows("Capsulas")
+    assert c["archivada_en"]                                  # se conserva: los resultados pasados apuntan a ella
+    assert len(biblioteca.rows("CapsulaEjercicios")) == 1
+    (a,) = biblioteca.rows("AsignacionesCapsula")
+    assert a["fecha_termino"] == _dia(-1)                     # el paciente deja de verla YA (no al final del dia)
+    assert "Mi cápsula" not in texto(kine_a.get("/capsulas"))  # ya no se lista
+
+
+def test_eliminar_quita_las_futuras_y_conserva_el_historial_pasado(kine_a, biblioteca):
+    id_ = capsula(biblioteca)
+    _asignar_a_mano(biblioteca, id_, _dia(-90), _dia(-60), id_=1)        # historial
+    _asignar_a_mano(biblioteca, id_, _dia(10), _dia(40), id_=2)          # futura
+    _asignar_a_mano(biblioteca, id_, _dia(-5), _dia(5), id_=3, paciente=2)   # otro paciente en curso
+    kine_a.post(f"/capsulas/{id_}/eliminar")
+    assert {a["id"]: a["fecha_termino"] for a in biblioteca.rows("AsignacionesCapsula")} == {1: _dia(-60), 3: _dia(-1)}
+    assert biblioteca.rows("Capsulas")[0]["archivada_en"]
+
+
+def test_eliminar_dos_veces_seguidas_no_rompe(kine_a, biblioteca):
+    id_ = capsula(biblioteca)
+    _asignar_a_mano(biblioteca, id_, _dia(-5), _dia(30))
+    assert kine_a.post(f"/capsulas/{id_}/eliminar").status_code == 302
+    assert kine_a.post(f"/capsulas/{id_}/eliminar").status_code == 404      # ya no existe para el kinesiologo
+    assert len(biblioteca.rows("Capsulas")) == 1
+
+
+def test_una_capsula_archivada_no_se_edita_ni_se_duplica_ni_se_asigna(kine_a, biblioteca):
+    id_ = capsula(biblioteca)
+    _asignar_a_mano(biblioteca, id_, _dia(-60), _dia(-30))
+    kine_a.post(f"/capsulas/{id_}/eliminar")
+    assert kine_a.get(f"/capsulas/{id_}/editar").status_code == 404
+    assert kine_a.post(f"/capsulas/{id_}/duplicar").status_code == 404
+    r = kine_a.post("/paciente/1/programa", data={"fkIdCapsula": str(id_), "fechaInicio": _dia(0), "fechaTermino": _dia(10),
+                                                  "frecuenciaSemanal": "3"})
+    assert r.status_code == 400 and "Selecciona una de tus cápsulas" in texto(r)
+    assert len(biblioteca.rows("AsignacionesCapsula")) == 1
+
+
+def test_el_paciente_no_ve_la_capsula_eliminada(app, biblioteca):
+    from app.repositories import get_repo
+    from app.services import plan_paciente
+    from app.utils import formato
+    id_ = capsula(biblioteca)
+    _asignar_a_mano(biblioteca, id_, _dia(-5), _dia(30))
+    assert plan_paciente.plan_de_hoy(get_repo(), 1, formato.hoy()) is not None
+    biblioteca.rows("Capsulas")[0]["archivada_en"] = "2026-12-21T10:00:00+00:00"        # carrera: archivada con la asignacion viva
+    assert plan_paciente.plan_de_hoy(get_repo(), 1, formato.hoy()) is None
+
+
+def test_la_lista_avisa_cuantos_pacientes_usan_la_capsula(kine_a, biblioteca):
+    id_ = capsula(biblioteca)
+    _asignar_a_mano(biblioteca, id_, _dia(-5), _dia(30), id_=1, paciente=1)
+    _asignar_a_mano(biblioteca, id_, _dia(-5), _dia(30), id_=2, paciente=2)
+    html = kine_a.get("/capsulas").get_data(as_text=True)
+    assert "dejarán de verla de inmediato" in html and "La usan 2 pacientes" in html
 
 
 def test_las_acciones_quedan_auditadas(kine_a, biblioteca):

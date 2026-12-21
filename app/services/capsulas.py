@@ -53,9 +53,12 @@ def _tiempo_por_unidad(ejercicio):
     return SEGUNDOS_REPETICION_OTRA, True
 
 
+TOPE_CUENTA = 10 ** 6    # texto a medio escribir que aun no pasa la validacion: un numero de 400 cifras hacia fallar (500) la estimacion
+
+
 def _n(valor):
     """Entero no negativo desde texto o numero; lo que no se entiende cuenta como 0."""
-    return max(_entero(valor) or 0, 0)
+    return min(max(_entero(valor) or 0, 0), TOPE_CUENTA)
 
 
 def fila_a_item(fila):

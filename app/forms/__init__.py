@@ -62,6 +62,9 @@ class NumeroField(FloatField):
             raise ValueError(self.msg_invalido) from None
 
 
+LIMITE_ENTERO = 10 ** 15      # lo que cabe sin perder exactitud al compararse como decimal; ningun dato de la aplicacion se acerca
+
+
 class EnteroField(IntegerField):
     """IntegerField con un mensaje propio si no es un numero entero."""
 
@@ -72,6 +75,8 @@ class EnteroField(IntegerField):
     def process_formdata(self, valuelist):
         try:
             super().process_formdata([v.strip() for v in valuelist])
+            if self.data is not None and abs(self.data) > LIMITE_ENTERO:
+                raise ValueError        # un numero de cientos de cifras hacia fallar (500) al compararlo con el rango
         except ValueError:
             self.data = None
             raise ValueError(self.msg_invalido) from None

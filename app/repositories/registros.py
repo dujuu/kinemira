@@ -47,8 +47,26 @@ class RegistrosMixin:
         except Exception as error:
             if "23505" in str(error) or "duplicate key" in str(error).lower():
                 return self.get_registro_de_camara(datos["sesion_camara"]), False
+            if "23503" in str(error) or "foreign key" in str(error).lower():
+                return self._guardar_sin_vinculos_rotos(datos), True
             raise
         return fila, True
+
+    def _guardar_sin_vinculos_rotos(self, datos):
+        """El kinesiologo quito la asignacion o cambio la capsula MIENTRAS el paciente hacia la serie: el token apunta a algo que ya
+        no existe y la base rechaza la fila. El trabajo del paciente es dato clinico y no se pierde: se guarda sin el vinculo
+        que se rompio (la capsula, el ejercicio de la capsula o la asignacion) y conserva paciente, ejercicio y resultado."""
+        cambios = {}
+        if datos.get("fk_id_asignacion") is not None and self.get_asignacion(datos["fk_id_asignacion"]) is None:
+            cambios["fk_id_asignacion"] = None
+        if datos.get("fk_id_item_capsula") is not None and not _filas(
+                self._tabla("CapsulaEjercicios").select("id").eq("id", datos["fk_id_item_capsula"]).limit(1).execute()):
+            cambios["fk_id_item_capsula"] = None
+        if datos.get("fk_id_capsula") is not None and self.get_capsula(datos["fk_id_capsula"]) is None:
+            cambios["fk_id_capsula"] = None
+        if not cambios:
+            raise            # el vinculo roto es otro (p. ej. el paciente ya no existe): no se disimula
+        return _primera(self._tabla("Registros").insert(_solo_permitidos({**datos, **cambios}, CAMPOS_REGISTRO)).execute())
 
     def listar_registros_de(self, id_paciente, offset=0, limite=10):
         """Resultados de evaluacion del paciente, del mas reciente al mas antiguo; ``(filas, total)``.

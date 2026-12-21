@@ -12,6 +12,12 @@ const columnas = [{ clave: "nombre", etiqueta: "Nombre" }, { clave: "objetivo", 
   { clave: "duracion", etiqueta: "Duración estimada" }, { clave: "modificado_en", etiqueta: "Modificada", ocultarBajo: "xl" }];
 const vacio = { icono: "fa-solid fa-capsules", titulo: "Aún no tienes cápsulas", texto: "Arma la primera con ejercicios del Programa de Ejercicios de Otago.",
   accion: { etiqueta: "Nueva cápsula", url: urlFor("capsulas.nueva") } };
+// Eliminar se permite siempre: si hay pacientes con la cápsula, se les retira y se avisa antes de confirmar.
+function cuerpoEliminar(fila) {
+  if (!fila.en_uso) return "Esta acción no se puede deshacer.";
+  const n = fila.en_uso;
+  return `La usa${n === 1 ? "" : "n"} ${n} paciente${n === 1 ? "" : "s"}: dejará${n === 1 ? "" : "n"} de verla de inmediato, aunque estén en medio de una sesión. Sus resultados anteriores se conservan.`;
+}
 </script>
 
 <template>
@@ -44,7 +50,7 @@ const vacio = { icono: "fa-solid fa-capsules", titulo: "Aún no tienes cápsulas
               <button type="submit" class="btn btn-outline-secondary" :aria-label="`Duplicar ${fila.nombre}`">Duplicar</button>
             </FormularioPost>
             <button type="button" class="btn btn-outline-danger" data-confirm-target="#confirmar-eliminar-capsula" :data-confirm-title="`¿Eliminar ${fila.nombre}?`"
-                    data-confirm-body="Esta acción no se puede deshacer." :data-confirm-action="urlFor('capsulas.eliminar', { id_capsula: fila.id })"
+                    :data-confirm-body="cuerpoEliminar(fila)" :data-confirm-action="urlFor('capsulas.eliminar', { id_capsula: fila.id })"
                     data-confirm-label="Eliminar cápsula" :aria-label="`Eliminar ${fila.nombre}`">Eliminar</button>
           </div>
         </template>

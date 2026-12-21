@@ -141,19 +141,40 @@ def test_el_paciente_de_otro_kinesiologo_da_403(kine_a, con_capsulas):
     assert kine_a.post("/paciente/3/programa", data={"fkIdCapsula": "2"}).status_code == 403
 
 
-def test_terminar_hoy_acorta_la_vigencia_y_la_deja_en_el_historial(kine_a, con_capsulas):
+def test_quitar_una_capsula_en_curso_la_saca_de_inmediato_y_queda_en_el_historial(kine_a, con_capsulas):
+    """BUG 5: antes «Terminar hoy» dejaba la capsula activa hasta la noche y nada la quitaba en el acto."""
+    from app.repositories import get_repo
     guardar(con_capsulas, 2, dia(-5), dia(30))
     r = kine_a.post("/paciente/1/programa/1/finalizar")
-    assert r.status_code == 302 and con_capsulas.rows("AsignacionesCapsula")[0]["fecha_termino"] == dia(0)
+    assert r.status_code == 302 and con_capsulas.rows("AsignacionesCapsula")[0]["fecha_termino"] == dia(-1)
+    assert get_repo().get_asignacion_vigente(1, dia(0)) is None            # el paciente ya no la ve
     t = texto(kine_a.get("/paciente/1?pestana=programa"))
-    assert "Finalizada" in t and "no tiene una cápsula vigente" not in t or "Cápsula vigente" in t
+    assert "Finalizada" in t and "no tiene una cápsula vigente" in t
 
 
-def test_solo_se_termina_lo_vigente_y_solo_se_quita_lo_futuro(kine_a, con_capsulas):
+def test_quitar_una_capsula_que_empieza_hoy_la_borra_sin_perder_los_resultados(kine_a, con_capsulas):
+    guardar(con_capsulas, 2, dia(0), dia(30))
+    con_capsulas.rows("Registros").append({"id": 1, "fk_id_paciente": 1, "fk_id_capsula": 2, "fk_id_asignacion": 1})
+    assert kine_a.post("/paciente/1/programa/1/quitar").status_code == 302
+    assert con_capsulas.rows("AsignacionesCapsula") == []
+    assert len(con_capsulas.rows("Registros")) == 1
+
+
+def test_quitar_dos_veces_o_reasignar_despues_funciona(kine_a, con_capsulas):
+    guardar(con_capsulas, 2, dia(-5), dia(30))
+    kine_a.post("/paciente/1/programa/1/quitar")
+    t = texto(kine_a.post("/paciente/1/programa/1/quitar", follow_redirects=True))      # segundo clic: ya termino
+    assert "ya terminó" in t and con_capsulas.rows("AsignacionesCapsula")[0]["fecha_termino"] == dia(-1)
+    assert asignar(kine_a, fechaInicio=dia(0), fechaTermino=dia(20)).status_code == 302   # reasignar la misma
+    kine_a.post("/paciente/1/programa/2/quitar")                                           # la nueva empieza hoy: se borra
+    t = texto(kine_a.post("/paciente/1/programa/2/quitar", follow_redirects=True))        # doble clic sobre una borrada
+    assert "ya no existe" in t
+
+
+def test_solo_el_historial_ya_terminado_no_se_quita(kine_a, con_capsulas):
     guardar(con_capsulas, 2, dia(10), dia(30), id_=1)           # futura
     guardar(con_capsulas, 2, dia(-60), dia(-40), id_=2)         # finalizada
-    assert "Solo se puede terminar" in texto(kine_a.post("/paciente/1/programa/1/finalizar", follow_redirects=True))
-    assert "Solo se puede quitar" in texto(kine_a.post("/paciente/1/programa/2/quitar", follow_redirects=True))
+    assert "ya terminó" in texto(kine_a.post("/paciente/1/programa/2/quitar", follow_redirects=True))
     assert kine_a.post("/paciente/1/programa/1/quitar").status_code == 302
     assert [a["id"] for a in con_capsulas.rows("AsignacionesCapsula")] == [2]
 

@@ -150,6 +150,40 @@ def test_una_serie_declarada_se_guarda_con_lo_que_se_pedia_y_se_marca_como_decla
     assert (fila["fk_id_paciente"], fila["fk_id_capsula"], fila["fk_id_item_capsula"], fila["fk_id_asignacion"]) == (1, 20, 33, 5)
 
 
+def _con_claves_foraneas(monkeypatch, mundo):
+    """El fake no comprueba claves foraneas: hace que insertar en Registros falle como Postgres si la asignacion, la capsula o el
+    ejercicio de la capsula ya no existen (23503)."""
+    from tests import conftest
+    original = conftest._Consulta.execute
+
+    def execute(self):
+        if self.tabla == "Registros" and self.op == "insert":
+            for tabla, columna in (("AsignacionesCapsula", "fk_id_asignacion"), ("Capsulas", "fk_id_capsula"),
+                                   ("CapsulaEjercicios", "fk_id_item_capsula")):
+                valor = self.payload.get(columna)
+                if valor is not None and all(f["id"] != valor for f in mundo.rows(tabla)):
+                    raise Exception(f'23503 insert or update on table "Registros" violates foreign key constraint ({columna})')
+        return original(self)
+    monkeypatch.setattr(conftest._Consulta, "execute", execute)
+
+
+def test_si_el_kine_quita_la_asignacion_a_mitad_de_la_serie_el_resultado_no_se_pierde(app, mundo, monkeypatch):
+    """Quitar con el paciente dentro: el token ya emitido apunta a una asignacion borrada; antes fallaba con 500 y el trabajo se perdia."""
+    token = _token(_plan(mundo), 2)
+    _con_claves_foraneas(monkeypatch, mundo)
+    mundo.rows("AsignacionesCapsula").clear()
+    fila, creado = _guardar(mundo, token)
+    assert creado and fila["fk_id_asignacion"] is None and fila["fk_id_paciente"] == 1 and fila["fk_id_capsula"] == 20
+
+
+def test_si_el_kine_cambia_el_ejercicio_de_la_capsula_a_mitad_de_la_serie_el_resultado_se_guarda(app, mundo, monkeypatch):
+    token = _token(_plan(mundo), 2)
+    _con_claves_foraneas(monkeypatch, mundo)
+    mundo.db["CapsulaEjercicios"] = [i for i in mundo.rows("CapsulaEjercicios") if i["id"] != 33]
+    fila, creado = _guardar(mundo, token)
+    assert creado and fila["fk_id_item_capsula"] is None and fila["fk_id_asignacion"] == 5
+
+
 def test_guardar_dos_veces_el_mismo_token_no_duplica(app, mundo):
     token = _token(_plan(mundo), 2)
     _guardar(mundo, token)

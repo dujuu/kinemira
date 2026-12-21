@@ -35,6 +35,17 @@ class AsignacionesMixin:
                      .lte("fecha_inicio", hoy).gte("fecha_termino", hoy).execute())
         return {a["fk_id_paciente"]: a for a in _filas(respuesta)}
 
+    def listar_asignaciones_de_capsula(self, id_capsula):
+        """Todas las asignaciones (de cualquier paciente) que usan la capsula."""
+        return _filas(self._tabla("AsignacionesCapsula").select("*").eq("fk_id_capsula", id_capsula).execute())
+
+    def listar_asignaciones_activas_de_capsulas(self, ids_capsulas, hoy):
+        """Asignaciones que aun no terminan (vigentes o futuras) de esas capsulas, ``hoy`` ISO ``YYYY-MM-DD``."""
+        if not ids_capsulas:
+            return []
+        return _filas(self._tabla("AsignacionesCapsula").select("*").in_("fk_id_capsula", list(ids_capsulas))
+                      .gte("fecha_termino", hoy).execute())
+
     def crear_asignacion(self, datos):
         return _primera(self._tabla("AsignacionesCapsula").insert(_solo_permitidos(datos, CAMPOS_ASIGNACION)).execute())
 

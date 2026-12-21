@@ -441,10 +441,21 @@ def _guardar_capsula(fake, p):
         if cap is None:
             raise Exception("P0002 Cápsula no encontrada")
     cap.update(nombre=p["p_nombre"].strip(), objetivo=p["p_objetivo"], notas=p["p_notas"])
-    filas = [f for f in fake.db.setdefault("CapsulaEjercicios", []) if f["fk_id_capsula"] != cap["id"]]
-    base = max([f["id"] for f in fake.db["CapsulaEjercicios"]] or [0])
-    filas += [{"id": base + n, "fk_id_capsula": cap["id"], "orden": n * 10, **i} for n, i in enumerate(items, start=1)]
-    fake.db["CapsulaEjercicios"] = filas
+    # Como la funcion SQL: cada ejercicio nuevo toma al primer existente del mismo ejercicio de la biblioteca (conserva su id).
+    todas = fake.db.setdefault("CapsulaEjercicios", [])
+    sin_reclamar = sorted([f for f in todas if f["fk_id_capsula"] == cap["id"]], key=lambda f: (f["orden"], f["id"]))
+    resto = [f for f in todas if f["fk_id_capsula"] != cap["id"]]
+    base = max([f["id"] for f in todas] or [0])
+    nuevas = []
+    for n, i in enumerate(items, start=1):
+        previa = next((f for f in sin_reclamar if f["fk_id_ejercicio"] == i["fk_id_ejercicio"]), None)
+        if previa is not None:
+            sin_reclamar.remove(previa)
+            nuevas.append({**previa, "orden": n * 10, **i})
+        else:
+            base += 1
+            nuevas.append({"id": base, "fk_id_capsula": cap["id"], "orden": n * 10, **i})
+    fake.db["CapsulaEjercicios"] = resto + nuevas
     return cap["id"]
 
 
