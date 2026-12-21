@@ -121,6 +121,17 @@ def _nombre(usuario):
     return usuario.get("nombre_completo") or usuario.get("username")
 
 
+def _pacientes_a_cargo(usuario):
+    """Cuantas fichas activas tiene a su nombre un kinesiologo (0 para otros roles o si no se pudo contar)."""
+    if usuario.get("rol") != "Kinesiologo":
+        return 0
+    try:
+        return len(get_repo().como_servicio().listar_pacientes_de(usuario["id"]))
+    except Exception:
+        log.exception("No se pudieron contar los pacientes del usuario %s", usuario.get("id"))
+        return 0
+
+
 def _username_ya_existe(repo, username):
     try:
         return repo.username_existe(username)
@@ -190,6 +201,12 @@ def editar(id_usuario):
     if rol != "Administrador" and servicio.es_admin_unico(get_repo(), usuario):
         flash("Debe quedar al menos un administrador activo.", "warning")
         return redirect(url_for("usuarios.editar", id_usuario=id_usuario))
+    n = _pacientes_a_cargo(usuario) if rol != usuario.get("rol") else 0
+    if n:
+        # Solo el kinesiologo ve y atiende fichas: cambiarle el rol las dejaria a cargo de alguien que no puede abrirlas.
+        flash(f"No se puede cambiar el rol: {_nombre(usuario)} tiene {n} paciente{'s' if n != 1 else ''} a su cargo. "
+              "Pasa esas fichas a otro kinesiólogo primero.", "warning")
+        return redirect(url_for("usuarios.editar", id_usuario=id_usuario))
     try:
         get_repo().actualizar_usuario(id_usuario, nombre_completo=nombre, rol=rol)
     except Exception:
@@ -225,6 +242,9 @@ def desactivar(id_usuario):
         flash("No puedes desactivar al único administrador activo.", "warning")
     elif _cambiar_estado(id_usuario, False, "Error al desactivar el usuario %s"):
         flash(f"Usuario desactivado: {_nombre(usuario)}.", "success")
+        n = _pacientes_a_cargo(usuario)
+        if n:
+            flash(f"Tiene {n} paciente{'s' if n != 1 else ''} a su cargo: no podrán atenderse hasta que reactives la cuenta.", "warning")
     return redirect(url_for("usuarios.listar"))
 
 
