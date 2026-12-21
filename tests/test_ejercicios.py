@@ -47,6 +47,7 @@ def test_editar_inexistente_da_404(admin):
 
 def test_eliminar(admin, fake_db):
     fake_db.db["RutinaEjercicios"] = []
+    fake_db.db["CapsulaEjercicios"] = []
     r = admin.post("/eliminar_ejercicio/9")
     assert r.status_code == 302
     assert all(e["id"] != 9 for e in fake_db.rows("Ejercicios"))
@@ -84,6 +85,7 @@ def test_el_formulario_ya_no_envia_el_autor(admin):
 
 def test_eliminar_avisa_con_exito_y_no_con_alerta_roja(admin, fake_db):
     fake_db.db["RutinaEjercicios"] = []
+    fake_db.db["CapsulaEjercicios"] = []
     r = admin.post("/eliminar_ejercicio/9", follow_redirects=True)
     assert "Ejercicio eliminado." in texto(r) and "alert-danger" not in texto(r).split("Ejercicio eliminado.")[0][-300:]
 
@@ -108,6 +110,24 @@ def test_no_se_puede_eliminar_un_ejercicio_que_esta_en_rutinas(admin, fake_db):
     r = admin.post("/eliminar_ejercicio/9", follow_redirects=True)
     assert any(e["id"] == 9 for e in fake_db.rows("Ejercicios"))
     assert "está en 2 rutinas" in texto(r)  # rutina 1 (dos veces) y rutina 2
+
+
+def test_no_se_puede_eliminar_un_ejercicio_que_esta_en_una_capsula(admin, fake_db):
+    fake_db.rows("Ejercicios").append({"id": 77, "nombre": "[T4] solo en capsula", "tipo": "fortalecimiento", "fk_id_usuario": 1})
+    fake_db.rows("CapsulaEjercicios").append({"id": 50, "fk_id_capsula": 1, "fk_id_ejercicio": 77, "orden": 20, "series": 1,
+                                              "cantidad": 5, "descanso_seg": 0})
+    r = admin.post("/eliminar_ejercicio/77", follow_redirects=True)
+    assert r.status_code == 200
+    assert any(e["id"] == 77 for e in fake_db.rows("Ejercicios"))
+    assert "está en 1 cápsula" in texto(r)
+
+
+def test_no_se_puede_eliminar_un_ejercicio_con_videos_guardados(admin, fake_db):
+    fake_db.rows("Ejercicios").append({"id": 78, "nombre": "[T4] con video", "tipo": "fortalecimiento", "fk_id_usuario": 1})
+    fake_db.rows("Grabaciones").append({"id": 1, "fk_id_paciente": 1, "fk_id_ejercicio": 78})
+    r = admin.post("/eliminar_ejercicio/78", follow_redirects=True)
+    assert any(e["id"] == 78 for e in fake_db.rows("Ejercicios"))
+    assert "videos de sesiones" in texto(r)
 
 
 # ------------------------------------------------ HU-37: alta con categoria e instrucciones
@@ -198,3 +218,11 @@ def test_una_categoria_invalida_se_ignora_y_sin_resultados_hay_mensaje(admin, bi
 def test_el_kinesiologo_tambien_filtra_la_biblioteca_al_armar_una_rutina(kine_a, biblioteca):
     t = texto(kine_a.get("/seleccionar_ejercicio/1?categoria=equilibrio"))
     assert "Pararse sobre una pierna" in t and "Elevación de talón" not in t
+
+
+def test_un_caracter_nul_en_el_formulario_no_rompe_el_guardado(admin, fake_db):
+    """Postgres no guarda NUL en un texto: se descarta en vez de dar un 500."""
+    r = admin.post("/listar_ejercicios", data={**EJERCICIO, "nombre": "[T4] a\x00b", "descripcion": "x\x00y"})
+    assert r.status_code == 302
+    nuevo = fake_db.rows("Ejercicios")[-1]
+    assert nuevo["nombre"] == "[T4] ab" and nuevo["descripcion"] == "xy"
