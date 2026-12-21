@@ -285,9 +285,16 @@ def _iniciar_sesion(payload):
     # Reiniciar la sesion en la misma conexion guarda lo realizado hasta ese punto.
     _guardar_sesion(sid, "finalizada")
     _olvidar_sesion(sid)
-    _sesiones[sid] = EjercicioSession(
-        tipo_ejercicio, usar_filtro=usar_filtro, incluir_landmarks=modo_overlay
-    )
+    try:
+        _sesiones[sid] = EjercicioSession(
+            tipo_ejercicio, usar_filtro=usar_filtro, incluir_landmarks=modo_overlay
+        )
+    except Exception:
+        # Sin esto el navegador esperaba para siempre un «sesion_lista» que nunca llegaba: la pantalla quedaba con la cámara
+        # prendida, sin contar y sin decir nada. Ahora responde y la persona puede seguir el ejercicio sin cámara.
+        log.exception("No se pudo iniciar el motor de visión para %s", tipo_ejercicio)
+        emit("error_sesion", {"mensaje": "No se pudo iniciar el contador de la cámara."})
+        return
     if contexto:
         contexto.update(sesion_camara=str(uuid.uuid4()), username=current_user.username,
                         rol=current_user.rol, ip=request.remote_addr, guardada=False)

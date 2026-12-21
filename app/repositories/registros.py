@@ -10,6 +10,8 @@ CAMPOS_REGISTRO = (
 )
 
 
+VINCULOS_DE_CAPSULA = ("fk_id_capsula", "fk_id_item_capsula", "fk_id_asignacion")
+
 PAGINA = 1000        # max_rows de la base (supabase/config.toml): una respuesta nunca trae mas filas que esto
 
 
@@ -45,7 +47,8 @@ class RegistrosMixin:
         try:
             fila = _primera(self._tabla("Registros").insert(_solo_permitidos(datos, CAMPOS_REGISTRO)).execute())
         except Exception as error:
-            if "23505" in str(error) or "duplicate key" in str(error).lower():
+            texto = str(error).lower()
+            if "23505" in texto or "duplicate key" in texto:
                 return self.get_registro_de_camara(datos["sesion_camara"]), False
             if "23503" in str(error) or "foreign key" in str(error).lower():
                 return self._guardar_sin_vinculos_rotos(datos), True

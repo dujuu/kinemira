@@ -7,6 +7,7 @@
  * sus metodos y que datos muestra su vista.
  *
  * La vista implementa: render(vm), alCuadro(datos) [opcional, datos tecnicos], error(texto), alTerminar(), alDetener() y, si
+ * quiere, alInterrumpir(codigo, vm) para cuando la capsula cambio o la sesion se perdio (si falta se usa alDetener), y, si
  * quiere, alIniciarSerie() / alCerrarSerie({logro, ultima}) para la guia (voz, correccion y refuerzo) y alPausar() /
  * alReanudar() para saber cuando el ejercicio en curso se pauso o siguio (p. ej. al mirar el ejemplo) y alGrabar(activo) para
  * avisar a la persona de que el ejercicio se esta grabando (el transporte graba el video; la pausa tambien lo pausa).
@@ -26,7 +27,46 @@
 
   const { FASE, EFECTO } = Maquina;
   const PERIODO_TICK_MS = 250;
-  const MSG_CAMARA = "No pudimos usar la cámara. Haz el ejercicio y toca «Terminé» cuando acabes.";
+  const SIGUE = "Haz el ejercicio y toca «Terminé» cuando acabes.";
+  const MSG_CAMARA = `No pudimos usar la cámara. ${SIGUE}`;
+  // Por qué no hubo cámara, dicho en palabras simples: la persona sabe qué hacer (permitirla, cerrar la otra aplicación, usar otro aparato)
+  // y, en cualquier caso, puede seguir con el ejercicio. El nombre del error es el que da el navegador (getUserMedia).
+  const MSG_CAMARA_POR_CAUSA = {
+    NotAllowedError: `No pudimos usar la cámara porque no tenemos permiso. ${SIGUE} Si quieres usarla, permite la cámara en tu navegador y abre tu enlace otra vez.`,
+    SecurityError: `No pudimos usar la cámara porque no tenemos permiso. ${SIGUE} Si quieres usarla, permite la cámara en tu navegador y abre tu enlace otra vez.`,
+    PermissionDeniedError: `No pudimos usar la cámara porque no tenemos permiso. ${SIGUE} Si quieres usarla, permite la cámara en tu navegador y abre tu enlace otra vez.`,
+    NotFoundError: `No encontramos una cámara en este aparato. ${SIGUE}`,
+    DevicesNotFoundError: `No encontramos una cámara en este aparato. ${SIGUE}`,
+    OverconstrainedError: `Esta cámara no sirve para el ejercicio. ${SIGUE}`,
+    NotReadableError: `Otra aplicación está usando la cámara. ${SIGUE} Si quieres usarla aquí, cierra la otra y abre tu enlace otra vez.`,
+    TrackStartError: `Otra aplicación está usando la cámara. ${SIGUE} Si quieres usarla aquí, cierra la otra y abre tu enlace otra vez.`,
+    AbortError: `Otra aplicación está usando la cámara. ${SIGUE} Si quieres usarla aquí, cierra la otra y abre tu enlace otra vez.`,
+    NotSupportedError: `Este navegador no puede usar la cámara. ${SIGUE}`,
+    SinSoporte: `Este navegador no puede usar la cámara. ${SIGUE}`,
+  };
+
+  /** Texto para la persona según el error que dio el navegador al pedir la cámara (sin cámara en el navegador, es un TypeError). */
+  function mensajeDeCamara(error) {
+    const nombre = error && error.name;
+    if (MSG_CAMARA_POR_CAUSA[nombre]) return MSG_CAMARA_POR_CAUSA[nombre];
+    if (nombre === "TypeError" || !error) return MSG_CAMARA_POR_CAUSA.SinSoporte;
+    return MSG_CAMARA;
+  }
+  const MSG_CAMARA_PERDIDA = `Se desconectó la cámara. ${SIGUE}`;
+  const MSG_SIN_CONTADOR = `No pudimos conectar la cámara con el contador. ${SIGUE}`;
+  const MSG_SIN_INTERNET = `Sigue sin haber internet y no pudimos usar la cámara. ${SIGUE}`;
+  const ESPERA_CORTE_MS = 30000;     // cuánto se espera a que vuelva la conexión antes de seguir el ejercicio sin cámara
+  // Por qué el servidor no atendió un pedido de la pantalla: la sesión se perdió (venció, se cerró) o la cápsula ya no es la misma
+  // (el profesional la quitó o la cambió mientras la persona hacía el ejercicio). En ambos casos seguir no sirve y hay que decírselo.
+  async function codigoDeRespuesta(r) {
+    if (r.redirected || r.status === 401 || r.status === 403) return "sesion";
+    if (r.status === 409) return "capsula";
+    if (r.status === 400) {
+      try { const datos = await r.json(); if (datos && typeof datos.mensaje === "string") return "capsula"; } catch (e) { /* no es un mensaje nuestro: lo más probable es el CSRF de una sesión perdida */ }
+      return "sesion";
+    }
+    return "otro";
+  }
   const MSG_GUARDAR = "No pudimos guardar este ejercicio, pero puedes seguir.";
 
   class Ejecutor {
@@ -50,6 +90,8 @@
       this.camaraLista = false;
       this._ticker = null;
       this._cerrado = false;
+      this.esperaCorteMs = o.esperaCorteMs ?? ESPERA_CORTE_MS;
+      this._plazoCorte = null;        // temporizador: la conexion se corto y se espera a que vuelva
       if (this.transporte) {
         this.transporte.payloadIniciar = () => this._payload();
         this.transporte.hooks = this.transporte.hooks || {};
@@ -57,8 +99,12 @@
           onFrame: (datos) => this._alCuadro(datos),
           onConexionLenta: (lenta) => { if (this.vista.alConexion) this.vista.alConexion(lenta); },
           onGrabando: (activo) => { if (this.vista.alGrabar) this.vista.alGrabar(activo); },
-          onCamaraPerdida: () => this._camaraNoDisponible(),
-          onErrorSesion: () => this._camaraNoDisponible(),
+          onCamaraPerdida: () => this._camaraNoDisponible(MSG_CAMARA_PERDIDA),
+          onErrorSesion: () => this._camaraNoDisponible(MSG_SIN_CONTADOR),
+          onDesconexion: () => this._conexionPerdida(),
+          onErrorConexion: (error) => { if (error && /no autenticado/i.test(error.message || "")) this._interrumpir("sesion"); },
+          onReconectado: () => this._conexionVuelta(),
+          onSesionSinRespuesta: () => this._camaraNoDisponible(MSG_SIN_CONTADOR),
         });
       }
     }
@@ -141,7 +187,11 @@
       const r = await this.fetch(this.urlToken, {
         method: "POST", headers: { "Content-Type": "application/json", "X-CSRFToken": this.csrf }, body: JSON.stringify(cuerpo),
       });
-      if (!r.ok) throw new Error("token");
+      if (!r.ok || r.redirected) {
+        const error = new Error("token");
+        error.codigo = await codigoDeRespuesta(r);
+        throw error;
+      }
       return (await r.json()).token;
     }
 
@@ -153,40 +203,70 @@
       if (!this._usaCamara(efecto.paso)) {
         // Sin camara (tiempo, declarado, o camara no disponible): el token se usa al terminar la serie.
         this.token = this._pedirToken(efecto, paso.tipo === "camara");
-        this.token.catch(() => this.vista.error(MSG_GUARDAR));
+        this.token.catch((e) => this._falloElToken(e));
         return;
       }
       try {
         this.token = this._pedirToken(efecto);
         this._ultimoToken = await this.token;          // el token tiene que estar antes de abrir la sesion de camara
+      } catch (e) {
+        if (e && e.codigo && e.codigo !== "otro") return this._interrumpir(e.codigo);
+        return this._camaraNoDisponible();
+      }
+      try {
         if (!this.camaraLista) {
           await this.transporte.abrirCamara({});
           this.camaraLista = true;
         }
       } catch (e) {
-        return this._camaraNoDisponible();
+        return this._camaraNoDisponible(mensajeDeCamara(e));
       }
       if (this._cerrado || this.estado.fase !== FASE.EJECUTANDO) return;
       // Sobre todo: una pausa vencida (la maquina la limpio sin avisar al saltar el ejercicio o al detener, mientras el
       // envio seguia en pausa) no deja congelada la serie nueva. Ademas, una pausa pedida mientras se abria la camara se respeta.
       this._sincronizarPausa();
+      // Antes de pedir la sesion: el payload se arma en ese momento y, sin serie abierta, no se abre ninguna (ver _payload).
+      this.sesionAbierta = true;
       if (this.transporte.socket) this.transporte.iniciarSesion();
       else this.transporte.conectar();
-      this.sesionAbierta = true;
     }
 
     _payload() {
+      if (!this.sesionAbierta) return null;      // la conexion volvio entre series (descanso): no hay nada que abrir
       return { token: this._ultimoToken, tipo_ejercicio: this._paso(this.estado.paso).tipo_evaluacion, usar_filtro: true, modo_overlay: true };
     }
 
-    async _camaraNoDisponible() {
+    // Se corto internet con una serie de camara en curso: se avisa de inmediato y se espera un rato a que vuelva (Socket.IO reconecta
+    // solo y abre la sesion de nuevo). Si no vuelve, la persona no se queda mirando una cuenta congelada: sigue sin camara.
+    _conexionPerdida() {
+      if (this._cerrado || !this.sesionAbierta) return;
+      if (this.vista.alCorte) this.vista.alCorte("cortada");
+      clearTimeout(this._plazoCorte);
+      this._plazoCorte = setTimeout(() => this._camaraNoDisponible(MSG_SIN_INTERNET), this.esperaCorteMs);
+    }
+
+    _conexionVuelta() {
+      clearTimeout(this._plazoCorte);
+      this._plazoCorte = null;
+      if (this._cerrado || !this.sesionAbierta) return;
+      this._despachar({ tipo: "reiniciar_conteo" });        // el servidor cuenta desde cero en la sesion nueva
+      if (this.vista.alCorte) this.vista.alCorte("vuelta");
+    }
+
+    async _camaraNoDisponible(mensaje = MSG_CAMARA) {
       if (this._cerrado || this.estado.fase !== FASE.EJECUTANDO || !this._usaCamara(this.estado.paso)) return;
-      this.vista.error(MSG_CAMARA);
+      clearTimeout(this._plazoCorte);
+      this.vista.error(mensaje);
+      if (this.vista.alCorte) this.vista.alCorte("");
       if (this.sesionAbierta) { this.sesionAbierta = false; this.transporte.cerrarConexion(); }
+      // Si la cámara llegó a abrirse y falló después (no reproduce, se desconectó), se suelta: no debe quedar encendida sin servir.
+      this.camaraLista = false;
+      if (this.transporte.cerrarCamara) this.transporte.cerrarCamara();
       await this._despachar({ tipo: "camara_no_disponible" });
-      const efecto = this.serieAbierta;
-      this.token = this._pedirToken(efecto, true);
-      this.token.catch(() => this.vista.error(MSG_GUARDAR));
+      // Sin avisar si este pedido falla (p. ej. no hay internet): ya se explico por que no hay camara, y el token se vuelve a pedir
+      // al terminar la serie (ver _tokenDeLaSerie), cuando quizá ya haya red; solo si ahí también falla se dice que no se guardó.
+      this.token = this._pedirToken(this.serieAbierta, true);
+      this.token.catch(() => {});
       this.vista.render(this.vm);
     }
 
@@ -194,6 +274,30 @@
       if (this.vista.alCuadro) this.vista.alCuadro(datos);
       if (this.estado.fase === FASE.EJECUTANDO && this._usaCamara(this.estado.paso) && typeof datos.count === "number") {
         this._despachar({ tipo: "cuadro", conteo: datos.count });
+      }
+    }
+
+    _falloElToken(error) {
+      if (error && (error.codigo === "capsula" || error.codigo === "sesion")) this._interrumpir(error.codigo);
+      else this.vista.error(MSG_GUARDAR);
+    }
+
+    /** El servidor dice que la cápsula cambió o que la sesión se perdió: se corta el recorrido y la pantalla lo explica (alInterrumpir). */
+    async _interrumpir(codigo) {
+      if (this._cerrado || this._interrupcion) return;
+      this._interrupcion = codigo;
+      await this._despachar({ tipo: "detener" });
+    }
+
+    // El token de una serie sin camara se pide al empezar; si fallo (sin internet, servidor ocupado) se intenta una vez mas al terminar.
+    async _tokenDeLaSerie(efecto) {
+      try {
+        return await this.token;
+      } catch (e) {
+        const paso = this._paso(efecto.paso);
+        if (paso.tipo === "tiempo") throw e;       // el servidor mide el tiempo desde que emitio el token: uno nuevo diria «aun no paso el tiempo»
+        this.token = this._pedirToken(efecto, paso.tipo === "camara");
+        return this.token;
       }
     }
 
@@ -209,15 +313,17 @@
           if (error) this.vista.error(MSG_GUARDAR);
           else logro = (respuesta && respuesta.logro) || null;
         } else {
-          const token = await this.token;
+          const token = await this._tokenDeLaSerie(efecto);
           const r = await this.fetch(this.urlPaso, {
             method: "POST", headers: { "Content-Type": "application/json", "X-CSRFToken": this.csrf }, body: JSON.stringify({ token }),
           });
-          if (!r.ok) this.vista.error(MSG_GUARDAR);
+          if (r.redirected || r.status === 401 || r.status === 403) { this._interrumpir("sesion"); }
+          else if (!r.ok) this.vista.error(MSG_GUARDAR);
           else logro = ((await r.json()) || {}).logro || null;
         }
       } catch (e) {
-        this.vista.error(MSG_GUARDAR);
+        if (e && (e.codigo === "capsula" || e.codigo === "sesion")) this._interrumpir(e.codigo);
+        else this.vista.error(MSG_GUARDAR);
       }
       if (this.vista.alCerrarSerie) this.vista.alCerrarSerie({ logro, ultima });
       return paso;
@@ -228,11 +334,12 @@
       if (efecto.enSerie && this._usaCamara(efecto.paso) && this.sesionAbierta) {
         this.sesionAbierta = false;
         const { error } = await this.transporte.finalizarSesion();
-        if (error) this.vista.error(MSG_GUARDAR);
+        if (error && !this._interrupcion) this.vista.error(MSG_GUARDAR);
       }
       if (efecto.saltar) return;          // el profesional salto el ejercicio: el recorrido sigue
       this._cerrar();
-      this.vista.alDetener(this.vm);
+      if (this._interrupcion && this.vista.alInterrumpir) this.vista.alInterrumpir(this._interrupcion, this.vm);
+      else this.vista.alDetener(this.vm);
     }
 
     async _terminar() {
@@ -242,10 +349,13 @@
 
     _cerrar() {
       this._cerrado = true;
+      clearTimeout(this._plazoCorte);
+      if (this.vista.alCorte) this.vista.alCorte("");
       if (this._ticker !== null) { this.reloj.parar(this._ticker); this._ticker = null; }
       if (this.transporte) this.transporte.cerrarTodo();
     }
   }
 
+  Ejecutor.mensajeDeCamara = mensajeDeCamara;
   return Ejecutor;
 });
