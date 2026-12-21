@@ -161,6 +161,19 @@ def test_un_navegador_sin_camara_ni_soporte_lo_dice_y_deja_seguir(chrome, servid
         contexto.close()
 
 
+def test_detener_mientras_el_navegador_pide_permiso_no_deja_la_camara_prendida(chrome, servidor, t7):
+    contexto, pagina, consola = abrir_sesion(chrome, t7["enlace"], "window.__retrasoCamara = 2000;" + ESPIA)
+    try:
+        pagina.click("[data-pantalla=presentando] [data-accion=empezar]")
+        pagina.wait_for_selector("[data-pantalla=ejecutando]:not([hidden])")
+        pagina.click("[data-pantalla=ejecutando] [data-accion=detener]")           # la persona se arrepiente mientras el navegador pregunta
+        pagina.wait_for_selector("[data-pantalla=detenida]:not([hidden])")
+        pagina.wait_for_timeout(4000)                                               # llega el permiso (tarde)
+        assert pagina.evaluate(CAMARAS_VIVAS) == 0, "la cámara quedó prendida después de detener"
+    finally:
+        pagina.close(); contexto.close()
+
+
 def test_doble_toque_en_empezar_no_cae_sobre_otro_boton(chrome, servidor, t7, repo):
     """El primer toque cambia la pantalla y el segundo caía sobre «Ver ejemplo», que dejaba el ejercicio en pausa."""
     contexto, pagina, consola = abrir_sesion(chrome, t7["enlace"], ESPIA)

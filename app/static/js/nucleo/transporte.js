@@ -78,6 +78,7 @@
       this._ultimoEnvioTs = 0;
       this._pausado = true;      // no se envían cuadros hasta que el servidor confirma la sesión
       this._pausaPersona = false; // pausa pedida desde fuera (pausarEnvio): independiente de _pausado, la sesión sigue abierta
+      this._cierres = 0;         // cuántas veces se soltó la cámara: si cambia mientras el navegador pedía el permiso, esa cámara ya no la quiere nadie
     }
 
     get intervaloMinimoMs() {
@@ -147,7 +148,18 @@
       if (this.stream) return this.ajustesCamara();
       const restricciones = { ...RESTRICCIONES_POR_DEFECTO };
       if (deviceId) restricciones.deviceId = { exact: deviceId };
-      this.stream = await (this.dispositivos || navigator.mediaDevices).getUserMedia({ video: restricciones });   // el error lo trata quien llama
+      const cierres = this._cierres;
+      const flujo = await (this.dispositivos || navigator.mediaDevices).getUserMedia({ video: restricciones });   // el error lo trata quien llama
+      if (cierres !== this._cierres || this.stream) {
+        // La persona tocó «Detener» (o se cerró la pantalla) mientras el navegador preguntaba por el permiso: la cámara que llega tarde se
+        // suelta enseguida, si no se queda prendida (con la luz encendida) sin que nadie la use ni pueda apagarla.
+        flujo.getTracks().forEach((track) => track.stop());
+        if (this.stream) return this.ajustesCamara();
+        const cancelada = new Error("La cámara se pidió y ya no hacía falta.");
+        cancelada.name = "AbortError";
+        throw cancelada;
+      }
+      this.stream = flujo;
       // Si la cámara se desconecta en caliente el track muere y los cuadros quedarían congelados sin
       // explicación: se avisa para que la pantalla corte la sesión y lo diga.
       this.stream.getVideoTracks().forEach((track) => {
@@ -166,6 +178,7 @@
     }
 
     cerrarCamara() {
+      this._cierres += 1;
       this._cerrarGrabacion();                  // antes de soltar el flujo: así lo último que se grabó llega completo
       if (this.stream) {
         this.stream.getTracks().forEach((track) => track.stop());

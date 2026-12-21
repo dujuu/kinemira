@@ -178,6 +178,21 @@ test("abrirCamara pide la resolución ideal, reutiliza el stream y avisa si la c
   assert.ok(avisos.some((a) => a[0] === "onCamaraPerdida"));
 });
 
+test("si se cierra todo mientras el navegador pide el permiso, la cámara que llega tarde se suelta y no queda prendida", async () => {
+  let darCamara;
+  const parada = [];
+  const flujo = { getVideoTracks: () => [{ addEventListener() {}, getSettings: () => ({}) }], getTracks: () => [{ stop: () => parada.push("pista") }] };
+  const dispositivos = { getUserMedia: () => new Promise((resolver) => { darCamara = () => resolver(flujo); }) };
+  const { t, video } = armar({ dispositivos });
+  const pedido = t.abrirCamara();
+  t.cerrarTodo();                                              // «Detener» mientras la persona decide si permite la cámara
+  darCamara();                                                 // el permiso llega tarde
+  await assert.rejects(pedido, (e) => e.name === "AbortError");
+  assert.deepEqual(parada, ["pista"]);
+  assert.equal(t.stream, null);
+  assert.equal(video.srcObject, null);
+});
+
 // ---- HU-28: varios cuadros en vuelo y calidad que se adapta a la conexion medida
 test("con adaptacion hay hasta dos cuadros en vuelo sin esperar la respuesta del primero", async () => {
   const { t, socket } = armar({ adaptar: true });
