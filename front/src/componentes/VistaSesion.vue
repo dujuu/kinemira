@@ -220,7 +220,7 @@ defineExpose({
   <section data-pantalla="video" :hidden="pantalla !== 'video'">
     <h1 class="px-titulo" tabindex="-1" data-titulo>Mira cómo se hace</h1>
     <video class="px-video" data-campo="video" muted autoplay playsinline :src="paso && paso.video ? paso.video : undefined"
-           aria-label="Video que muestra cómo se hace el ejercicio" @ended="emit('video-terminado')"></video>
+           aria-label="Video que muestra cómo se hace el ejercicio" @ended="emit('video-terminado')" @error="emit('video-terminado')"></video>
     <div class="px-acciones">
       <button type="button" class="px-boton px-boton--secundario" data-accion="saltar-video" @click="tocar($event, 'saltar-video')"><i class="fa-solid fa-forward-step" aria-hidden="true"></i>Saltar el video</button>
       <button type="button" class="px-boton px-boton--peligro" data-accion="detener" @click="tocar($event, 'detener')">Detener</button>
