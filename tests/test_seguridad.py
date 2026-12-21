@@ -283,3 +283,13 @@ def test_auditoria_rechaza_resultados_fuera_del_catalogo(api_servicio):
     url, cab = api_servicio
     r = httpx.post(url, headers=cab, json={"accion": "x", "resultado": "inventado"})
     assert r.status_code == 400, r.text
+
+
+def test_un_caracter_nulo_en_un_formulario_se_descarta_y_no_da_500(kine_a, fake_db):
+    """Postgres no guarda NUL: un nombre con \\x00 daba 500. Ahora se guarda sin el."""
+    from flask import request
+    from app import app as flask_app
+    with flask_app.test_request_context("/x", method="POST", data={"nombrePaciente": "[T8] a\x00b", "otro": "ok"}):
+        assert request.form["nombrePaciente"] == "[T8] ab" and request.form["otro"] == "ok"
+    with flask_app.test_request_context("/x", method="POST", data={"a": "1", "a2": "2"}):
+        assert request.form.getlist("a") == ["1"]
