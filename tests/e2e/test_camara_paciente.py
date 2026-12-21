@@ -188,7 +188,8 @@ def test_un_corte_breve_de_internet_se_avisa_y_la_serie_no_queda_duplicada(chrom
         assert len(completas) == 1 and completas[0]["repeticiones"] >= 2
         assert not consola, consola
     finally:
-        pagina.close(); contexto.close()
+        pagina.close()
+        contexto.close()
 
 
 def test_detener_mientras_el_navegador_pide_permiso_no_deja_la_camara_prendida(chrome, servidor, t7):
@@ -201,7 +202,8 @@ def test_detener_mientras_el_navegador_pide_permiso_no_deja_la_camara_prendida(c
         pagina.wait_for_timeout(4000)                                               # llega el permiso (tarde)
         assert pagina.evaluate(CAMARAS_VIVAS) == 0, "la cámara quedó prendida después de detener"
     finally:
-        pagina.close(); contexto.close()
+        pagina.close()
+        contexto.close()
 
 
 def test_si_quitan_la_capsula_mientras_hace_el_ejercicio_se_le_explica(chrome, servidor, t7, repo):
@@ -215,7 +217,8 @@ def test_si_quitan_la_capsula_mientras_hace_el_ejercicio_se_le_explica(chrome, s
         assert pagina.locator("a:has-text('Volver al inicio')").is_visible()
         assert [r for r in registros(repo, t7["paciente"])] == []
     finally:
-        pagina.close(); contexto.close()
+        pagina.close()
+        contexto.close()
 
 
 def test_si_se_pierde_la_sesion_a_mitad_se_le_dice_que_abra_su_enlace(chrome, servidor, t7, repo):
@@ -228,7 +231,8 @@ def test_si_se_pierde_la_sesion_a_mitad_se_le_dice_que_abra_su_enlace(chrome, se
         assert "enlace" in cuerpo or "sesión" in cuerpo, cuerpo
         assert not en_blanco(pagina) and not consola, consola
     finally:
-        pagina.close(); contexto.close()
+        pagina.close()
+        contexto.close()
 
 
 def test_doble_toque_en_empezar_no_cae_sobre_otro_boton(chrome, servidor, t7, repo):
@@ -247,7 +251,8 @@ def test_doble_toque_en_empezar_no_cae_sobre_otro_boton(chrome, servidor, t7, re
         assert pantalla_visible(pagina) == ["detenida"] and not consola, consola
         assert pagina.evaluate(CAMARAS_VIVAS) == 0
     finally:
-        pagina.close(); contexto.close()
+        pagina.close()
+        contexto.close()
 
 
 def test_cerrar_la_pestana_a_mitad_guarda_lo_hecho_y_al_volver_sigue_sin_duplicar(chrome, servidor, t7, repo):
@@ -295,7 +300,8 @@ def test_si_el_servidor_no_confirma_la_camara_no_se_queda_esperando_en_silencio(
         pagina.click("[data-accion=termine]")                                       # y puede seguir sin cámara
         pagina.wait_for_selector("[data-pantalla=presentando]:not([hidden])", timeout=10_000)
     finally:
-        pagina.close(); contexto.close()
+        pagina.close()
+        contexto.close()
 
 
 def test_sin_internet_por_un_buen_rato_la_persona_sigue_sin_camara_y_sin_perder_nada(chrome, servidor, t7, repo):
@@ -318,7 +324,8 @@ def test_sin_internet_por_un_buen_rato_la_persona_sigue_sin_camara_y_sin_perder_
         medidas = sorted((r["medicion"], r["motivo_fin"]) for r in registros(repo, t7["paciente"]))
         assert ("declarada", "finalizada") in medidas and len([m for m in medidas if m[0] == "camara"]) == 1, medidas
     finally:
-        pagina.close(); contexto.close()
+        pagina.close()
+        contexto.close()
 
 
 def test_si_quitan_la_capsula_justo_antes_de_guardar_un_ejercicio_se_guarda_igual_sin_error_500(chrome, servidor, t7, repo):
@@ -346,7 +353,8 @@ def test_si_quitan_la_capsula_justo_antes_de_guardar_un_ejercicio_se_guarda_igua
         assert all(r["fk_id_capsula"] == t7["capsula"] for r in filas)                                       # y la cápsula, que sigue existiendo, queda
         assert "terminaste" in pagina.inner_text("main")
     finally:
-        pagina.close(); contexto.close()
+        pagina.close()
+        contexto.close()
 
 
 def test_recargar_la_pagina_a_mitad_de_la_serie_retoma_sin_duplicar_ni_quedar_en_blanco(chrome, servidor, t7, repo):
@@ -363,7 +371,8 @@ def test_recargar_la_pagina_a_mitad_de_la_serie_retoma_sin_duplicar_ni_quedar_en
         assert sorted(camara) == [(1, "desconexion"), (1, "finalizada")], camara     # lo parcial y lo completo, cada uno una vez
         assert not consola, consola
     finally:
-        pagina.close(); contexto.close()
+        pagina.close()
+        contexto.close()
 
 
 def test_si_se_desconecta_la_camara_a_mitad_se_dice_y_se_puede_seguir(chrome, servidor, t7, repo):
@@ -379,7 +388,8 @@ def test_si_se_desconecta_la_camara_a_mitad_se_dice_y_se_puede_seguir(chrome, se
         pagina.click("[data-accion=termine]")
         pagina.wait_for_selector("[data-pantalla=presentando]:not([hidden])", timeout=10_000)
     finally:
-        pagina.close(); contexto.close()
+        pagina.close()
+        contexto.close()
 
 
 def test_si_el_video_de_muestra_no_carga_se_pasa_solo_al_ejercicio_en_vez_de_quedar_en_negro(chrome, servidor, t7, repo):
@@ -396,7 +406,8 @@ def test_si_el_video_de_muestra_no_carga_se_pasa_solo_al_ejercicio_en_vez_de_que
         pagina.wait_for_selector("[data-pantalla=presentando]:not([hidden])", timeout=10_000)     # sin tocar nada
         assert "[T7] Sentadilla" in pagina.inner_text("main")
     finally:
-        pagina.close(); contexto.close()
+        pagina.close()
+        contexto.close()
 
 
 def test_la_pantalla_no_se_apaga_sola_mientras_dura_la_sesion(chrome, servidor, t7):
@@ -418,7 +429,8 @@ def test_la_pantalla_no_se_apaga_sola_mientras_dura_la_sesion(chrome, servidor, 
         assert pagina.evaluate("window.__candados.every(c => c.released)")             # al terminar se suelta
         assert not consola, consola
     finally:
-        pagina.close(); contexto.close()
+        pagina.close()
+        contexto.close()
 
 
 def test_atras_y_adelante_a_mitad_del_ejercicio_no_dejan_la_pantalla_congelada(chrome, servidor, t7):
@@ -437,4 +449,5 @@ def test_atras_y_adelante_a_mitad_del_ejercicio_no_dejan_la_pantalla_congelada(c
             assert pantalla_visible(pagina) == ["presentando"], pantalla_visible(pagina)
         assert not consola, consola
     finally:
-        pagina.close(); contexto.close()
+        pagina.close()
+        contexto.close()
