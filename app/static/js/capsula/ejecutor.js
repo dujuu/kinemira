@@ -26,7 +26,31 @@
 
   const { FASE, EFECTO } = Maquina;
   const PERIODO_TICK_MS = 250;
-  const MSG_CAMARA = "No pudimos usar la cámara. Haz el ejercicio y toca «Terminé» cuando acabes.";
+  const SIGUE = "Haz el ejercicio y toca «Terminé» cuando acabes.";
+  const MSG_CAMARA = `No pudimos usar la cámara. ${SIGUE}`;
+  // Por qué no hubo cámara, dicho en palabras simples: la persona sabe qué hacer (permitirla, cerrar la otra aplicación, usar otro aparato)
+  // y, en cualquier caso, puede seguir con el ejercicio. El nombre del error es el que da el navegador (getUserMedia).
+  const MSG_CAMARA_POR_CAUSA = {
+    NotAllowedError: `No pudimos usar la cámara porque no tenemos permiso. ${SIGUE} Si quieres usarla, permite la cámara en tu navegador y abre tu enlace otra vez.`,
+    SecurityError: `No pudimos usar la cámara porque no tenemos permiso. ${SIGUE} Si quieres usarla, permite la cámara en tu navegador y abre tu enlace otra vez.`,
+    PermissionDeniedError: `No pudimos usar la cámara porque no tenemos permiso. ${SIGUE} Si quieres usarla, permite la cámara en tu navegador y abre tu enlace otra vez.`,
+    NotFoundError: `No encontramos una cámara en este aparato. ${SIGUE}`,
+    DevicesNotFoundError: `No encontramos una cámara en este aparato. ${SIGUE}`,
+    OverconstrainedError: `Esta cámara no sirve para el ejercicio. ${SIGUE}`,
+    NotReadableError: `Otra aplicación está usando la cámara. ${SIGUE} Si quieres usarla aquí, cierra la otra y abre tu enlace otra vez.`,
+    TrackStartError: `Otra aplicación está usando la cámara. ${SIGUE} Si quieres usarla aquí, cierra la otra y abre tu enlace otra vez.`,
+    AbortError: `Otra aplicación está usando la cámara. ${SIGUE} Si quieres usarla aquí, cierra la otra y abre tu enlace otra vez.`,
+    NotSupportedError: `Este navegador no puede usar la cámara. ${SIGUE}`,
+    SinSoporte: `Este navegador no puede usar la cámara. ${SIGUE}`,
+  };
+
+  /** Texto para la persona según el error que dio el navegador al pedir la cámara (sin cámara en el navegador, es un TypeError). */
+  function mensajeDeCamara(error) {
+    const nombre = error && error.name;
+    if (MSG_CAMARA_POR_CAUSA[nombre]) return MSG_CAMARA_POR_CAUSA[nombre];
+    if (nombre === "TypeError" || !error) return MSG_CAMARA_POR_CAUSA.SinSoporte;
+    return MSG_CAMARA;
+  }
   const MSG_GUARDAR = "No pudimos guardar este ejercicio, pero puedes seguir.";
 
   class Ejecutor {
@@ -159,12 +183,16 @@
       try {
         this.token = this._pedirToken(efecto);
         this._ultimoToken = await this.token;          // el token tiene que estar antes de abrir la sesion de camara
+      } catch (e) {
+        return this._camaraNoDisponible();
+      }
+      try {
         if (!this.camaraLista) {
           await this.transporte.abrirCamara({});
           this.camaraLista = true;
         }
       } catch (e) {
-        return this._camaraNoDisponible();
+        return this._camaraNoDisponible(mensajeDeCamara(e));
       }
       if (this._cerrado || this.estado.fase !== FASE.EJECUTANDO) return;
       // Sobre todo: una pausa vencida (la maquina la limpio sin avisar al saltar el ejercicio o al detener, mientras el
@@ -179,10 +207,13 @@
       return { token: this._ultimoToken, tipo_ejercicio: this._paso(this.estado.paso).tipo_evaluacion, usar_filtro: true, modo_overlay: true };
     }
 
-    async _camaraNoDisponible() {
+    async _camaraNoDisponible(mensaje = MSG_CAMARA) {
       if (this._cerrado || this.estado.fase !== FASE.EJECUTANDO || !this._usaCamara(this.estado.paso)) return;
-      this.vista.error(MSG_CAMARA);
+      this.vista.error(mensaje);
       if (this.sesionAbierta) { this.sesionAbierta = false; this.transporte.cerrarConexion(); }
+      // Si la cámara llegó a abrirse y falló después (no reproduce, se desconectó), se suelta: no debe quedar encendida sin servir.
+      this.camaraLista = false;
+      if (this.transporte.cerrarCamara) this.transporte.cerrarCamara();
       await this._despachar({ tipo: "camara_no_disponible" });
       const efecto = this.serieAbierta;
       this.token = this._pedirToken(efecto, true);
@@ -247,5 +278,6 @@
     }
   }
 
+  Ejecutor.mensajeDeCamara = mensajeDeCamara;
   return Ejecutor;
 });

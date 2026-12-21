@@ -20,7 +20,8 @@ function armar(planObjeto, opciones = {}) {
   const transporte = {
     hooks: {}, socket: null, aperturas: 0, conexiones: 0, reinicios: 0, finalizaciones: 0, cierres: 0, cierresConexion: 0,
     enPausa: false, pausasEnvio: 0, reanudaciones: 0,
-    async abrirCamara() { this.aperturas++; if (opciones.camaraFalla) throw new Error("denegada"); return {}; },
+    async abrirCamara() { this.aperturas++; if (opciones.camaraFalla) throw opciones.errorCamara || new Error("denegada"); return {}; },
+    cerrarCamara() { this.camarasCerradas = (this.camarasCerradas || 0) + 1; },
     conectar() { this.conexiones++; this.socket = {}; this.payload = this.payloadIniciar(); },
     iniciarSesion() { this.reinicios++; this.payload = this.payloadIniciar(); return true; },
     async finalizarSesion() { this.finalizaciones++; return { error: null, respuesta: { guardado: true, logro: opciones.logro || null } }; },
@@ -334,4 +335,25 @@ test("el aviso de que se graba (o ya no) llega a la vista; una vista que no lo m
   transporte.hooks.onGrabando(true);
   transporte.hooks.onGrabando(false);
   assert.deepEqual(avisos, [true, false]);
+});
+
+// Cada causa por la que el navegador no da la cámara se le dice a la persona en palabras simples (y siempre puede seguir con «Terminé»).
+for (const [nombre, texto] of [["NotAllowedError", "permiso"], ["NotFoundError", "No encontramos una cámara"], ["NotReadableError", "Otra aplicación"],
+                              ["TypeError", "Este navegador no puede usar la cámara"], ["AbortError", "Otra aplicación"]]) {
+  test(`si la camara falla con ${nombre} se explica la causa y se puede seguir`, async () => {
+    const error = Object.assign(new Error("x"), { name: nombre });
+    const { e, vista, transporte } = armar(plan(camara({ series: 1 })), { camaraFalla: true, errorCamara: error });
+    await e.empezar();
+    await e.comenzar();
+    await reposo();
+    assert.equal(vista.errores.length, 1);
+    assert.ok(vista.errores[0].includes(texto), vista.errores[0]);
+    assert.ok(vista.errores[0].includes("«Terminé»"), vista.errores[0]);
+    assert.equal(transporte.camarasCerradas, 1);                                  // lo que se hubiera abierto se suelta
+    assert.equal(e.vm.fase, M.FASE.EJECUTANDO);
+  });
+}
+
+test("un error raro de la camara cae en el aviso general", () => {
+  assert.ok(Ejecutor.mensajeDeCamara(Object.assign(new Error("?"), { name: "Rarisimo" })).startsWith("No pudimos usar la cámara."));
 });

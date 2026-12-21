@@ -123,6 +123,44 @@ def pantalla_visible(pagina):
     return pagina.evaluate("[...document.querySelectorAll('[data-pantalla]')].filter(s => !s.hidden).map(s => s.dataset.pantalla)")
 
 
+@pytest.mark.parametrize("fallo,debe_decir", [
+    ("NotAllowedError", "permiso"),            # la persona (o el navegador) negó la cámara
+    ("NotFoundError", "no encontr"),           # no hay cámara conectada
+    ("NotReadableError", "otra aplic"),        # la tiene ocupada otro programa
+    ("OverconstrainedError", "cámara"),
+])
+def test_si_la_camara_falla_la_persona_lo_entiende_y_puede_seguir(chrome, servidor, t7, repo, fallo, debe_decir):
+    contexto, pagina, consola = abrir_sesion(chrome, t7["enlace"], falla_de_camara(fallo))
+    try:
+        pagina.click("[data-pantalla=presentando] [data-accion=empezar]")
+        pagina.wait_for_selector("[data-pantalla=ejecutando]:not([hidden])")
+        esperar_texto(pagina, "[data-campo=error]", "cámara", segundos=10)
+        texto = mensaje(pagina).lower()
+        assert debe_decir in texto, texto
+        assert "terminé" in texto or "toca" in texto, texto         # y le dice qué hacer
+        assert not en_blanco(pagina) and not consola, consola
+        pagina.click("[data-accion=termine]")                       # puede seguir sin cámara
+        pagina.wait_for_selector("[data-pantalla=presentando]:not([hidden])", timeout=10_000)
+        assert "[T7] Declarado" in pagina.inner_text("main")
+        assert mensaje(pagina) == "", "el aviso de la cámara quedó pegado en el ejercicio siguiente"
+    finally:
+        pagina.close()
+        contexto.close()
+
+
+def test_un_navegador_sin_camara_ni_soporte_lo_dice_y_deja_seguir(chrome, servidor, t7):
+    contexto, pagina, consola = abrir_sesion(chrome, t7["enlace"], SIN_SOPORTE)
+    try:
+        pagina.click("[data-pantalla=presentando] [data-accion=empezar]")
+        pagina.wait_for_selector("[data-pantalla=ejecutando]:not([hidden])")
+        esperar_texto(pagina, "[data-campo=error]", "cámara", segundos=10)
+        assert not en_blanco(pagina) and not consola, consola
+        assert pagina.locator("[data-accion=termine]").is_visible()
+    finally:
+        pagina.close()
+        contexto.close()
+
+
 def test_doble_toque_en_empezar_no_cae_sobre_otro_boton(chrome, servidor, t7, repo):
     """El primer toque cambia la pantalla y el segundo caía sobre «Ver ejemplo», que dejaba el ejercicio en pausa."""
     contexto, pagina, consola = abrir_sesion(chrome, t7["enlace"], ESPIA)
@@ -140,3 +178,19 @@ def test_doble_toque_en_empezar_no_cae_sobre_otro_boton(chrome, servidor, t7, re
         assert pagina.evaluate(CAMARAS_VIVAS) == 0
     finally:
         pagina.close(); contexto.close()
+
+
+def test_con_el_permiso_de_camara_negado_de_verdad_por_el_navegador(chrome, servidor, t7):
+    """Sin simular nada: Chrome sin la concesión automática y con los avisos de permiso rechazados (como una persona que toca «Bloquear»;
+    el Chrome sin pantalla responde NotSupportedError)."""
+    navegador = chrome.browser_type.launch(headless=True, args=["--use-fake-device-for-media-stream", "--deny-permission-prompts"])
+    try:
+        contexto, pagina, consola = abrir_sesion(navegador, t7["enlace"])
+        pagina.click("[data-pantalla=presentando] [data-accion=empezar]")
+        pagina.wait_for_selector("[data-pantalla=ejecutando]:not([hidden])")
+        esperar_texto(pagina, "[data-campo=error]", "cámara", segundos=15)
+        assert "«Terminé»" in mensaje(pagina) and not consola, consola
+        pagina.click("[data-accion=termine]")
+        pagina.wait_for_selector("[data-pantalla=presentando]:not([hidden])", timeout=10_000)
+    finally:
+        navegador.close()

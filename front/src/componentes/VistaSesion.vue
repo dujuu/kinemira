@@ -89,7 +89,11 @@ function claseDelPunto(i) {
 // ---- Interfaz que usan el ejecutor y la guía (la misma que tenía VistaPaciente) ----------------------------------
 function render(nuevo) {
   const estabaPausado = pausado.value;
+  const faseAnterior = vm.value.fase;
   vm.value = { ...nuevo };
+  // Un aviso de error (sin cámara, no se pudo guardar...) habla de lo que acaba de pasar: al pasar a otro ejercicio o descanso ya no
+  // corresponde y confunde. En las pantallas finales se deja: ahí está lo último que la persona debe saber.
+  if (faseAnterior !== vm.value.fase && !terminal.value) mensajeError.value = "";
   if (terminal.value || pausado.value) ocultarAvisosDeGuia();
   tipoMedido = tipo.value === "camara" ? (paso.value && paso.value.tipo_evaluacion) : null;
   if (tipo.value !== "camara" && esqueleto) esqueleto.limpiar();
