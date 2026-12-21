@@ -152,6 +152,7 @@ def eliminar(id_paciente):
     nombre = (repo.get_paciente(id_paciente) or {}).get("nombre_completo") or "el paciente"
     try:
         repo.inactivar_paciente(id_paciente, current_user.id)
+        repo.revocar_accesos_de(id_paciente)   # el codigo de una ficha dada de baja no debe quedar «activo» en la base
     except Exception:
         log.exception("Error al dar de baja al paciente %s", id_paciente)
         flash("No pudimos eliminar al paciente. Intenta de nuevo.", "danger")
