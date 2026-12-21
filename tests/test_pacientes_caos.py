@@ -217,3 +217,35 @@ def test_un_id_mas_grande_que_el_de_la_base_ni_llega_a_la_vista(app, kine_a, rut
         app.url_map.bind("localhost").match(ruta, method="GET")
     assert kine_a.get(ruta).status_code == 404
     app.url_map.bind("localhost").match("/paciente/9223372036854775807", method="GET")      # el mayor valido sigue siendo una ruta
+
+
+# ----------------------------------------------------------------------------- pagina del enlace abierta hace mucho
+def _con_token_caducado(app_csrf, client_csrf, fake_db, ruta):
+    """Abre ``ruta`` (trae su token CSRF) y deja pasar el tiempo hasta que el token caduca."""
+    import time
+
+    from tests.conftest import dar_acceso_al_paciente
+    from tests.test_csrf import token_de
+    dar_acceso_al_paciente(fake_db)
+    app_csrf.config["WTF_CSRF_TIME_LIMIT"] = 1
+    token = token_de(client_csrf, ruta)
+    time.sleep(2.1)
+    return token
+
+
+def test_enlace_abierto_hace_horas_vuelve_a_mostrar_el_saludo_en_vez_de_un_error(app_csrf, client_csrf, fake_db):
+    from tests.conftest import CODIGO_PACIENTE
+    ruta = f"/ingreso/{CODIGO_PACIENTE}"
+    token = _con_token_caducado(app_csrf, client_csrf, fake_db, ruta)
+    r = client_csrf.post(ruta, data={"csrf_token": token})
+    assert r.status_code == 302 and r.headers["Location"].endswith(ruta)         # vuelve al saludo, con token nuevo
+    from tests.test_csrf import token_de
+    nuevo = token_de(client_csrf, ruta)
+    assert client_csrf.post(ruta, data={"csrf_token": nuevo}).headers["Location"].endswith("/mi")
+
+
+def test_la_pagina_de_error_de_la_persona_mayor_no_la_manda_al_login_del_personal(app_csrf, client_csrf, fake_db):
+    token = _con_token_caducado(app_csrf, client_csrf, fake_db, "/ingreso")
+    r = client_csrf.post("/ingreso", data={"codigo": "ABCDEFGHJK", "csrf_token": token})
+    assert r.status_code == 400
+    assert 'href="/login"' not in texto(r) and "/ingreso" in texto(r)

@@ -1,11 +1,13 @@
 """Paginas de error. No consultan la base: deben renderizar aunque ella falle."""
 
 from flask import Blueprint
+from flask import redirect, request, url_for
 from flask_login import current_user
 from flask_wtf.csrf import CSRFError
 
 from app.pagina import pagina
 from app.utils.web import home_url
+from app.zonas import ZONA_PACIENTE, zona_de
 
 bp = Blueprint("errores", __name__)
 
@@ -13,6 +15,9 @@ bp = Blueprint("errores", __name__)
 def _contexto():
     try:
         rol = getattr(current_user, "rol", None) if current_user.is_authenticated else None
+        if rol is None and zona_de() == ZONA_PACIENTE:
+            # La persona mayor sin sesion vuelve a escribir su codigo, no al inicio de sesion del personal.
+            return {"inicio_url": url_for("ingreso.formulario"), "con_sesion": False, "es_paciente": True}
         return {"inicio_url": home_url(rol), "con_sesion": rol is not None}
     except Exception:
         return {"inicio_url": "/login", "con_sesion": False}
@@ -40,15 +45,24 @@ _TEXTOS = {
 def _pagina(codigo):
     titulo, icono, encabezado, texto, con_barra = _TEXTOS[codigo]
     ctx = _contexto()
+    sin_sesion = "Escribir mi código" if ctx.get("es_paciente") else "Ir a iniciar sesión"
     if codigo == 429:
-        boton = "Volver" if ctx["con_sesion"] else "Ir a iniciar sesión"
+        boton = "Volver" if ctx["con_sesion"] else sin_sesion
     else:
-        boton = "Ir al inicio" if ctx["con_sesion"] else "Ir a iniciar sesión"
+        boton = "Ir al inicio" if ctx["con_sesion"] else sin_sesion
     return pagina("ErrorPagina", titulo, layout="app" if con_barra else "simple", codigo=codigo, icono=icono, titulo_error=encabezado,
                   texto=texto, etiqueta_boton=boton, inicio_url=ctx["inicio_url"]), codigo
 
 
 @bp.app_errorhandler(CSRFError)
+def csrf_vencido(e):
+    """El saludo del enlace (``/ingreso/<codigo>``) se puede dejar abierto horas: al pulsar el boton el token ya caduco. En vez de
+    un error, vuelve a mostrarse el mismo saludo (con un token nuevo) para que la persona pulse otra vez."""
+    if request.method == "POST" and (request.path or "").startswith("/ingreso/") and "expired" in str(e.description):
+        return redirect(request.path)
+    return _pagina(400)
+
+
 @bp.app_errorhandler(400)
 def bad_request(e):
     return _pagina(400)
