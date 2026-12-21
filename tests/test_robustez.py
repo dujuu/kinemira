@@ -1,5 +1,6 @@
 """Robustez: base caida con sesion activa, cascada del esquema, clave temporal y tope de contrasena."""
 
+import pytest
 import importlib
 
 
@@ -127,3 +128,18 @@ def test_cambiar_password_con_actual_enorme_no_hashea(kine_a, fake_db, monkeypat
     r = kine_a.post("/perfil/contrasena", data={"password_actual": "x" * 500, "password_nueva": "nuevaClave99",
                                                 "password_repite": "nuevaClave99"})
     assert r.status_code == 400 and "La contraseña actual no es correcta." in texto(r)
+
+
+# ------------------------------------------------ [T4] ids que no caben en un bigint
+@pytest.mark.parametrize("metodo,ruta", [("get", "/editar_ejercicio/99999999999999999999"),
+                                         ("post", "/eliminar_ejercicio/99999999999999999999"),
+                                         ("post", "/editar_ejercicio/99999999999999999999/incompatibilidades")])
+def test_un_id_de_ejercicio_gigante_es_404_y_no_500(admin, metodo, ruta):
+    assert getattr(admin, metodo)(ruta).status_code == 404
+
+
+@pytest.mark.parametrize("metodo,ruta", [("get", "/sesion/99999999999999999999/editar"),
+                                         ("post", "/sesion/99999999999999999999/eliminar"),
+                                         ("post", "/paciente/99999999999999999999/sesiones")])
+def test_un_id_de_sesion_o_paciente_gigante_es_404_y_no_500(login_as, metodo, ruta):
+    assert getattr(login_as("kinea"), metodo)(ruta).status_code == 404
