@@ -121,6 +121,24 @@ def _nombre(usuario):
     return usuario.get("nombre_completo") or usuario.get("username")
 
 
+def _pacientes_a_cargo(usuario):
+    """Cuantas fichas activas tiene a su nombre un kinesiologo (0 para otros roles o si no se pudo contar)."""
+    if usuario.get("rol") != "Kinesiologo":
+        return 0
+    try:
+        return len(get_repo().como_servicio().listar_pacientes_de(usuario["id"]))
+    except Exception:
+        log.exception("No se pudieron contar los pacientes del usuario %s", usuario.get("id"))
+        return 0
+
+
+def _username_ya_existe(repo, username):
+    try:
+        return repo.username_existe(username)
+    except Exception:
+        return False
+
+
 @bp.route("", methods=["GET"])
 @login_required
 @roles_required("Administrador")
@@ -149,6 +167,10 @@ def nuevo():
     try:
         repo.crear_usuario(username, hash_password(clave), form.rol.data, nombre, debe_cambiar_password=True)
     except Exception:
+        # Dos altas casi a la vez (doble clic): la segunda choca con la restriccion de unicidad de la base.
+        if _username_ya_existe(repo, username):
+            flash(MSG_REVISA, "danger")
+            return _render_form("nuevo", valores, {"username": "Ese usuario ya existe. Elige otro."}, status=400)
         log.exception("Error al crear el usuario %s", username)
         flash(MSG_GUARDADO_ERROR, "danger")
         return _render_form("nuevo", valores, status=500)
@@ -156,7 +178,7 @@ def nuevo():
     return _render_listado(clave_temporal=clave, usuario_clave=nombre)
 
 
-@bp.route("/<int:id_usuario>/editar", methods=["GET", "POST"])
+@bp.route("/<int(max=2147483647):id_usuario>/editar", methods=["GET", "POST"])
 @login_required
 @roles_required("Administrador")
 def editar(id_usuario):
@@ -178,6 +200,12 @@ def editar(id_usuario):
     nombre, rol = form.nombre_completo.data, form.rol.data
     if rol != "Administrador" and servicio.es_admin_unico(get_repo(), usuario):
         flash("Debe quedar al menos un administrador activo.", "warning")
+        return redirect(url_for("usuarios.editar", id_usuario=id_usuario))
+    n = _pacientes_a_cargo(usuario) if rol != usuario.get("rol") else 0
+    if n:
+        # Solo el kinesiologo ve y atiende fichas: cambiarle el rol las dejaria a cargo de alguien que no puede abrirlas.
+        flash(f"No se puede cambiar el rol: {_nombre(usuario)} tiene {n} paciente{'s' if n != 1 else ''} a su cargo. "
+              "Pasa esas fichas a otro kinesiólogo primero.", "warning")
         return redirect(url_for("usuarios.editar", id_usuario=id_usuario))
     try:
         get_repo().actualizar_usuario(id_usuario, nombre_completo=nombre, rol=rol)
@@ -201,7 +229,7 @@ def _cambiar_estado(id_usuario, activo, error_log):
     return True
 
 
-@bp.route("/<int:id_usuario>/desactivar", methods=["POST"])
+@bp.route("/<int(max=2147483647):id_usuario>/desactivar", methods=["POST"])
 @login_required
 @roles_required("Administrador")
 def desactivar(id_usuario):
@@ -214,10 +242,13 @@ def desactivar(id_usuario):
         flash("No puedes desactivar al único administrador activo.", "warning")
     elif _cambiar_estado(id_usuario, False, "Error al desactivar el usuario %s"):
         flash(f"Usuario desactivado: {_nombre(usuario)}.", "success")
+        n = _pacientes_a_cargo(usuario)
+        if n:
+            flash(f"Tiene {n} paciente{'s' if n != 1 else ''} a su cargo: no podrán atenderse hasta que reactives la cuenta.", "warning")
     return redirect(url_for("usuarios.listar"))
 
 
-@bp.route("/<int:id_usuario>/reactivar", methods=["POST"])
+@bp.route("/<int(max=2147483647):id_usuario>/reactivar", methods=["POST"])
 @login_required
 @roles_required("Administrador")
 def reactivar(id_usuario):
@@ -229,7 +260,7 @@ def reactivar(id_usuario):
     return redirect(url_for("usuarios.listar"))
 
 
-@bp.route("/<int:id_usuario>/restablecer", methods=["POST"])
+@bp.route("/<int(max=2147483647):id_usuario>/restablecer", methods=["POST"])
 @login_required
 @roles_required("Administrador")
 def restablecer(id_usuario):

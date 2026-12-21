@@ -220,9 +220,11 @@ def test_alta_get_200(admin):
 
 # --------------------------------------------------------------------- editar
 def test_editar_nombre_y_rol(admin, fake_db):
-    r = admin.post(f"/usuarios/{KINE_A}/editar", data={"nombre_completo": "Kiko Editado", "rol": "Administrador"})
+    # Un kinesiologo SIN pacientes a su cargo (con pacientes el rol no se cambia: ver test_robustez_cuentas.py).
+    nuevo = crear_usuario(fake_db, "sinpacientes", rol="Kinesiologo", nombre="Sin Pacientes")
+    r = admin.post(f"/usuarios/{nuevo['id']}/editar", data={"nombre_completo": "Kiko Editado", "rol": "Administrador"})
     assert r.status_code == 302 and r.headers["Location"].endswith("/usuarios")
-    f = fake_db.usuario("kinea")
+    f = fake_db.usuario("sinpacientes")
     assert f["nombre_completo"] == "Kiko Editado" and f["rol"] == "Administrador"
     assert "Cambios guardados." in flashes(admin)
 
