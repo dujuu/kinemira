@@ -180,3 +180,14 @@ def test_purga_mezclada(fake_db, almacen_fake):
     assert [f["id"] for f in fake_db.rows("Grabaciones")] == [1]
     assert len(almacen_fake.archivos) == 1
     assert grabaciones.purgar(repo, almacen_fake, ahora) == (0, 0)           # repetirla no daña
+
+
+def test_ajustar_dos_veces_seguidas_no_duplica_ni_da_error(kine_a, fake_db):
+    from tests.test_seguimiento import con_capsulas, dia, guardar  # noqa: F401
+    fake_db.rows("AsignacionesCapsula").clear()
+    guardar(fake_db, 1, dia(-10), dia(20), id_=1)
+    assert kine_a.post("/paciente/1/programa/ajustar").status_code == 302
+    n_capsulas, n_asig = len(fake_db.rows("Capsulas")), len(fake_db.rows("AsignacionesCapsula"))
+    r = kine_a.post("/paciente/1/programa/ajustar", follow_redirects=True)
+    assert r.status_code == 200 and "ya se ajustó hoy" in r.get_data(as_text=True)
+    assert (len(fake_db.rows("Capsulas")), len(fake_db.rows("AsignacionesCapsula"))) == (n_capsulas, n_asig)

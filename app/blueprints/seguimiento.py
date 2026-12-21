@@ -59,6 +59,15 @@ def ajustar(id_paciente):
     if vigente is None:
         flash("El paciente no tiene una cápsula vigente que ajustar.", "warning")
         return redirect(url_ficha(id_paciente, "evolucion"))
+    manana = (hoy + timedelta(days=1)).isoformat()
+    try:
+        ya_ajustado = vigente.get("fecha_termino") == hoy.isoformat() and any(
+            a.get("fecha_inicio") == manana for a in repo.listar_asignaciones_de(id_paciente))
+    except Exception:
+        ya_ajustado = False                    # si no se pudo mirar, se intenta: la base rechaza el solapamiento sin dañar nada
+    if ya_ajustado:                            # doble clic, o volver atras y repetir: la base lo rechazaria con un error confuso
+        flash("El plan ya se ajustó hoy. La cápsula nueva rige desde mañana: edítala desde la pestaña Programa.", "warning")
+        return redirect(url_ficha(id_paciente, "evolucion"))
     nombre_original = (vigente.get("Capsulas") or {}).get("nombre") or "Cápsula"
     nombre = f"{nombre_original} (ajuste {hoy.strftime('%d-%m-%Y')})"[:100]
     try:
