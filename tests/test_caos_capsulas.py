@@ -6,7 +6,7 @@ from datetime import timedelta
 import pytest
 
 from app.utils import formato
-from tests.conftest import KINE_A, KINE_B, texto
+from tests.conftest import KINE_B, texto
 from tests.test_capsulas import SENTARSE, UNA_PIERNA, biblioteca, capsula, cuerpo, fila  # noqa: F401  (fixtures y ayudas)
 
 HOY = formato.hoy()
