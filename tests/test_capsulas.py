@@ -276,6 +276,16 @@ def test_editar_una_capsula_en_uso_conserva_el_id_de_cada_ejercicio(kine_a, bibl
     assert [i["id"] for i in biblioteca.rows("CapsulaEjercicios")] == [antes[(21, 1)]]               # el resto se quito
 
 
+def test_editar_una_capsula_en_uso_avisa_cuantos_pacientes_la_ven_y_si_algo_no_es_apto(kine_a, biblioteca):
+    id_ = capsula(biblioteca)
+    biblioteca.rows("AsignacionesCapsula").append({"id": 1, "fk_id_capsula": id_, "fk_id_paciente": 1, "fecha_inicio": "2000-01-01",
+                                                   "fecha_termino": "2999-01-01", "frecuencia_semanal": 3})
+    limitacion = biblioteca.rows("Pacientes")[0]["fk_id_limitacion"]
+    biblioteca.rows("EjercicioIncompatibilidades").append({"fk_id_ejercicio": 23, "fk_id_limitacion": limitacion, "motivo": "carga"})
+    t = texto(kine_a.post(f"/capsulas/{id_}/editar", data=cuerpo(fila(0, 21), fila(1, 23)), follow_redirects=True))
+    assert "1 paciente usa esta cápsula" in t and "Pararse sobre una pierna" in t and "no apto" in t
+
+
 # -------------------------------------------------------------------- eliminar
 def test_eliminar_borra_la_capsula_y_sus_ejercicios(kine_a, biblioteca):
     id_ = capsula(biblioteca)

@@ -146,3 +146,43 @@ def test_ajustar_el_plan_sin_capsula_vigente_o_dos_veces(kine_a, con_capsula):
     for _ in range(2):
         assert kine_a.post("/paciente/1/programa/ajustar", data={"nombre": "Ajuste"}).status_code in (302, 400)
     assert len(con_capsula.rows("Capsulas")) <= 3
+
+
+# ------------------------------------------------------------------- rutinas del paciente
+@pytest.mark.parametrize("url, datos", [
+    ("/rutina/0/editar", {}), ("/rutina/999999/editar", {}), ("/rutina/99999999999999999999/editar", {}), ("/rutina/999999/eliminar", {}),
+    ("/rutina/999999/ejercicios", {"fkIdEjercicio": "9"}), ("/rutina/1/ejercicios/999999/quitar", {}), ("/rutina/1/ejercicios/999999/mover", {"direccion": "arriba"}),
+    ("/rutina/1/ejercicios/999999/evaluar", {}), ("/seleccionar_ejercicio/999999", {})])
+def test_rutinas_inexistentes_dan_404_no_500(kine_a, url, datos):
+    r = kine_a.post(url, data=datos) if "evaluar" not in url and "seleccionar" not in url else kine_a.get(url)
+    assert r.status_code == 404, (url, r.status_code)
+
+
+@pytest.mark.parametrize("datos", [{}, {"fkIdEjercicio": ""}, {"fkIdEjercicio": "abc"}, {"fkIdEjercicio": "-1"}, {"fkIdEjercicio": "0"},
+                                   {"fkIdEjercicio": "99999999999999999999"}, {"fkIdEjercicio": "999999"}, {"fkIdEjercicio": "<script>"}])
+def test_agregar_a_la_rutina_un_ejercicio_imposible_no_rompe(kine_a, datos):
+    r = kine_a.post("/rutina/1/ejercicios", data=datos)
+    assert r.status_code == 302
+
+
+@pytest.mark.parametrize("direccion", ["", "izquierda", "ARRIBA", "arriba'", "1"])
+def test_mover_con_una_direccion_invalida_da_400(kine_a, direccion):
+    assert kine_a.post("/rutina/1/ejercicios/1/mover", data={"direccion": direccion}).status_code == 400
+
+
+def test_quitar_dos_veces_el_mismo_ejercicio_de_la_rutina_no_da_500(kine_a):
+    assert kine_a.post("/rutina/1/ejercicios/1/quitar").status_code == 302
+    assert kine_a.post("/rutina/1/ejercicios/1/quitar").status_code == 404
+
+
+def test_eliminar_dos_veces_la_misma_rutina_no_da_500(kine_a, fake_db):
+    assert kine_a.post("/rutina/1/eliminar").status_code == 302
+    assert kine_a.post("/rutina/1/eliminar").status_code == 404
+    assert fake_db.rows("RutinaEjercicios") == [] or all(i["fk_id_rutina"] != 1 for i in fake_db.rows("RutinaEjercicios"))
+
+
+@pytest.mark.parametrize("titulo", ["", "   ", "x" * 5000, "<img src=x onerror=alert(1)>", "😀", "\x00"])
+def test_crear_rutina_con_titulos_raros(kine_a, titulo):
+    r = kine_a.post("/paciente/1/rutinas", data={"titulo": titulo, "objetivo": "", "notas": ""})
+    assert r.status_code in (302, 400), (titulo, r.status_code)
+    assert "<img src=x onerror=alert(1)>" not in r.get_data(as_text=True)

@@ -12,6 +12,7 @@ from flask_login import current_user, login_required
 
 from app import forms
 from app.auth import roles_required
+from app.blueprints import _advertencias
 from app.constants import (APOYOS, CATEGORIAS_EJERCICIO, MAX_EJERCICIOS_CAPSULA, MSG_CARGA_ERROR, MSG_GUARDADO_ERROR,
                            MSG_REVISA, NIVELES_OTAGO, OBJETIVOS_CAPSULA)
 from app.forms.capsulas import CapsulaForm, errores_items, valores_items
@@ -199,9 +200,30 @@ def _compositor(id_capsula):
         flash(MSG_GUARDADO_ERROR, "danger")
         return _pagina(id_capsula, valores, filas, {}, [], catalogo, niveles, status=500)
     flash(f"Cápsula «{valores['nombre']}» guardada.", "success")
+    if id_capsula:
+        _avisar_a_quienes_la_usan(repo, id_capsula, [i["fk_id_ejercicio"] for i in form.datos()["items"]])
     destino = url_for("capsulas.listar")
     log.debug("capsula %s guardada", guardada)
     return redirect(destino)
+
+
+def _avisar_a_quienes_la_usan(repo, id_capsula, ids_ejercicio):
+    """Editar una capsula en uso cambia lo que sus pacientes ven en su proxima serie: se le dice al kinesiologo y, como en la
+    asignacion (HU-11), se le avisa si algun ejercicio no es apto para la limitacion de alguno de ellos."""
+    try:
+        activas = repo.listar_asignaciones_activas_de_capsulas([id_capsula], formato.hoy().isoformat())
+        pacientes = {a["fk_id_paciente"] for a in activas}
+        if not pacientes:
+            return
+        flash(f"{len(pacientes)} paciente{'s' if len(pacientes) != 1 else ''} usa{'n' if len(pacientes) != 1 else ''} esta cápsula: "
+              "verá" + ("n" if len(pacientes) != 1 else "") + " los cambios en su próxima serie.", "info")
+        for id_paciente in sorted(pacientes):
+            paciente = repo.get_paciente(id_paciente)
+            aviso = _advertencias.para(paciente, ids_ejercicio)
+            if aviso:
+                flash(f"{paciente.get('nombre_completo')}: {aviso}", "warning")
+    except Exception:
+        log.exception("No se pudo avisar a los pacientes que usan la capsula %s", id_capsula)
 
 
 # ------------------------------------------------------ duplicar y eliminar
