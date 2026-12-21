@@ -45,3 +45,24 @@ def test_las_pantallas_no_enlazan_a_rutas_de_otro_rol(app):
             if quienes - set(permitidos):
                 huecos.append((pagina, destino, sorted(quienes - set(permitidos))))
     assert not huecos, huecos
+
+
+def _lee(ruta):
+    with open(os.path.join(RAIZ, "front", "src", ruta), encoding="utf-8") as f:
+        return f.read()
+
+
+def test_cada_boton_de_la_sesion_tiene_su_accion_en_la_conexion():
+    """Un `emit('accion', 'x')` sin `"x": () => ...` en la conexion es un boton que no hace nada (sin error visible)."""
+    for vista, conexion in (("componentes/VistaSesion.vue", "conexiones/sesion.js"), ("componentes/VistaSupervision.vue", "conexiones/supervision.js")):
+        emitidas = set(re.findall(r"""emit\(\s*['"]accion['"]\s*,\s*['"]([\w-]+)['"]""", _lee(vista)))
+        if "Sesion" in vista:      # el boton del medio cambia de papel (lib/accion_ejecucion.js)
+            emitidas |= set(re.findall(r"""return\s+['"]([\w-]+)['"]""", _lee("lib/accion_ejecucion.js")))
+        manejadas = set(re.findall(r"""["']([\w-]+)["']\s*:\s*\(\)\s*=>""", _lee(conexion)))
+        assert emitidas and emitidas <= manejadas, (vista, emitidas - manejadas)
+
+
+def test_cada_evento_de_la_pantalla_de_tiempo_real_tiene_quien_lo_escuche():
+    declarados = set(re.findall(r"""["']([\w-]+)["']""", re.search(r"defineEmits\(\[(.*?)\]\)", _lee("componentes/VistaEvaluacion.vue"), re.S).group(1)))
+    escuchados = set(re.findall(r"@([\w-]+)=", _lee("paginas/EvaluacionKine.vue")))
+    assert declarados <= escuchados, declarados - escuchados
