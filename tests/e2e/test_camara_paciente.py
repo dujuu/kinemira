@@ -397,3 +397,22 @@ def test_si_el_video_de_muestra_no_carga_se_pasa_solo_al_ejercicio_en_vez_de_que
         assert "[T7] Sentadilla" in pagina.inner_text("main")
     finally:
         pagina.close(); contexto.close()
+
+
+def test_atras_y_adelante_a_mitad_del_ejercicio_no_dejan_la_pantalla_congelada(chrome, servidor, t7):
+    contexto, pagina, consola = abrir_sesion(chrome, t7["enlace"], ESPIA)
+    try:
+        a_la_camara(pagina)
+        esperar_conteo(pagina, "1 de 2")
+        pagina.goto(servidor + "/mi")                                                 # se va a otra pantalla...
+        pagina.go_back()                                                               # ...y vuelve con «atrás»
+        pagina.wait_for_timeout(1500)
+        assert not en_blanco(pagina)
+        # o bien retoma desde cero (presentando) o sigue viva: nunca el ejercicio en pantalla con la cámara y la conexión muertas
+        if pantalla_visible(pagina) == ["ejecutando"]:
+            esperar_conteo(pagina, "1 de 2", segundos=40)
+        else:
+            assert pantalla_visible(pagina) == ["presentando"], pantalla_visible(pagina)
+        assert not consola, consola
+    finally:
+        pagina.close(); contexto.close()

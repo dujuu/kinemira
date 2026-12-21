@@ -89,10 +89,19 @@ export function conectarSesion({ vista, plan, frases, voz: vozActiva, ayudas = {
     "detener": () => ejecutor.detener(),
   };
 
-  // El navegador frena los temporizadores de una pestaña en segundo plano: al volver se recalcula con el reloj.
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) ejecutor.tick(); });
+  // El navegador frena los temporizadores de una pestaña en segundo plano: al volver se recalcula con el reloj. También puede dejar
+  // detenido el video de la cámara (sobre todo en teléfonos): se le pide seguir, o la cuenta se queda congelada sin avisar.
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) return;
+    ejecutor.tick();
+    const camara = document.getElementById("px-camara");
+    if (camara && camara.srcObject && camara.paused && typeof camara.play === "function") camara.play().catch(() => {});
+  });
   // Si se cierra la página a medias, la cámara y la conexión se cortan (el servidor guarda lo realizado).
   window.addEventListener("pagehide", () => transporte.cerrarTodo());
+  // «Atrás» o «Adelante» pueden devolver la pantalla tal como estaba (copia del navegador) pero con la cámara y la conexión ya cortadas
+  // por el «pagehide» de arriba: se vería el ejercicio congelado. Se vuelve a pedir la página: el servidor retoma donde iba la persona.
+  window.addEventListener("pageshow", (evento) => { if (evento.persisted) window.location.reload(); });
 
   ejecutor.empezar();
   return { accion: (nombre) => acciones[nombre] && acciones[nombre](), videoTerminado: () => ejecutor.videoTerminado() };
