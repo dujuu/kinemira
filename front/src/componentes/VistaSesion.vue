@@ -30,6 +30,14 @@ const AVISO = {
   sin_camara: "No usaremos la cámara en este ejercicio.",
 };
 const TIEMPO_REFUERZO_MS = 8000;
+const TEXTO_INTERRUPCION = {
+  capsula: { titulo: "Tu cápsula cambió", texto: "Tu kinesiólogo cambió tus ejercicios. Vuelve al inicio para ver los de hoy." },
+  sesion: { titulo: "Tu sesión se cerró", texto: "Abre otra vez el enlace que te dieron para seguir." },
+};
+const TEXTO_CORTE = {
+  cortada: "Se cortó tu conexión a internet. Espera un momento: cuando vuelva, el ejercicio sigue. Si no vuelve, toca «Detener».",
+  vuelta: "Volvió tu conexión. Esta serie se cuenta otra vez desde el principio.",
+};
 // El botón junto a «Detener» en la ejecución es uno solo (HU-16: dos acciones como máximo) y cambia de papel según el momento.
 const SECUNDARIA = {
   "termine": { texto: "Terminé", icono: "fa-check" },
@@ -42,6 +50,8 @@ const mensajeError = ref("");
 const correccion = ref("");
 const refuerzo = ref("");
 const conexionLenta = ref(false);
+const interrupcion = ref("");         // por qué se cortó el recorrido sin que la persona lo pidiera: "capsula" (la cambiaron o la quitaron) o "sesion" (se perdió)
+const corte = ref("");                // "cortada": se fue internet y se espera que vuelva; "vuelta": volvió (aviso breve); "": todo normal
 const grabando = ref(false);          // el ejercicio se está grabando en video (el transporte avisa; el aviso es texto, no un botón)
 const estadoCamara = ref("");
 const estadoEscenario = ref("espera");
@@ -50,6 +60,7 @@ let esqueleto = null;
 let tipoMedido = null;
 let faseVisible = null;
 let temporizadorRefuerzo = null;
+let temporizadorCorte = null;
 // Al pausar o seguir, la pantalla cambia de forma y los botones se mueven: con un doble toque (o un temblor) el segundo toque
 // podría caer sobre «Detener», que quedó justo debajo, y cortar la sesión sin querer. Por eso, durante un instante después de
 // cada cambio de pausa, los dos botones del ejercicio no hacen nada. La guarda va aquí y no en el ejecutor, que también
@@ -93,7 +104,7 @@ function render(nuevo) {
   vm.value = { ...nuevo };
   // Un aviso de error (sin cámara, no se pudo guardar...) habla de lo que acaba de pasar: al pasar a otro ejercicio o descanso ya no
   // corresponde y confunde. En las pantallas finales se deja: ahí está lo último que la persona debe saber.
-  if (faseAnterior !== vm.value.fase && !terminal.value) mensajeError.value = "";
+  if (faseAnterior !== vm.value.fase && !terminal.value) { mensajeError.value = ""; if (corte.value === "vuelta") corte.value = ""; }
   if (terminal.value || pausado.value) ocultarAvisosDeGuia();
   tipoMedido = tipo.value === "camara" ? (paso.value && paso.value.tipo_evaluacion) : null;
   if (tipo.value !== "camara" && esqueleto) esqueleto.limpiar();
@@ -166,14 +177,28 @@ function mostrarRefuerzo(texto) {
 }
 
 function alConexion(lenta) { conexionLenta.value = Boolean(lenta); }
+// Se cortó o volvió la conexión con el servidor. Mientras está cortada lo último que mostró la cámara ya no vale: se borra para que
+// la persona no crea que sigue contando.
+function alCorte(estado) {
+  clearTimeout(temporizadorCorte);
+  corte.value = estado || "";
+  if (corte.value === "cortada") {
+    estadoCamara.value = "";
+    estadoEscenario.value = "espera";
+    if (esqueleto) esqueleto.limpiar();
+  } else if (corte.value === "vuelta") {
+    temporizadorCorte = setTimeout(() => { corte.value = ""; }, TIEMPO_REFUERZO_MS);
+  }
+}
 function alGrabar(activo) { grabando.value = Boolean(activo); }
 function mostrarError(texto) { mensajeError.value = texto; }
 function alTerminar(modelo) { render({ ...modelo, fase: "terminada" }); }
 function alDetener(modelo) { render({ ...modelo, fase: "detenida" }); }
+function alInterrumpir(codigo, modelo) { interrupcion.value = codigo; render({ ...modelo, fase: "detenida" }); }
 function conectarEsqueleto(e) { esqueleto = e; }
 
 defineExpose({
-  render, alCuadro, mostrarCorreccion, mostrarRefuerzo, alConexion, alGrabar, alTerminar, alDetener, conectarEsqueleto,
+  render, alCuadro, mostrarCorreccion, mostrarRefuerzo, alConexion, alCorte, alGrabar, alTerminar, alDetener, alInterrumpir, conectarEsqueleto,
   error: mostrarError,
 });
 </script>
@@ -187,6 +212,7 @@ defineExpose({
     </div>
   </header>
   <p class="px-mensaje px-mensaje--error" data-campo="error" role="alert" :hidden="!mensajeError">{{ mensajeError }}</p>
+  <p class="px-mensaje px-mensaje--aviso px-centro" data-campo="corte" role="status" :hidden="!corte">{{ TEXTO_CORTE[corte] }}</p>
   <!-- Lo que la guía dice también se ve: una corrección a la vez y el refuerzo (la voz es una ayuda, no la única vía). -->
   <p class="px-mensaje px-mensaje--aviso px-centro" data-campo="correccion" role="status" :hidden="!correccion">{{ correccion }}</p>
   <p class="px-mensaje px-mensaje--exito px-centro" data-campo="refuerzo" role="status" :hidden="!refuerzo">{{ refuerzo }}</p>
@@ -278,8 +304,8 @@ defineExpose({
 
   <section data-pantalla="detenida" class="px-bienvenida" :hidden="pantalla !== 'detenida'">
     <span class="px-insignia px-insignia--aviso" aria-hidden="true"><i class="fa-solid fa-mug-hot"></i></span>
-    <h1 class="px-titulo px-centro" tabindex="-1" data-titulo>Guardamos lo que hiciste</h1>
-    <p class="px-grande px-centro">Cuando quieras, puedes seguir.</p>
+    <h1 class="px-titulo px-centro" tabindex="-1" data-titulo>{{ interrupcion ? TEXTO_INTERRUPCION[interrupcion].titulo : "Guardamos lo que hiciste" }}</h1>
+    <p class="px-grande px-centro">{{ interrupcion ? TEXTO_INTERRUPCION[interrupcion].texto : "Cuando quieras, puedes seguir." }}</p>
     <div class="px-acciones"><a class="px-boton" :href="props.urlInicio">Volver al inicio</a></div>
   </section>
 </template>

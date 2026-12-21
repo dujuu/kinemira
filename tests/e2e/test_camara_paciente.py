@@ -133,6 +133,33 @@ def pantalla_visible(pagina):
     return pagina.evaluate("[...document.querySelectorAll('[data-pantalla]')].filter(s => !s.hidden).map(s => s.dataset.pantalla)")
 
 
+def test_si_quitan_la_capsula_mientras_hace_el_ejercicio_se_le_explica(chrome, servidor, t7, repo):
+    contexto, pagina, consola = abrir_sesion(chrome, t7["enlace"])
+    try:
+        repo.eliminar_asignacion(t7["asignacion"])                                  # el kinesiólogo la quita en ese momento
+        pagina.click("[data-pantalla=presentando] [data-accion=empezar]")
+        pagina.wait_for_timeout(2500)
+        cuerpo = pagina.inner_text("main").lower()
+        assert "cápsula" in cuerpo and ("cambi" in cuerpo or "ya no" in cuerpo), cuerpo
+        assert pagina.locator("a:has-text('Volver al inicio')").is_visible()
+        assert [r for r in registros(repo, t7["paciente"])] == []
+    finally:
+        pagina.close(); contexto.close()
+
+
+def test_si_se_pierde_la_sesion_a_mitad_se_le_dice_que_abra_su_enlace(chrome, servidor, t7, repo):
+    contexto, pagina, consola = abrir_sesion(chrome, t7["enlace"])
+    try:
+        contexto.clear_cookies()                                                    # venció o la borraron
+        pagina.click("[data-pantalla=presentando] [data-accion=empezar]")
+        pagina.wait_for_timeout(2500)
+        cuerpo = pagina.inner_text("main").lower()
+        assert "enlace" in cuerpo or "sesión" in cuerpo, cuerpo
+        assert not en_blanco(pagina) and not consola, consola
+    finally:
+        pagina.close(); contexto.close()
+
+
 def test_si_quitan_la_capsula_justo_antes_de_guardar_un_ejercicio_se_guarda_igual_sin_error_500(chrome, servidor, t7, repo):
     contexto, pagina, consola = abrir_sesion(chrome, t7["enlace"], falla_de_camara("NotAllowedError"))
     try:

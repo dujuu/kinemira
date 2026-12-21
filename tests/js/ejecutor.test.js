@@ -15,7 +15,7 @@ function armar(planObjeto, opciones = {}) {
   const llamadas = [];
   const vista = { renders: [], errores: [], terminada: 0, detenida: 0, cuadros: [], inicios: 0, cierres: [], pausas: 0, reanudadas: 0,
                   alIniciarSerie() { this.inicios++; }, alCerrarSerie(r) { this.cierres.push(r); }, render(v) { this.renders.push(v); },
-                  error(t) { this.errores.push(t); }, alTerminar() { this.terminada++; }, alDetener() { this.detenida++; },
+                  error(t) { this.errores.push(t); }, alTerminar() { this.terminada++; }, alDetener() { this.detenida++; }, alInterrumpir(codigo) { this.interrupciones.push(codigo); }, interrupciones: [],
                   alCuadro(d) { this.cuadros.push(d); }, alCorte(estado) { this.cortes.push(estado); }, cortes: [], alPausar() { this.pausas++; }, alReanudar() { this.reanudadas++; } };
   const transporte = {
     hooks: {}, socket: null, aperturas: 0, conexiones: 0, reinicios: 0, finalizaciones: 0, cierres: 0, cierresConexion: 0,
@@ -438,4 +438,74 @@ test("si el token de una serie sin camara fallo al empezar (sin internet), se pi
   await e.termine();
   assert.equal(llamadas.filter((l) => l.url === "/mi/sesion/paso").length, 1);
   assert.equal(vista.terminada, 1);
+});
+
+// ---- la capsula cambio o la sesion se perdio a mitad del recorrido
+function fetchConEstado(estado, extra = {}) {
+  return async () => ({ ok: false, status: estado, redirected: false, json: async () => ({ mensaje: "x" }), ...extra });
+}
+
+for (const [nombre, respuesta, codigo] of [
+  ["quitaron la capsula (409)", { status: 409 }, "capsula"],
+  ["sacaron el ejercicio de la capsula (400 con mensaje)", { status: 400 }, "capsula"],
+  ["la sesion se perdio y el servidor manda al ingreso (redireccion)", { status: 200, ok: true, redirected: true }, "sesion"],
+  ["la sesion se perdio (401)", { status: 401 }, "sesion"],
+  ["la sesion se perdio y falla el CSRF (400 sin mensaje)", { status: 400, json: async () => { throw new Error("html"); } }, "sesion"],
+]) {
+  test(`al empezar un ejercicio con camara: ${nombre} corta el recorrido y lo explica (${codigo})`, async () => {
+    const { e, vista, transporte } = armar(plan(camara()));
+    e.fetch = fetchConEstado(respuesta.status, respuesta);
+    await e.empezar();
+    await e.comenzar();
+    await reposo();
+    assert.deepEqual(vista.interrupciones, [codigo]);
+    assert.equal(vista.detenida, 0);
+    assert.equal(vista.errores.length, 0);                                       // no se disfraza de «problema de la camara»
+    assert.equal(transporte.aperturas, 0);                                       // y ni siquiera se prende la camara
+    assert.equal(e.vm.fase, M.FASE.DETENIDA);
+  });
+}
+
+test("en un ejercicio declarado, si quitaron la capsula tambien se corta y no dice «pero puedes seguir»", async () => {
+  const { e, vista } = armar(plan(declarado()));
+  e.fetch = fetchConEstado(409);
+  await e.empezar();
+  await e.comenzar();
+  await reposo();
+  assert.deepEqual(vista.interrupciones, ["capsula"]);
+  assert.equal(vista.errores.length, 0);
+});
+
+test("si la sesion se pierde al guardar un ejercicio declarado se avisa que se cerro la sesion", async () => {
+  const { e, vista } = armar(plan(declarado(), declarado()));
+  const original = e.fetch;
+  e.fetch = async (url, init) => (url.endsWith("/paso") ? { ok: true, status: 200, redirected: true, json: async () => { throw new Error("html"); } } : original(url, init));
+  await e.empezar();
+  await e.comenzar();
+  await reposo();
+  await e.termine();
+  await reposo();
+  assert.deepEqual(vista.interrupciones, ["sesion"]);
+  assert.equal(vista.errores.length, 0);
+});
+
+test("un fallo de red normal (sin codigo) sigue siendo «no pudimos guardar, pero puedes seguir»", async () => {
+  const { e, vista } = armar(plan(declarado()), { fetchFalla: true });
+  await e.empezar();
+  await e.comenzar();
+  await reposo();
+  assert.deepEqual(vista.interrupciones, []);
+  assert.equal(vista.errores.at(-1), "No pudimos guardar este ejercicio, pero puedes seguir.");
+});
+
+test("si el servidor rechaza la conexion por sesion vencida (connect_error «no autenticado») se corta con el aviso de sesion", async () => {
+  const { e, vista, transporte } = armar(plan(camara()));
+  await e.empezar();
+  await e.comenzar();
+  await reposo();
+  transporte.hooks.onErrorConexion(new Error("no autenticado"));
+  await reposo();
+  assert.deepEqual(vista.interrupciones, ["sesion"]);
+  transporte.hooks.onErrorConexion(new Error("xhr poll error"));                  // sin red: no es una sesion perdida
+  assert.deepEqual(vista.interrupciones, ["sesion"]);
 });

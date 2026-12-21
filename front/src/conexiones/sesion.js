@@ -44,6 +44,7 @@ export function conectarSesion({ vista, plan, frases, voz: vozActiva, ayudas = {
     render: (vm) => { vista.render(vm); alCambiarFase(vm); },
     error: (texto) => vista.error(texto),
     alConexion: (lenta) => vista.alConexion(lenta),
+    alCorte: (estado) => vista.alCorte(estado),
     alGrabar: (activo) => vista.alGrabar(activo),
     alCuadro: (datos) => { vista.alCuadro(datos); guia.alCuadro(datos); },
     alIniciarSerie: () => guia.reiniciar(),
@@ -53,6 +54,7 @@ export function conectarSesion({ vista, plan, frases, voz: vozActiva, ayudas = {
     alCerrarSerie: (resultado) => guia.alCerrarSerie(resultado),
     alTerminar: (vm) => vista.alTerminar(vm),
     alDetener: (vm) => { guia.alCerrar(); vista.alDetener(vm); },
+    alInterrumpir: (codigo, vm) => { guia.alCerrar(); vista.alInterrumpir(codigo, vm); },
   };
   // El navegador solo deja hablar tras un toque de la persona: el primero habilita la voz.
   raiz.addEventListener("click", () => voz.desbloquear(), { once: true });
