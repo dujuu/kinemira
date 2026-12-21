@@ -37,3 +37,26 @@ def test_parametros_de_auditoria_descartan_lo_que_la_base_no_puede_atender():
     p = ParametrosAuditoria.desde_args({"usuario": GIGANTE, "paciente": GIGANTE, "pagina": GIGANTE,
                                         "desde": "0001-01-01", "hasta": "9999-12-31"})
     assert (p.usuario, p.paciente, p.pagina, p.desde, p.hasta) == (None, None, 1, None, None)
+
+
+def test_alta_duplicada_por_doble_clic_dice_que_el_usuario_ya_existe(admin, monkeypatch):
+    """La segunda alta casi simultanea pasa la revision previa y choca con la unicidad de la base: antes daba 500."""
+    from app.repositories import get_repo
+
+    repo_cls = type(get_repo())
+    original_existe = repo_cls.username_existe
+    llamadas = []
+
+    def existe(self, username):
+        llamadas.append(username)
+        return False if len(llamadas) == 1 else original_existe(self, username)
+
+    def crear(self, *a, **k):
+        raise RuntimeError('duplicate key value violates unique constraint "Usuarios_username_key"')
+
+    monkeypatch.setattr(repo_cls, "username_existe", existe)
+    monkeypatch.setattr(repo_cls, "crear_usuario", crear)
+    # el usuario «kinea» ya existe en la base falsa; la primera revision dice que no (la carrera)
+    r = admin.post("/usuarios/nuevo", data={"nombre_completo": "Otra Persona", "username": "kinea", "rol": "Kinesiologo"})
+    assert r.status_code == 400
+    assert "Ese usuario ya existe" in r.get_data(as_text=True)

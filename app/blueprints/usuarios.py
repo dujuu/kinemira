@@ -121,6 +121,13 @@ def _nombre(usuario):
     return usuario.get("nombre_completo") or usuario.get("username")
 
 
+def _username_ya_existe(repo, username):
+    try:
+        return repo.username_existe(username)
+    except Exception:
+        return False
+
+
 @bp.route("", methods=["GET"])
 @login_required
 @roles_required("Administrador")
@@ -149,6 +156,10 @@ def nuevo():
     try:
         repo.crear_usuario(username, hash_password(clave), form.rol.data, nombre, debe_cambiar_password=True)
     except Exception:
+        # Dos altas casi a la vez (doble clic): la segunda choca con la restriccion de unicidad de la base.
+        if _username_ya_existe(repo, username):
+            flash(MSG_REVISA, "danger")
+            return _render_form("nuevo", valores, {"username": "Ese usuario ya existe. Elige otro."}, status=400)
         log.exception("Error al crear el usuario %s", username)
         flash(MSG_GUARDADO_ERROR, "danger")
         return _render_form("nuevo", valores, status=500)
