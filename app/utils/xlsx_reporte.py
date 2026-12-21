@@ -13,6 +13,7 @@ con «=» no debe ejecutarse al abrir el archivo en Excel."""
 from io import BytesIO
 
 from openpyxl import Workbook
+from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 
@@ -30,7 +31,17 @@ TENDENCIAS = {"mejora": "Mejora", "baja": "Baja", "estable": "Estable", None: "P
 ACCIONES = {"subir": "Subir la exigencia", "bajar": "Bajar la exigencia", "tecnica": "Revisar la técnica"}
 
 
+TOPE_CELDA = 32767                  # lo que cabe en una celda de Excel
+
+
+def _limpio(valor):
+    """Un texto con caracteres de control (un nombre pegado de otro programa, un NUL) hace fallar a openpyxl y se perdia el archivo
+    entero: se quitan esos caracteres y se recorta a lo que cabe en una celda."""
+    return ILLEGAL_CHARACTERS_RE.sub("", valor)[:TOPE_CELDA] if isinstance(valor, str) else valor
+
+
 def _escribir(hoja, fila, columna, valor, formato=None, negrita=False):
+    valor = _limpio(valor)
     celda = hoja.cell(row=fila, column=columna, value=valor)
     if isinstance(valor, str):
         celda.data_type = "s"            # texto, nunca formula (ver el encabezado del modulo)
