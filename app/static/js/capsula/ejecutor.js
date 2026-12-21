@@ -52,6 +52,7 @@
     if (nombre === "TypeError" || !error) return MSG_CAMARA_POR_CAUSA.SinSoporte;
     return MSG_CAMARA;
   }
+  const MSG_CAMARA_PERDIDA = `Se desconectó la cámara. ${SIGUE}`;
   const MSG_SIN_CONTADOR = `No pudimos conectar la cámara con el contador. ${SIGUE}`;
   const MSG_SIN_INTERNET = `Sigue sin haber internet y no pudimos usar la cámara. ${SIGUE}`;
   const ESPERA_CORTE_MS = 30000;     // cuánto se espera a que vuelva la conexión antes de seguir el ejercicio sin cámara
@@ -98,7 +99,7 @@
           onFrame: (datos) => this._alCuadro(datos),
           onConexionLenta: (lenta) => { if (this.vista.alConexion) this.vista.alConexion(lenta); },
           onGrabando: (activo) => { if (this.vista.alGrabar) this.vista.alGrabar(activo); },
-          onCamaraPerdida: () => this._camaraNoDisponible(),
+          onCamaraPerdida: () => this._camaraNoDisponible(MSG_CAMARA_PERDIDA),
           onErrorSesion: () => this._camaraNoDisponible(MSG_SIN_CONTADOR),
           onDesconexion: () => this._conexionPerdida(),
           onErrorConexion: (error) => { if (error && /no autenticado/i.test(error.message || "")) this._interrumpir("sesion"); },

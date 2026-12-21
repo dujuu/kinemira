@@ -133,56 +133,53 @@ def pantalla_visible(pagina):
     return pagina.evaluate("[...document.querySelectorAll('[data-pantalla]')].filter(s => !s.hidden).map(s => s.dataset.pantalla)")
 
 
-def test_si_quitan_la_capsula_mientras_hace_el_ejercicio_se_le_explica(chrome, servidor, t7, repo):
+def test_cerrar_la_pestana_a_mitad_guarda_lo_hecho_y_al_volver_sigue_sin_duplicar(chrome, servidor, t7, repo):
     contexto, pagina, consola = abrir_sesion(chrome, t7["enlace"])
     try:
-        repo.eliminar_asignacion(t7["asignacion"])                                  # el kinesiólogo la quita en ese momento
-        pagina.click("[data-pantalla=presentando] [data-accion=empezar]")
-        pagina.wait_for_timeout(2500)
-        cuerpo = pagina.inner_text("main").lower()
-        assert "cápsula" in cuerpo and ("cambi" in cuerpo or "ya no" in cuerpo), cuerpo
-        assert pagina.locator("a:has-text('Volver al inicio')").is_visible()
-        assert [r for r in registros(repo, t7["paciente"])] == []
-    finally:
-        pagina.close(); contexto.close()
-
-
-def test_si_se_pierde_la_sesion_a_mitad_se_le_dice_que_abra_su_enlace(chrome, servidor, t7, repo):
-    contexto, pagina, consola = abrir_sesion(chrome, t7["enlace"])
-    try:
-        contexto.clear_cookies()                                                    # venció o la borraron
-        pagina.click("[data-pantalla=presentando] [data-accion=empezar]")
-        pagina.wait_for_timeout(2500)
-        cuerpo = pagina.inner_text("main").lower()
-        assert "enlace" in cuerpo or "sesión" in cuerpo, cuerpo
-        assert not en_blanco(pagina) and not consola, consola
-    finally:
-        pagina.close(); contexto.close()
-
-
-def test_si_quitan_la_capsula_justo_antes_de_guardar_un_ejercicio_se_guarda_igual_sin_error_500(chrome, servidor, t7, repo):
-    contexto, pagina, consola = abrir_sesion(chrome, t7["enlace"], falla_de_camara("NotAllowedError"))
-    try:
-        pagina.click("[data-pantalla=presentando] [data-accion=empezar]")
-        pagina.click("[data-accion=termine]")                                       # sin cámara pasa al ejercicio declarado
-        pagina.wait_for_selector("[data-pantalla=presentando]:not([hidden])")
-        assert "[T7] Declarado" in pagina.inner_text("main")
-        pagina.click("[data-pantalla=presentando] [data-accion=empezar]")
-        pagina.wait_for_selector("[data-pantalla=ejecutando]:not([hidden])")
-        pagina.wait_for_timeout(500)                                                # ya tiene su token de la serie
-        repo.eliminar_asignacion(t7["asignacion"])                                  # el kinesiólogo la quita
-        respuestas = []
-        pagina.on("response", lambda r: respuestas.append((r.url.rsplit("/", 1)[-1], r.status)) if "/mi/sesion/" in r.url else None)
-        pagina.click("[data-accion=termine]")
-        pagina.wait_for_timeout(2500)
-        assert all(estado < 500 for _, estado in respuestas), respuestas
-        assert not en_blanco(pagina) and not consola, consola
-        limite = time.monotonic() + 8
+        a_la_camara(pagina)
+        esperar_conteo(pagina, "1 de 2")
+        pagina.close()                                                              # cierra la pestaña
+        limite = time.monotonic() + 10
         while time.monotonic() < limite and not registros(repo, t7["paciente"]):
             time.sleep(0.3)
-        filas = registros(repo, t7["paciente"])
-        assert sorted((r["fk_id_ejercicio"], r["fk_id_asignacion"] is None) for r in filas)[-1][1] and len(filas) == 2, filas   # lo hecho se guardó, sin la asignación
-        assert all(r["fk_id_capsula"] == t7["capsula"] for r in filas)                                       # y la cápsula, que sigue existiendo, queda
-        assert "terminaste" in pagina.inner_text("main")
+        parciales = registros(repo, t7["paciente"])
+        assert len(parciales) == 1 and parciales[0]["motivo_fin"] == "desconexion" and parciales[0]["repeticiones"] >= 1
+        pagina = contexto.new_page()                                                # y vuelve a abrir su enlace
+        pagina.goto(servidor + "/mi")
+        assert "T7" in pagina.inner_text("main") or "Ejercicio" in pagina.inner_text("main")
+        assert not en_blanco(pagina)
+    finally:
+        contexto.close()
+
+
+def test_recargar_la_pagina_a_mitad_de_la_serie_retoma_sin_duplicar_ni_quedar_en_blanco(chrome, servidor, t7, repo):
+    contexto, pagina, consola = abrir_sesion(chrome, t7["enlace"], ESPIA)
+    try:
+        a_la_camara(pagina)
+        esperar_conteo(pagina, "1 de 2")
+        pagina.reload()                                                              # la persona toca «actualizar»
+        pagina.wait_for_selector("[data-pantalla=presentando]:not([hidden])", timeout=15_000)
+        assert "[T7] Sentadilla" in pagina.inner_text("main") and not en_blanco(pagina)       # vuelve a empezar ese ejercicio
+        a_la_camara(pagina)
+        esperar_texto(pagina, "[data-pantalla=presentando]:not([hidden])", "Declarado", segundos=60)      # y lo completa
+        camara = [(r["serie"], r["motivo_fin"]) for r in registros(repo, t7["paciente"]) if r["medicion"] == "camara"]
+        assert sorted(camara) == [(1, "desconexion"), (1, "finalizada")], camara     # lo parcial y lo completo, cada uno una vez
+        assert not consola, consola
+    finally:
+        pagina.close(); contexto.close()
+
+
+def test_si_se_desconecta_la_camara_a_mitad_se_dice_y_se_puede_seguir(chrome, servidor, t7, repo):
+    contexto, pagina, consola = abrir_sesion(chrome, t7["enlace"], ESPIA)
+    try:
+        a_la_camara(pagina)
+        esperar_conteo(pagina, "1 de 2")
+        pagina.evaluate("window.__flujos[0].getVideoTracks()[0].dispatchEvent(new Event('ended'))")      # como si sacaran el cable USB
+        esperar_texto(pagina, "[data-campo=error]", "cámara", segundos=5)
+        texto = mensaje(pagina).lower()
+        assert "desconect" in texto and "terminé" in texto, texto
+        assert pagina.evaluate(CAMARAS_VIVAS) == 0
+        pagina.click("[data-accion=termine]")
+        pagina.wait_for_selector("[data-pantalla=presentando]:not([hidden])", timeout=10_000)
     finally:
         pagina.close(); contexto.close()

@@ -509,3 +509,15 @@ test("si el servidor rechaza la conexion por sesion vencida (connect_error «no 
   transporte.hooks.onErrorConexion(new Error("xhr poll error"));                  // sin red: no es una sesion perdida
   assert.deepEqual(vista.interrupciones, ["sesion"]);
 });
+
+test("si la camara se desconecta a mitad de la serie se dice que se desconecto y se sigue sin camara", async () => {
+  const { e, vista, transporte } = armar(plan(camara({ series: 1 })));
+  await e.empezar();
+  await e.comenzar();
+  await reposo();
+  transporte.hooks.onCamaraPerdida();
+  await reposo();
+  assert.ok(vista.errores.at(-1).startsWith("Se desconectó la cámara."), vista.errores.at(-1));
+  assert.equal(transporte.camarasCerradas, 1);
+  assert.equal(e.vm.sinCamara, true);
+});
