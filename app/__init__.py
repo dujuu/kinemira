@@ -5,6 +5,7 @@ entorno o .env (no versionado; ver .env.example).
 """
 
 from flask import Flask
+from werkzeug.routing import IntegerConverter
 
 from app.extensions import crear_cliente_supabase, csrf, login_manager, socketio
 from app.seguridad import configurar_seguridad
@@ -14,8 +15,18 @@ from app.settings import get_settings
 supabase = crear_cliente_supabase()
 
 
+class EnteroDeLaBase(IntegerConverter):
+    """``<int:id>`` que no pasa del bigint de Postgres: un id como /paciente/99999999999999999999 llegaba a la base, que
+    respondia «out of range» y la pantalla daba 500. Con el tope es una ruta que no existe (404), como cualquier otra direccion."""
+
+    def __init__(self, map, **opciones):
+        opciones.setdefault("max", 9223372036854775807)
+        super().__init__(map, **opciones)
+
+
 def create_app() -> Flask:
     aplicacion = Flask(__name__)
+    aplicacion.url_map.converters["int"] = EnteroDeLaBase
     ajustes = get_settings()
     from app.logs import configurar_logs
     configurar_logs(ajustes.log_nivel)
