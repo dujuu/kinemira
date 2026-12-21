@@ -145,6 +145,11 @@ def editar(id_capsula):
     return _compositor(id_capsula)
 
 
+def _indices_de_filas():
+    """Posiciones de fila distintas que llegaron en el formulario (``items-<n>-campo``)."""
+    return {k.split("-")[1] for k in request.form if k.startswith("items-") and k.count("-") >= 2}
+
+
 def _compositor(id_capsula):
     repo = get_repo()
     try:
@@ -164,6 +169,11 @@ def _compositor(id_capsula):
 
     form = CapsulaForm(request.form)
     accion = request.form.get("accion") or "guardar"
+    if accion == "guardar" and len(_indices_de_filas()) > MAX_EJERCICIOS_CAPSULA:
+        # WTForms descartaria las filas de mas sin avisar: se guardaria una capsula distinta de la enviada.
+        flash(f"Una cápsula admite hasta {MAX_EJERCICIOS_CAPSULA} ejercicios.", "danger")
+        return _pagina(id_capsula, {"nombre": request.form.get("nombre", ""), "objetivo": request.form.get("objetivo", ""),
+                                    "notas": request.form.get("notas", "")}, valores_items(form), {}, [], catalogo, niveles, status=400)
     valores = {"nombre": form.nombre.data or "", "objetivo": form.objetivo.data or "", "notas": form.notas.data or ""}
     filas = valores_items(form)
     if accion != "guardar":
