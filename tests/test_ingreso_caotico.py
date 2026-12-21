@@ -142,3 +142,5 @@ def test_demasiados_intentos_se_explica_a_la_persona_mayor_sin_pistas_sobre_el_c
 def test_el_error_del_personal_sigue_igual(app, fake_db):
     r = app.test_client().get("/ruta-que-no-existe")
     assert _props(r)["componente"] == "ErrorPagina"
+
+
