@@ -10,6 +10,8 @@ CAMPOS_REGISTRO = (
 )
 
 
+VINCULOS_DE_CAPSULA = ("fk_id_capsula", "fk_id_item_capsula", "fk_id_asignacion")
+
 PAGINA = 1000        # max_rows de la base (supabase/config.toml): una respuesta nunca trae mas filas que esto
 
 
@@ -45,8 +47,16 @@ class RegistrosMixin:
         try:
             fila = _primera(self._tabla("Registros").insert(_solo_permitidos(datos, CAMPOS_REGISTRO)).execute())
         except Exception as error:
-            if "23505" in str(error) or "duplicate key" in str(error).lower():
+            texto = str(error).lower()
+            if "23505" in texto or "duplicate key" in texto:
                 return self.get_registro_de_camara(datos["sesion_camara"]), False
+            if ("23503" in texto or "foreign key" in texto) and any(datos.get(c) for c in VINCULOS_DE_CAPSULA):
+                # El profesional quitó la cápsula (o su asignación) mientras la persona hacía el ejercicio: lo que hizo es real y se
+                # guarda igual, sin esos vínculos (es lo mismo que deja la base con «on delete set null» al quitarla después).
+                # Antes esto daba un error 500 y la serie se perdía.
+                # Primero solo la asignación (lo que más se quita); si sigue fallando, la cápsula o su ejercicio también se fueron: todos los vínculos.
+                soltar = ("fk_id_asignacion",) if datos.get("fk_id_asignacion") else VINCULOS_DE_CAPSULA
+                return self.guardar_registro_de_camara({**datos, **{c: None for c in soltar}})
             raise
         return fila, True
 
