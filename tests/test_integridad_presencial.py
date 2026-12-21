@@ -113,8 +113,9 @@ def canal(app, login_as, monkeypatch):
     monkeypatch.setattr(socket_events, "EjercicioSession", Motor)
     abiertos = []
 
-    def abrir(cliente, payload=None, frames=3):
-        c = socketio.test_client(flask_app, flask_test_client=cliente)
+    def abrir(cliente, payload=None, frames=3, zona=None):
+        """``zona="paciente"``: lo que declara la pantalla de la persona mayor para usar SU sesion y no la del personal (app/zonas.py)."""
+        c = socketio.test_client(flask_app, flask_test_client=cliente, query_string=f"zona={zona}" if zona else None)
         abiertos.append(c)
         c.get_received()
         if payload is not None:
@@ -158,7 +159,7 @@ PRUEBAS_DE_ACCESO = [
     ("kinea", 1, 200), ("kinea", 2, 200), ("kinea", 3, 404), ("kinea", 999, 404),
     ("kineb", 3, 200), ("kineb", 1, 404), ("kineb", 2, 404), ("kineb", 999, 404),
     ("admin", 1, 403), ("admin", 3, 403), ("admin", 999, 403),
-    ("paciente", 1, 403), ("paciente", 3, 403), ("paciente", 999, 403),
+    ("paciente", 1, 302), ("paciente", 3, 302), ("paciente", 999, 302),     # la persona mayor no tiene sesion en la zona del personal: al login
     (None, 1, 302), (None, 999, 302),
 ]
 
@@ -341,7 +342,7 @@ def test_el_token_de_un_kinesiologo_no_sirve_al_administrador_ni_a_la_persona_ma
     biblioteca(fake_db, "squat")
     token = token_de_sesion(kine_a, 1, "squat")
     for quien in ("admin", "kineb", "paciente"):
-        c = canal(login_as(quien), token, frames=2)
+        c = canal(login_as(quien), token, frames=2, zona="paciente" if quien == "paciente" else None)
         assert "error_sesion" in eventos(c), quien
         c.emit("finalizar_sesion", callback=True)
         c.disconnect()
@@ -562,7 +563,7 @@ def test_la_pantalla_ignora_el_token_y_el_paciente_que_vengan_en_la_direccion(ki
 
 
 def test_la_persona_mayor_y_el_anonimo_no_ven_la_pantalla_ni_el_selector(app, login_as, fake_db):
-    assert login_as("paciente").get("/video_template").status_code == 403
+    assert login_as("paciente").get("/video_template").status_code == 302          # sin sesion en la zona del personal: al login
     r = app.test_client().get("/video_template")
     assert r.status_code == 302 and "/login" in r.headers["Location"]
 

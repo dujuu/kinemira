@@ -68,7 +68,7 @@ def test_sin_pacientes_el_panel_invita_a_registrar_el_primero(kine_a, fake_db):
 
 def test_el_panel_es_solo_del_kinesiologo(login_as, client):
     assert login_as("admin").get(PANEL).status_code == 403
-    assert login_as("paciente").get(PANEL).status_code == 403
+    assert login_as("paciente").get(PANEL).status_code == 302
     r = client.get(PANEL)
     assert r.status_code == 302 and "/login" in r.headers["Location"]
 
@@ -106,7 +106,7 @@ def test_el_excel_del_grupo_queda_en_la_auditoria_y_es_solo_del_kinesiologo(kine
     kine_a.get(XLSX_GRUPO)
     (e,) = [a for a in fake_db.rows("Auditoria") if a["accion"] == "panel.datos_xlsx"]
     assert e["usuario_id"] == KINE_A and e["resultado"] == "ok"
-    assert login_as("admin").get(XLSX_GRUPO).status_code == 403 and login_as("paciente").get(XLSX_GRUPO).status_code == 403
+    assert login_as("admin").get(XLSX_GRUPO).status_code == 403 and login_as("paciente").get(XLSX_GRUPO).status_code == 302
     assert client.get(XLSX_GRUPO).status_code == 302
 
 
@@ -123,7 +123,7 @@ def test_el_excel_del_paciente_se_baja_como_archivo_y_trae_sus_series(kine_a, fa
 
 def test_el_excel_del_paciente_es_solo_de_su_kinesiologo_y_queda_en_la_auditoria(kine_a, login_as, client, fake_db):
     assert login_as("kineb").get(XLSX_PACIENTE).status_code == 403
-    assert login_as("paciente").get(XLSX_PACIENTE).status_code == 403
+    assert login_as("paciente").get(XLSX_PACIENTE).status_code == 302
     assert login_as("admin").get(XLSX_PACIENTE).status_code == 403
     assert client.get(XLSX_PACIENTE).status_code == 302
     assert kine_a.get("/paciente/9999/datos.xlsx").status_code in (403, 404)

@@ -2,11 +2,13 @@
 
 import logging
 
+from flask import has_request_context
 from flask_login import UserMixin
 
 from app.constants import ROLES  # noqa: F401  (se reexporta por compatibilidad)
 from app.extensions import login_manager
 from app.repositories import get_repo
+from app.zonas import rol_permitido_en_la_zona
 
 log = logging.getLogger(__name__)
 
@@ -25,6 +27,8 @@ def load_user(id):
         return None
     if fila is None or not fila.get("activo", True):
         return None
+    if has_request_context() and not rol_permitido_en_la_zona(fila.get("rol")):
+        return None        # una cookie del otro tipo de cuenta (p. ej. un «remember» antiguo) no inicia sesion en esta zona
     if fila.get("rol") == "Paciente" and _paciente_dado_de_baja(fila.get("fk_id_paciente")):
         return None        # dar de baja la ficha cierra tambien la cuenta de la persona mayor
     return usuario_desde_fila(fila)

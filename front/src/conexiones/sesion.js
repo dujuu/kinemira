@@ -14,6 +14,8 @@ export function conectarSesion({ vista, plan, frases, voz: vozActiva, ayudas = {
     video: document.getElementById("px-camara"),
     canvas: document.getElementById("px-captura"),
     io: window.io,
+    // La pantalla de la persona mayor usa SU sesión (cookie propia) y no la del personal, aunque compartan navegador (app/zonas.py).
+    opcionesIo: { query: { zona: "paciente" } },
     // Si la persona autorizó el video, el servidor manda un ticket con cada serie y el transporte la graba y la sube; si no, no hace nada.
     grabacion: grabacionDelNavegador(urlGrabacion, csrf),
   });

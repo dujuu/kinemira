@@ -211,9 +211,11 @@ def test_un_kinesiologo_ajeno_no_puede_generar_el_acceso_de_otro_paciente(login_
     assert login_as("kineb").post("/paciente/1/acceso").status_code == 403
 
 
-def test_la_persona_mayor_no_puede_generar_ni_revocar_accesos(login_as):
+def test_la_persona_mayor_no_puede_generar_ni_revocar_accesos(login_as, fake_db):
     c = login_as("paciente")
-    assert c.post("/paciente/1/acceso").status_code == 403 and c.post("/paciente/1/acceso/revocar").status_code == 403
+    antes = [dict(a) for a in fake_db.rows("AccesosPaciente")]
+    assert c.post("/paciente/1/acceso").status_code == 302 and c.post("/paciente/1/acceso/revocar").status_code == 302   # sin sesion en la zona del personal: al login
+    assert [dict(a) for a in fake_db.rows("AccesosPaciente")] == antes          # ni se generó uno nuevo ni se revocó el suyo
 
 
 # --------------------------------------------------- el kinesiologo genera el acceso

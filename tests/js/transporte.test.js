@@ -33,6 +33,22 @@ function armar(opciones = {}) {
 
 const esperar = (ms = 15) => new Promise((r) => setTimeout(r, ms));
 
+test("las opciones de Socket.IO (la zona de la persona mayor) viajan al abrir la conexión, junto con forceNew", () => {
+  const recibidas = [];
+  const socket = new SocketFalso();
+  const { t } = armar({ io: (opciones) => { recibidas.push(opciones); return socket; }, opcionesIo: { query: { zona: "paciente" } } });
+  t.conectar();
+  assert.deepEqual(recibidas, [{ query: { zona: "paciente" }, forceNew: true }]);
+});
+
+test("sin opciones propias solo se pide forceNew (la pantalla del kinesiólogo no cambia)", () => {
+  const recibidas = [];
+  const socket = new SocketFalso();
+  const { t } = armar({ io: (opciones) => { recibidas.push(opciones); return socket; } });
+  t.conectar();
+  assert.deepEqual(recibidas, [{ forceNew: true }]);
+});
+
 test("al conectar envía iniciar_sesion con el payload y no manda cuadros hasta que el servidor confirma", async () => {
   const { t, socket } = armar();
   t.conectar();

@@ -33,11 +33,12 @@ def _ticket(usuario=KINE_A, paciente=1, ejercicio=9, sesion=SESION, secreto=None
                                      sesion_camara=sesion)
 
 
-def _subir(client, ticket, datos=WEBM, mime="video/webm", **extra):
+def _subir(client, ticket, datos=WEBM, mime="video/webm", zona=None, **extra):
+    """``zona="paciente"``: asi sube la pantalla de la persona mayor (usa su propia cookie de sesion, app/zonas.py)."""
     campos = {"ticket": ticket, "duracion": "12.5", **extra}
     if datos is not None:
         campos["video"] = (io.BytesIO(datos), "grabacion.webm", mime)
-    return client.post(URL, data=campos, content_type="multipart/form-data")
+    return client.post(f"{URL}?zona={zona}" if zona else URL, data=campos, content_type="multipart/form-data")
 
 
 @pytest.fixture
@@ -79,7 +80,7 @@ def abrir(app, login_as, monkeypatch, fake_db):
                                  autoriza_video=True if autoriza_video else None)
 
     def _abrir(usuario="kinea", id_usuario=KINE_A, con_token=True, paciente=1, autoriza_video=True, consultas=None):
-        c = socketio.test_client(flask_app, flask_test_client=login_as(usuario))
+        c = socketio.test_client(flask_app, flask_test_client=login_as(usuario), query_string="zona=paciente" if usuario == "paciente" else None)
         c.get_received()
         carga = {"token": token(id_usuario, paciente, autoriza_video)} if con_token else {"tipo_ejercicio": "squat"}
         if consultas is not None:
@@ -297,7 +298,7 @@ def test_acepta_mp4_y_el_tipo_con_codecs(kine_a, fake_db, almacen_fake, autoriza
 
 def test_la_persona_mayor_sube_su_propio_video(login_as, fake_db, almacen_fake, autorizado):
     c = login_as("paciente")
-    r = _subir(c, _ticket(usuario=PACIENTE_USUARIO))
+    r = _subir(c, _ticket(usuario=PACIENTE_USUARIO), zona="paciente")
     assert r.status_code == 200
     (fila,) = fake_db.rows("Grabaciones")
     assert fila["fk_id_usuario"] == PACIENTE_USUARIO and fila["fk_id_paciente"] == 1

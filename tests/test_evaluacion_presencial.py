@@ -122,9 +122,9 @@ def test_no_se_puede_asignar_un_paciente_inactivo(kine_a, fake_db):
 
 def test_el_administrador_y_la_persona_mayor_no_pueden_asignar(login_as, fake_db):
     en_biblioteca(fake_db, "squat")
-    for usuario in ("admin", "paciente"):
+    for usuario, estado in (("admin", 403), ("paciente", 302)):    # la persona mayor no tiene sesion en la zona del personal: va al login
         r = asignar(login_as(usuario), 1, "squat")
-        assert r.status_code == 403, usuario
+        assert r.status_code == estado, usuario
         assert b'"token"' not in r.data
 
 

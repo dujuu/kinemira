@@ -13,6 +13,7 @@ from werkzeug.middleware.proxy_fix import ProxyFix
 from app.extensions import limiter, login_manager, talisman
 from app.services import grabaciones
 from app.settings import Settings
+from app.zonas import SesionPorZona
 
 # Todo se sirve desde el propio servidor (Bootstrap y Font Awesome en
 # static/vendor): no se permite ningun origen externo. Ni scripts ni estilos en
@@ -62,6 +63,9 @@ def configurar_seguridad(app, s: Settings):
     if s.proxies_confiables:
         n = s.proxies_confiables
         app.wsgi_app = ProxyFix(app.wsgi_app, x_for=n, x_proto=n, x_host=n)
+
+    # Una cookie de sesion para el personal y otra para la persona mayor (app/zonas.py): conviven en el mismo navegador.
+    app.session_interface = SesionPorZona()
 
     # "strong": la sesion se invalida si cambia la IP o el navegador.
     login_manager.session_protection = "strong"

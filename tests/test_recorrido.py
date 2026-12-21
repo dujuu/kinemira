@@ -271,8 +271,8 @@ def test_el_paso_rechaza_un_token_de_camara_uno_ajeno_y_basura_con_mensajes_simp
 
 
 def test_la_persona_mayor_no_puede_pedir_tokens_de_otra_cuenta_ni_otros_roles_usar_sus_rutas(login_as, mundo):
-    assert login_as("kinea").post("/mi/sesion/token", json={"indice": 0, "serie": 1}).status_code == 403
-    assert login_as("kinea").post("/mi/sesion/paso", json={"token": "x"}).status_code == 403
+    assert login_as("kinea").post("/mi/sesion/token", json={"indice": 0, "serie": 1}).status_code == 302   # sin sesion en la zona del paciente
+    assert login_as("kinea").post("/mi/sesion/paso", json={"token": "x"}).status_code == 302
 
 
 def test_el_token_pide_csrf_y_sin_el_responde_400(app_csrf, client_csrf, fake_db):
@@ -331,7 +331,7 @@ def test_un_token_supervisado_no_sirve_en_la_ruta_autoguiada_y_viceversa(login_a
 def test_la_supervisada_exige_ser_el_kinesiologo_del_paciente(login_as, mundo):
     assert login_as("kineb").get("/paciente/1/supervisada").status_code == 403
     assert login_as("kineb").post("/paciente/1/supervisada/token", json={"indice": 0, "serie": 1}).status_code == 403
-    assert login_as("paciente").get("/paciente/1/supervisada").status_code == 403
+    assert login_as("paciente").get("/paciente/1/supervisada").status_code == 302
     assert login_as("admin").get("/paciente/1/supervisada").status_code == 403
 
 

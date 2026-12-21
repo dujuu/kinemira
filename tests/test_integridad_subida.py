@@ -44,11 +44,11 @@ def _ticket(usuario=KINE_A, paciente=1, ejercicio=9, sesion=SESION, datos=_SIN_D
     return grabaciones.emitir_ticket(flask_app.secret_key, usuario=usuario, paciente=paciente, ejercicio=ejercicio, sesion_camara=sesion)
 
 
-def _subir(client, ticket, datos=WEBM, mime="video/webm", **extra):
+def _subir(client, ticket, datos=WEBM, mime="video/webm", zona=None, **extra):
     campos = {"ticket": ticket, "duracion": "12.5", **extra}
     if datos is not None:
         campos["video"] = (io.BytesIO(datos), "grabacion.webm", mime)
-    return client.post(URL, data=campos, content_type="multipart/form-data")
+    return client.post(f"{URL}?zona={zona}" if zona else URL, data=campos, content_type="multipart/form-data")
 
 
 @pytest.fixture
@@ -101,7 +101,7 @@ def test_el_ticket_vale_solo_para_su_usuario_aunque_otro_tenga_acceso_al_mismo_p
 def test_un_ticket_de_la_persona_mayor_no_lo_usa_el_kinesiologo_ni_al_reves(kine_a, login_as, fake_db, almacen_fake, autorizado):
     persona = login_as("paciente")
     assert _subir(kine_a, _ticket(usuario=PACIENTE_USUARIO)).status_code == 401
-    assert _subir(persona, _ticket(usuario=KINE_A)).status_code == 401
+    assert _subir(persona, _ticket(usuario=KINE_A), zona="paciente").status_code == 401
     _sin_rastro(fake_db, almacen_fake)
 
 

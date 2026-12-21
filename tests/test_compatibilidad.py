@@ -89,8 +89,8 @@ def test_el_administrador_marca_para_que_limitaciones_no_es_apto_un_ejercicio(lo
 
 
 def test_solo_el_administrador_define_incompatibilidades(login_as, fake_db):
-    for quien in ("kinea", "paciente"):
-        assert login_as(quien).post("/editar_ejercicio/9/incompatibilidades", data={"lim_7": "1"}).status_code == 403
+    for quien, estado in (("kinea", 403), ("paciente", 302)):      # la persona mayor no tiene sesion en la zona del personal: va al login
+        assert login_as(quien).post("/editar_ejercicio/9/incompatibilidades", data={"lim_7": "1"}).status_code == estado
     assert fake_db.rows("EjercicioIncompatibilidades") == []
     assert login_as("admin").post("/editar_ejercicio/9999/incompatibilidades", data={}).status_code == 404
 

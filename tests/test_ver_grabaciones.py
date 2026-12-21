@@ -83,7 +83,7 @@ def test_otro_kine_recibe_404(kine_b, video, ruta):
 def test_el_administrador_y_el_paciente_no_acceden(admin, login_as, video, ruta):
     assert admin.get(ruta.format(id=1)).status_code == 404                                   # el administrador no ve videos (ni sabe si existen)
     persona = login_as("paciente")
-    assert persona.get(ruta.format(id=1)).status_code == 404                                 # tampoco la propia persona mayor
+    assert persona.get(ruta.format(id=1)).status_code == 302                                 # tampoco la propia persona mayor (sin sesion en la zona del personal: al login)
 
 
 @pytest.mark.parametrize("ruta", RUTAS)

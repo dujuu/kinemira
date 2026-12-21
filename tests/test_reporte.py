@@ -100,7 +100,7 @@ def test_los_acentos_y_la_enie_salen_bien(kine_a, fake_db):
 # ------------------------------------------------------------------------------------------- quien puede
 def test_solo_el_kinesiologo_a_cargo_puede_descargarlo(login_as, fake_db):
     assert login_as("kineb").get(URL).status_code == 403          # otro kinesiologo
-    assert login_as("paciente").get(URL).status_code == 403       # el propio paciente
+    assert login_as("paciente").get(URL).status_code == 302       # el propio paciente: sin sesion en la zona del personal, va al login
     assert login_as("admin").get(URL).status_code == 403          # ni el administrador
 
 

@@ -57,7 +57,7 @@ def test_la_tabla_acompana_al_grafico_para_quien_no_lo_ve(kine_a, fake_db):
 
 def test_la_evolucion_es_solo_del_kinesiologo_del_paciente(login_as, fake_db):
     assert login_as("kineb").get(URL).status_code == 403
-    assert login_as("paciente").get(URL).status_code == 403
+    assert login_as("paciente").get(URL).status_code == 302  # su sesion no existe en la zona del personal (app/zonas.py): llega como anonimo y va al login
 
 
 # ----------------------------------------------------------------------------------- observaciones (HU-25)
@@ -85,7 +85,7 @@ def test_una_observacion_no_ejecuta_html(kine_a, fake_db):
 
 def test_no_se_anota_sobre_un_paciente_ajeno(login_as, fake_db):
     assert login_as("kineb").post("/paciente/1/observaciones", data={"texto": "x"}).status_code == 403
-    assert login_as("paciente").post("/paciente/1/observaciones", data={"texto": "x"}).status_code == 403
+    assert login_as("paciente").post("/paciente/1/observaciones", data={"texto": "x"}).status_code == 302
     assert fake_db.rows("Observaciones") == []
 
 
@@ -130,7 +130,7 @@ def test_sin_capsula_vigente_no_hay_nada_que_ajustar(kine_a, con_capsulas):
 def test_no_se_ajusta_el_plan_de_un_paciente_ajeno(login_as, con_capsulas):
     guardar(con_capsulas, 2, dia(-10), dia(20), id_=1)
     assert login_as("kineb").post("/paciente/1/programa/ajustar").status_code == 403
-    assert login_as("paciente").post("/paciente/1/programa/ajustar").status_code == 403
+    assert login_as("paciente").post("/paciente/1/programa/ajustar").status_code == 302
     assert len(con_capsulas.rows("AsignacionesCapsula")) == 1
 
 

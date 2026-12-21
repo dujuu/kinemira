@@ -61,10 +61,11 @@ def _entrar(codigo_escrito, plantilla_error, **contexto_error):
     if resuelto is None:
         return _pagina(plantilla_error, 401, error=MSG_CODIGO, **contexto_error)
     fila, paciente, usuario = resuelto
-    login_user(usuario_desde_fila(usuario), remember=True)
-    # Sesion «permanente»: Flask-Login en modo estricto cierra la sesion si cambian la IP o el navegador, y la IP de
-    # una casa cambia. La cuenta de la persona mayor solo alcanza su propia informacion; las cuentas clinicas
-    # siguen en modo estricto.
+    login_user(usuario_desde_fila(usuario))
+    # Sesion «permanente» (30 dias, en la cookie propia de la zona del paciente, app/zonas.py): Flask-Login en modo
+    # estricto cierra la sesion si cambian la IP o el navegador, y la IP de una casa cambia. La cuenta de la persona
+    # mayor solo alcanza su propia informacion; las cuentas clinicas siguen en modo estricto. No se usa ``remember``:
+    # esa cookie es una sola por navegador y pisaria a la del personal.
     session.permanent = True
     try:
         get_repo().como_servicio().registrar_uso_de_acceso(fila["id"])

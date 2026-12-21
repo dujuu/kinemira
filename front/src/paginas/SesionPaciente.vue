@@ -25,7 +25,7 @@ let conexion = null;
 onMounted(() => {
   conexion = conectarSesion({
     vista: vista.value, plan: props.plan, frases: props.frases, voz: props.voz, ayudas: props.ayudas,
-    urlToken: urlFor("mi.token"), urlPaso: urlFor("mi.paso"), urlGrabacion: urlFor("grabaciones.subir"), csrf: pagina.csrf,
+    urlToken: urlFor("mi.token"), urlPaso: urlFor("mi.paso"), urlGrabacion: urlFor("grabaciones.subir") + "?zona=paciente", csrf: pagina.csrf,
   });
 });
 </script>

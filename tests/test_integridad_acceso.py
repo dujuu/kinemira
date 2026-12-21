@@ -72,6 +72,10 @@ def actores(app, kine_a, kine_b, admin, login_as, client):
 
 
 NO_DUEÑOS = ("kine_ajeno", "administrador", "persona_mayor")
+# La persona mayor no tiene sesion en la zona del personal (app/zonas.py): sus pedidos a estas rutas llegan como anonimos y van al login.
+# Es mas estricto que el 404 de antes: tampoco se llega a decidir si el video existe.
+def _estado_de(quien, estado):
+    return 302 if quien == "persona_mayor" else estado
 
 
 # =================================================================================================================== (a) quien entra
@@ -79,7 +83,7 @@ NO_DUEÑOS = ("kine_ajeno", "administrador", "persona_mayor")
 @pytest.mark.parametrize("quien", NO_DUEÑOS)
 def test_nadie_que_no_sea_su_kinesiologo_recibe_nada_ni_un_byte(actores, video, quien, ruta):
     r = actores[quien].get(ruta.format(id=1))
-    assert r.status_code == 404 and WEBM not in r.data and video["ruta"] not in texto(r)
+    assert r.status_code == _estado_de(quien, 404) and WEBM not in r.data and video["ruta"] not in texto(r)
     assert "Content-Disposition" not in r.headers
 
 
@@ -108,7 +112,8 @@ IDS_IMPOSIBLES = ["0", "-1", "-9223372036854775808", "9223372036854775807", "922
 @pytest.mark.parametrize("id_", IDS_IMPOSIBLES, ids=[i[:12] for i in IDS_IMPOSIBLES])
 def test_ids_negativos_enormes_o_raros_son_404_nunca_500(actores, video, quien, id_, sufijo):
     r = actores[quien].get(f"/grabaciones/{id_}{sufijo}")
-    assert r.status_code == 404 and WEBM not in r.data
+    # Un numero que ni siquiera es una direccion valida no llega a la vista: 404 para todos; la persona mayor, si llega, va al login.
+    assert (r.status_code in (302, 404) if quien == "persona_mayor" else r.status_code == 404) and WEBM not in r.data
 
 
 @pytest.mark.parametrize("id_", IDS_IMPOSIBLES, ids=[i[:12] for i in IDS_IMPOSIBLES])
@@ -129,7 +134,7 @@ def test_variantes_de_la_direccion_no_sirven_nada(actores, video, ruta):
 def test_las_otras_escrituras_del_mismo_numero_no_esquivan_nada(actores, fake_db, video, alias):
     assert actores["dueño"].get(f"/grabaciones/{alias}/archivo").data == WEBM          # es el mismo recurso
     for quien in NO_DUEÑOS:
-        assert actores[quien].get(f"/grabaciones/{alias}/archivo").status_code == 404
+        assert actores[quien].get(f"/grabaciones/{alias}/archivo").status_code == _estado_de(quien, 404)
     assert actores["anonimo"].get(f"/grabaciones/{alias}/archivo").status_code == 302
     ajeno = [e for e in _eventos(fake_db, "grabaciones.archivo") if e["username"] == "kineb"]
     assert ajeno and ajeno[-1]["paciente_id"] == 1                      # y la auditoria sigue anotando de quien era el video
@@ -150,6 +155,10 @@ def test_un_id_ajeno_no_se_distingue_de_uno_que_no_existe(actores, video, quien,
     """Si «existe pero no es tuyo» respondiera distinto de «no existe», cambiar el numero serviria para descubrir videos."""
     ajena = actores[quien].get(ruta.format(id=1))
     inexistente = actores[quien].get(ruta.format(id=424242))
+    if quien == "persona_mayor":          # anonima en la zona del personal: las dos van al mismo login, sin decir nada del video
+        assert ajena.status_code == inexistente.status_code == 302
+        assert ajena.headers["Location"] == inexistente.headers["Location"].replace("424242", "1") or "/login" in ajena.headers["Location"]
+        return
     assert ajena.status_code == inexistente.status_code == 404
     assert _huella(ajena) == _huella(inexistente) and ajena.data.count(b"<") > 0
     assert datos_de_pagina(ajena)["props"] == datos_de_pagina(inexistente)["props"]
@@ -176,7 +185,7 @@ def test_una_grabacion_vencida_solo_revela_su_existencia_a_su_kinesiologo(actore
     _sembrar(fake_db, almacen_fake, creado=_ahora() - timedelta(days=15), vence=_ahora() - timedelta(seconds=1))
     assert actores["dueño"].get(ruta.format(id=1)).status_code == 410
     for quien in NO_DUEÑOS:
-        assert actores[quien].get(ruta.format(id=1)).status_code == 404, quien       # 410 a un ajeno confirmaria que el video existio
+        assert actores[quien].get(ruta.format(id=1)).status_code == _estado_de(quien, 404), quien       # 410 a un ajeno confirmaria que el video existio
     assert actores["anonimo"].get(ruta.format(id=1)).status_code == 302
 
 
@@ -255,7 +264,7 @@ def test_range_invalido_nunca_da_500_ni_mas_que_el_archivo(actores, video, rango
 def test_el_range_no_salta_ninguna_comprobacion(actores, video, quien, rango):
     for ruta in ("/grabaciones/1/archivo", "/grabaciones/1/descargar"):
         r = actores[quien].get(ruta, headers={"Range": rango})
-        assert r.status_code == 404 and "Content-Range" not in r.headers and WEBM[:10] not in r.data
+        assert r.status_code == _estado_de(quien, 404) and "Content-Range" not in r.headers and WEBM[:10] not in r.data
 
 
 def test_sin_validadores_no_hay_304_ni_etag_que_un_cache_pueda_reusar(actores, video):
@@ -342,7 +351,7 @@ def test_el_archivo_no_se_ofrece_a_otros_sitios(actores, video):
 @pytest.mark.parametrize("ruta, accion", list(zip(RUTAS, ACCIONES)))
 def test_cada_acceso_queda_registrado_y_el_del_dueño_o_de_otro_kinesiologo_con_su_paciente(actores, fake_db, video, ruta, accion):
     esperado = {"dueño": ("kinea", 200, "ok", 1), "kine_ajeno": ("kineb", 404, "fallido", 1),
-                "administrador": ("admin", 404, "fallido", None), "persona_mayor": ("paciente-1", 404, "fallido", None)}
+                "administrador": ("admin", 404, "fallido", None), "persona_mayor": (None, 302, "ok", None)}   # sin sesion en la zona del personal: pedido anonimo que va al login
     for quien, (usuario, estado, resultado, paciente) in esperado.items():
         antes = len(_eventos(fake_db, accion))
         actores[quien].get(ruta.format(id=1))
@@ -350,7 +359,7 @@ def test_cada_acceso_queda_registrado_y_el_del_dueño_o_de_otro_kinesiologo_con_
         assert len(eventos) == antes + 1, quien
         e = eventos[-1]
         assert (e["username"], e["estado_http"], e["resultado"], e["paciente_id"], e["metodo"]) == (usuario, estado, resultado, paciente, "GET"), quien
-        assert e["rol"] and e["ruta"] == ruta.format(id=1) and e["ip"]            # y la ruta lleva el numero: de ahi se llega al paciente
+        assert (e["rol"] or usuario is None) and e["ruta"] == ruta.format(id=1) and e["ip"]            # y la ruta lleva el numero: de ahi se llega al paciente
 
 
 @pytest.mark.xfail(strict=True, reason="DEFECTO (Menor): el intento del administrador o de la persona mayor se rechaza por rol ANTES de marcar el paciente: queda sin paciente_id (solo la ruta con el numero)")
@@ -473,7 +482,7 @@ def _filas_del_historial(datos):
 def test_el_historial_de_otro_paciente_no_se_abre_ni_muestra_sus_videos(actores, fake_db, video, quien):
     _registro(fake_db, 1, SESION)
     r = actores[quien].get("/paciente/1?pestana=historial")
-    assert r.status_code in (403, 404) or quien == "administrador"                # el administrador ve la ficha, nunca el video (ver abajo)
+    assert r.status_code in (302, 403, 404) or quien == "administrador"           # el administrador ve la ficha, nunca el video (ver abajo); la persona mayor va al login
     assert "/grabaciones/1" not in texto(r) and "Ver video" not in texto(r)
 
 
@@ -487,7 +496,7 @@ def test_las_pantallas_de_la_persona_mayor_y_del_administrador_no_traen_enlaces_
 
 
 # ========================================================================================================= (i) la casilla (solo el dueño, con CSRF)
-@pytest.mark.parametrize("quien, estado", [("kine_ajeno", 403), ("administrador", 403), ("persona_mayor", 403), ("anonimo", 302)])
+@pytest.mark.parametrize("quien, estado", [("kine_ajeno", 403), ("administrador", 403), ("persona_mayor", 302), ("anonimo", 302)])
 def test_nadie_que_no_sea_el_kinesiologo_del_paciente_mueve_la_casilla(actores, fake_db, quien, estado):
     antes = copy.deepcopy(_paciente(fake_db))
     for valor in ("y", ""):
@@ -500,7 +509,7 @@ def test_nadie_que_no_sea_el_kinesiologo_del_paciente_mueve_la_casilla(actores, 
 def test_ni_un_alta_nueva_puede_nacer_autorizada_por_quien_no_es_kinesiologo(actores, fake_db, quien):
     antes = len(fake_db.rows("Pacientes"))
     r = actores[quien].post("/pacientes/nuevo", data={**FORMULARIO, "nombrePaciente": "Alta ajena", "autorizaVideo": "y"})
-    assert r.status_code == 403 and len(fake_db.rows("Pacientes")) == antes
+    assert r.status_code == _estado_de(quien, 403) and len(fake_db.rows("Pacientes")) == antes
 
 
 def test_un_paciente_nuevo_queda_a_nombre_de_quien_lo_crea_y_con_la_fecha_del_servidor(kine_b, fake_db):
@@ -676,7 +685,7 @@ def test_un_almacen_que_falla_de_verdad_sigue_dando_503(actores, video, almacen_
 def test_la_fila_sin_archivo_de_otro_kinesiologo_sigue_siendo_404_y_no_dice_que_el_archivo_falta(actores, video, almacen_fake, ruta):
     almacen_fake.archivos.clear()
     for quien in NO_DUEÑOS:
-        assert actores[quien].get(ruta).status_code == 404, quien
+        assert actores[quien].get(ruta).status_code == _estado_de(quien, 404), quien
 
 
 @pytest.mark.parametrize("ruta", ("/grabaciones/1/archivo", "/grabaciones/1/descargar"))
@@ -685,7 +694,7 @@ def test_un_almacen_caido_no_filtra_nada_y_no_sirve_a_nadie_mas(actores, video, 
     r = actores["dueño"].get(ruta)
     assert r.status_code == 503 and video["ruta"] not in texto(r) and "RuntimeError" not in texto(r) and WEBM not in r.data
     for quien in NO_DUEÑOS:
-        assert actores[quien].get(ruta).status_code == 404            # el 503 tampoco confirma la existencia a un ajeno
+        assert actores[quien].get(ruta).status_code == _estado_de(quien, 404)            # el 503 tampoco confirma la existencia a un ajeno
 
 
 def test_la_aplicacion_deja_pasar_al_administrador_por_el_paciente_asi_que_solo_el_rol_lo_frena(actores, video):

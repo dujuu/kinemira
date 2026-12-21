@@ -97,7 +97,7 @@ def test_get_no_responde_500_para_ningun_rol(app, login_as, regla, fake_db, alma
         from tests.test_ver_grabaciones import _sembrar
         _sembrar(fake_db, almacen_fake)
         estados = {u: (login_as(u) if u else app.test_client()).get(url).status_code for u in ("kinea", "kineb", "admin", "paciente", None)}
-        assert estados == {"kinea": 200, "kineb": 404, "admin": 404, "paciente": 404, None: 302}, (url, estados)
+        assert estados == {"kinea": 200, "kineb": 404, "admin": 404, "paciente": 302, None: 302}, (url, estados)
         return
     estados = {}
     for usuario in ("kinea", "admin", "paciente", None):

@@ -58,6 +58,7 @@
       this.canvas = opciones.canvas;
       this.ctx = this.canvas.getContext("2d");
       this.io = opciones.io || (typeof io !== "undefined" ? io : null);
+      this.opcionesIo = opciones.opcionesIo || {};      // p. ej. {query: {zona: "paciente"}}: qué cookie de sesión lee el servidor (app/zonas.py)
       this.dispositivos = opciones.dispositivos || null;   // navigator.mediaDevices (se inyecta en las pruebas)
       this.payloadIniciar = opciones.payloadIniciar || (() => ({}));
       this.fpsMax = opciones.fpsMax || 24;
@@ -180,7 +181,7 @@
       if (this.socket) return this.socket;
       // `forceNew: true` es obligatorio: sin él Socket.IO cachea el Manager por URL, `io()` devuelve el MISMO
       // socket en cada arranque y los handlers se apilan (cada cuadro se procesaría varias veces).
-      const socket = this.io({ forceNew: true });
+      const socket = this.io({ ...this.opcionesIo, forceNew: true });
       this.socket = socket;
       socket.on("connect", () => {
         // Se re-emite en cada reconexión (Socket.IO reconecta solo ante un corte breve): el backend crea una

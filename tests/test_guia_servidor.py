@@ -98,7 +98,7 @@ def test_sin_capsula_el_resumen_vuelve_al_inicio(login_as, mundo):
 
 
 def test_el_resumen_es_solo_de_la_persona_mayor(login_as, mundo):
-    assert login_as("kinea").get("/mi/resumen").status_code == 403
+    assert login_as("kinea").get("/mi/resumen").status_code == 302   # el personal no tiene sesion en la zona del paciente
 
 
 def test_al_terminar_la_pantalla_ofrece_ver_como_le_fue(login_as, mundo):
@@ -147,7 +147,7 @@ def test_la_sesion_supervisada_cambia_la_voz_en_vivo_por_json(login_as, mundo):
 
 def test_un_kinesiologo_no_cambia_la_voz_de_un_paciente_ajeno_ni_la_persona_mayor_la_suya(login_as, mundo):
     assert login_as("kineb").post("/paciente/1/voz", data={"activa": "0"}).status_code == 403
-    assert login_as("paciente").post("/paciente/1/voz", data={"activa": "0"}).status_code == 403
+    assert login_as("paciente").post("/paciente/1/voz", data={"activa": "0"}).status_code == 302
     assert mundo.rows("Pacientes")[0].get("guia_por_voz", True) is True
 
 
