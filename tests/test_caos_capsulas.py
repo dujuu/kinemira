@@ -1,3 +1,4 @@
+# ruff: noqa: F811
 """Pruebas «de usuario caotico» de capsulas y programa del paciente: ninguna entrada rara debe dar 500 ni dejar datos a medias."""
 
 from datetime import timedelta
