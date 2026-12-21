@@ -191,3 +191,16 @@ def test_ajustar_dos_veces_seguidas_no_duplica_ni_da_error(kine_a, fake_db):
     r = kine_a.post("/paciente/1/programa/ajustar", follow_redirects=True)
     assert r.status_code == 200 and "ya se ajustó hoy" in r.get_data(as_text=True)
     assert (len(fake_db.rows("Capsulas")), len(fake_db.rows("AsignacionesCapsula"))) == (n_capsulas, n_asig)
+
+
+def test_panel_con_muchos_pacientes_y_datos_sucios(kine_a, fake_db):
+    from tests.test_panel_rutas import serie
+    for i in range(10, 310):
+        fake_db.rows("Pacientes").append({"id_paciente": i, "fk_id_kinesiologo": 2, "fk_id_limitacion": None, "fecha_nacimiento": None if i % 3 else "2999-01-01",
+                                          "nombre_completo": f"[T5] 😀 \"{i}\" <i>", "activo": True, "genero": None, "peso": None, "estatura": None})
+        if i % 2:
+            serie(fake_db, i % 20, paciente=i, repeticiones=i % 7)
+    r = kine_a.get("/panel")
+    assert r.status_code == 200 and len(datos_de_pagina(r)["props"]["filas"]) == 302
+    assert kine_a.get("/panel/datos.xlsx").status_code == 200
+    assert kine_a.get("/pacientes?pagina=-3&q=%3Cscript%3E").status_code == 200
