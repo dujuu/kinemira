@@ -8,6 +8,7 @@
  * HTML/CSS, nítidos a cualquier tamaño.
  */
 import { crearOverlay } from "../lib/overlay.js";
+import { mensajeDeCamara } from "../lib/errores_camara.js";
 import { grabacionDelNavegador } from "../lib/grabacion.js";
 import { crearTokenDeSesion, pedirSesionAsignada } from "../lib/evaluacion_presencial.js";
 
@@ -25,6 +26,8 @@ const CLAVE_VOZ = "kinemira.guia_por_voz";
  */
 export function conectarEvaluacion({ ui, tokenEvaluacion, pacientes = [], frases, urlSesion, urlGrabacion, csrf }) {
   const K = window.Kinemira;
+  // Sin https (ni localhost) o en un navegador viejo no existe ``navigator.mediaDevices``: cada uso lo comprueba, y no rompe la pantalla.
+  const camaraDisponible = () => Boolean(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
   // El token de la sesión en curso: el de la rutina (fijo) o el que el servidor firma al pulsar «Iniciar» con un paciente elegido. Sin token
   // es el modo libre y el servidor no guarda nada. Su ciclo de vida (que el de una sesión no pase a la siguiente) está en la lib y tiene sus pruebas.
   const sesion = crearTokenDeSesion({
@@ -110,10 +113,11 @@ export function conectarEvaluacion({ ui, tokenEvaluacion, pacientes = [], frases
   // permiso previo) y corta el stream de inmediato: no se ve nada en pantalla.
   async function detectarCamaras() {
     try {
+      if (!camaraDisponible()) throw new Error("sin API");
       const permiso = await navigator.mediaDevices.getUserMedia({ video: true });
       permiso.getTracks().forEach((track) => track.stop());
     } catch (err) {
-      ui.estadoTexto = "No se pudo acceder a la cámara: " + err.message;
+      ui.estadoTexto = mensajeDeCamara(err, camaraDisponible());
       return;
     }
     await listarCamaras();
@@ -163,7 +167,8 @@ export function conectarEvaluacion({ ui, tokenEvaluacion, pacientes = [], frases
     try {
       ajustes = await transporte.abrirCamara({ deviceId: ui.camaraElegida || undefined });
     } catch (err) {
-      ui.estadoTexto = "No se pudo acceder a la cámara: " + err.message;
+      transporte.cerrarCamara();          // si el flujo llegó a abrirse y falló después (p. ej. al reproducir), no deja la guarda de reentrada puesta
+      ui.estadoTexto = mensajeDeCamara(err, camaraDisponible());
       ui.iniciarDeshabilitado = false;
       return;
     }
@@ -388,7 +393,7 @@ export function conectarEvaluacion({ ui, tokenEvaluacion, pacientes = [], frases
   }
 
   // Refresca la lista si se conecta/desconecta una cámara (p. ej. enchufar la Obsbot) con la página ya abierta.
-  if (navigator.mediaDevices.addEventListener) {
+  if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) {
     navigator.mediaDevices.addEventListener("devicechange", listarCamaras);
   }
   // Al cerrar la pestaña no se pide el acuse (la página se va antes de que llegue): se corta la conexión y el servidor guarda
