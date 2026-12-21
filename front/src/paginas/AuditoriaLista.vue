@@ -7,7 +7,7 @@ import EncabezadoPagina from "../componentes/EncabezadoPagina.vue";
 import Paginacion from "../componentes/Paginacion.vue";
 import TablaDatos from "../componentes/TablaDatos.vue";
 import { fechaHora } from "../lib/formato.js";
-import { urlFor } from "../lib/rutas.js";
+import { hayRuta, urlFor } from "../lib/rutas.js";
 
 const props = defineProps({
   error_carga: { type: Boolean, default: false },
@@ -70,7 +70,7 @@ const iconoResultado = (r) => (r === "ok" ? "fa-solid fa-circle-check" : r === "
           <template v-else-if="col.clave === 'usuario'">{{ fila.usuario }}<template v-if="fila.rol"> <span class="gt-text-muted">· {{ fila.rol }}</span></template></template>
           <template v-else-if="col.clave === 'accion'">{{ fila.accion }}</template>
           <template v-else-if="col.clave === 'paciente'">
-            <a v-if="fila.paciente_id" :href="urlFor('pacientes.ficha', { id_paciente: fila.paciente_id })">Paciente n.º {{ fila.paciente_id }}</a><template v-else>—</template>
+            <a v-if="fila.paciente_id && hayRuta('pacientes.ficha')" :href="urlFor('pacientes.ficha', { id_paciente: fila.paciente_id })">Paciente n.º {{ fila.paciente_id }}</a><template v-else-if="fila.paciente_id">Paciente n.º {{ fila.paciente_id }}</template><template v-else>—</template>
           </template>
           <template v-else-if="col.clave === 'resultado'">
             <Chip tipo="etiqueta" :texto="fila.resultado_texto" :icono="iconoResultado(fila.resultado)" /> <span class="gt-text-muted">({{ fila.estado_http }})</span>

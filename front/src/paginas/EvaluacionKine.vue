@@ -10,7 +10,7 @@ import EncabezadoPagina from "../componentes/EncabezadoPagina.vue";
 import VistaEvaluacion from "../componentes/VistaEvaluacion.vue";
 import { conectarEvaluacion } from "../conexiones/evaluacion.js";
 import { avisoDePaciente } from "../lib/evaluacion_presencial.js";
-import { urlFor } from "../lib/rutas.js";
+import { urlFor, urlInicio } from "../lib/rutas.js";
 import { tieneFigura } from "../lib/tiene_figura.js";
 
 const props = defineProps({
@@ -34,10 +34,10 @@ const ui = reactive({
 let conexion = null;
 const aviso = computed(() => avisoDePaciente(props.pacientes, ui.pacienteId));
 const migas = computed(() => (props.contexto
-  ? [{ etiqueta: "Inicio", url: urlFor("kine.inicio") }, { etiqueta: "Pacientes", url: urlFor("pacientes.listar") },
+  ? [{ etiqueta: "Inicio", url: urlInicio() }, { etiqueta: "Pacientes", url: urlFor("pacientes.listar") },
      { etiqueta: props.contexto.paciente.nombre_completo, url: urlFor("pacientes.ficha", { id_paciente: props.contexto.paciente.id_paciente, pestana: "rutinas" }) },
      { etiqueta: "Ejercicios", url: props.contexto.url_rutina }, { etiqueta: "Evaluar" }]
-  : [{ etiqueta: "Inicio", url: urlFor("kine.inicio") }, { etiqueta: "Tiempo real" }]));
+  : [{ etiqueta: "Inicio", url: urlInicio() }, { etiqueta: "Tiempo real" }]));
 
 onMounted(() => {
   try { if (localStorage.getItem("kinemira.guia_por_voz") === "1") ui.voz = true; } catch (e) { /* sin almacenamiento: la voz queda apagada */ }
