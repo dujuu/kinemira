@@ -5,6 +5,7 @@ entorno o .env (no versionado; ver .env.example).
 """
 
 from flask import Flask
+from werkzeug.routing import IntegerConverter
 
 from app.extensions import crear_cliente_supabase, csrf, login_manager, socketio
 from app.seguridad import configurar_seguridad
@@ -14,8 +15,17 @@ from app.settings import get_settings
 supabase = crear_cliente_supabase()
 
 
+class _EnteroDeLaBase(IntegerConverter):
+    """``<int:id>`` solo acepta lo que cabe en un bigint: un id absurdo en la URL (99999999999999999999) es «no existe» (404) y no
+    llega a la base, que lo rechazaria con un error 500."""
+
+    def __init__(self, map, fixed_digits=0, min=None, max=None, signed=False):
+        super().__init__(map, fixed_digits, min, 2**63 - 1 if max is None else max, signed)
+
+
 def create_app() -> Flask:
     aplicacion = Flask(__name__)
+    aplicacion.url_map.converters["int"] = _EnteroDeLaBase
     ajustes = get_settings()
     from app.logs import configurar_logs
     configurar_logs(ajustes.log_nivel)

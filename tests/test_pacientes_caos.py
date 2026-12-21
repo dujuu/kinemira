@@ -207,3 +207,13 @@ def test_el_kinesiologo_sigue_dentro_cuando_un_paciente_entra_en_su_navegador(ap
 
 def test_clave_usada_en_login_no_es_la_del_paciente():
     assert "kinea" in CLAVES
+
+
+@pytest.mark.parametrize("ruta", ["/paciente/99999999999999999999", "/paciente/9223372036854775808", "/sesion/99999999999999999999/editar"])
+def test_un_id_mas_grande_que_el_de_la_base_ni_llega_a_la_vista(app, kine_a, ruta):
+    """La base falsa no se queja de un id enorme (Postgres si: 500). El enrutador ya debe rechazarlo."""
+    from werkzeug.exceptions import NotFound
+    with pytest.raises(NotFound):
+        app.url_map.bind("localhost").match(ruta, method="GET")
+    assert kine_a.get(ruta).status_code == 404
+    app.url_map.bind("localhost").match("/paciente/9223372036854775807", method="GET")      # el mayor valido sigue siendo una ruta
