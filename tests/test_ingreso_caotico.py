@@ -103,3 +103,42 @@ def test_salir_dos_veces_seguidas_no_falla_ni_muestra_json(app, fake_db):
     assert c.post("/mi/salir").status_code == 302
     r = c.post("/mi/salir")
     assert r.status_code == 302 and r.headers["Location"].endswith("/ingreso")
+
+
+# ------------------------------------------------- las pantallas de error de la persona mayor
+def _props(r):
+    return datos_de_pagina(r)
+
+
+def test_un_error_en_la_zona_de_la_persona_mayor_habla_simple_y_no_manda_al_login_del_personal(app, fake_db):
+    sin_sesion = app.test_client()
+    r = sin_sesion.get("/mi/no-existe")
+    d = _props(r)
+    assert r.status_code == 404 and d["componente"] == "ErrorPaciente" and d["layout"] == "paciente"
+    assert d["props"]["inicio_url"] == "/ingreso" and d["props"]["etiqueta_boton"] == "Escribir mi código"
+    r = sin_sesion.get("/mi/salir")                                      # entrar a «salir» por la barra de direcciones (GET)
+    assert r.status_code == 405 and _props(r)["componente"] == "ErrorPaciente"
+
+
+def test_con_la_sesion_abierta_el_boton_del_error_vuelve_al_inicio_de_ella(app, fake_db):
+    c = _entrar(app, fake_db)
+    d = _props(c.get("/mi/no-existe"))
+    assert d["props"]["inicio_url"] == "/mi" and d["props"]["etiqueta_boton"] == "Volver al inicio"
+    cuerpo = str(d["props"])
+    assert "administrador" not in cuerpo.lower() and "404" not in cuerpo
+
+
+def test_demasiados_intentos_se_explica_a_la_persona_mayor_sin_pistas_sobre_el_codigo(con_limite, fake_db):
+    dar_acceso_al_paciente(fake_db)
+    c = con_limite.test_client()
+    respuestas = [c.post("/ingreso", data={"codigo": "ZZZZZZZZZZ"}) for _ in range(40)]
+    r = next(x for x in respuestas if x.status_code == 429)
+    p = _props(r)["props"]
+    assert _props(r)["componente"] == "ErrorPaciente" and "Espera un minuto" in p["texto"] and "kinesiólogo" in p["texto"]
+    assert r.headers["Retry-After"]
+    assert p["inicio_url"] == "/ingreso"
+
+
+def test_el_error_del_personal_sigue_igual(app, fake_db):
+    r = app.test_client().get("/ruta-que-no-existe")
+    assert _props(r)["componente"] == "ErrorPagina"

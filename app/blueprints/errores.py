@@ -6,6 +6,7 @@ from flask_wtf.csrf import CSRFError
 
 from app.pagina import pagina
 from app.utils.web import home_url
+from app.zonas import ZONA_PACIENTE, zona_de
 
 bp = Blueprint("errores", __name__)
 
@@ -37,7 +38,34 @@ _TEXTOS = {
 }
 
 
+# Lo mismo para la persona mayor: sin numero de error, sin «administrador» y con lo que puede hacer ella.
+_TEXTOS_PACIENTE = {
+    400: ("fa-solid fa-hourglass-end", "La página caducó", "Estuvo abierta mucho rato. Vuelve a empezar y toca el botón de nuevo."),
+    403: ("fa-solid fa-lock", "No puedes ver esta página", "Vuelve al inicio para seguir con tus ejercicios."),
+    404: ("fa-solid fa-compass", "No encontramos esta página", "Vuelve al inicio y toca el botón que necesites."),
+    405: ("fa-solid fa-ban", "Esta acción no está disponible", "Vuelve al inicio y toca el botón que necesites."),
+    410: ("fa-solid fa-compass", "No encontramos esta página", "Vuelve al inicio y toca el botón que necesites."),
+    429: ("fa-solid fa-hourglass-half", "Probaste muchas veces",
+          "Espera un minuto y vuelve a escribir tu código. Si no te resulta, pídele un código nuevo a tu kinesiólogo."),
+    500: ("fa-solid fa-triangle-exclamation", "Algo salió mal de nuestro lado",
+          "Intenta de nuevo en un rato. Si sigue igual, avísale a tu kinesiólogo."),
+    503: ("fa-solid fa-triangle-exclamation", "Algo salió mal de nuestro lado",
+          "Intenta de nuevo en un rato. Si sigue igual, avísale a tu kinesiólogo."),
+}
+
+
+def _pagina_paciente(codigo):
+    from flask import url_for
+    icono, encabezado, texto = _TEXTOS_PACIENTE[codigo]
+    dentro = _contexto()["con_sesion"]
+    return pagina("ErrorPaciente", "Aviso", layout="paciente", icono=icono, titulo_error=encabezado, texto=texto,
+                  etiqueta_boton="Volver al inicio" if dentro else "Escribir mi código",
+                  inicio_url=url_for("mi.inicio") if dentro else url_for("ingreso.formulario")), codigo
+
+
 def _pagina(codigo):
+    if zona_de() == ZONA_PACIENTE:
+        return _pagina_paciente(codigo)
     titulo, icono, encabezado, texto, con_barra = _TEXTOS[codigo]
     ctx = _contexto()
     if codigo == 429:
