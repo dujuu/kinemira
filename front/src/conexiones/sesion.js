@@ -25,11 +25,26 @@ export function conectarSesion({ vista, plan, frases, voz: vozActiva, ayudas = {
   const voz = new K.Voz({ activa: Boolean(vozActiva), velocidad: ayudas.velocidad_voz || undefined });
   const guia = new K.Guia({ frases, voz, vista, encuadre: ayudas.guia_encuadre && K.Encuadre ? new K.Encuadre() : null });
   let fase = null;
+  let pantallaEncendida = null;   // «wake lock»: mientras dura la sesión la pantalla no se apaga sola
+  // En tabletas y teléfonos la pantalla se apaga a los pocos segundos sin tocarla y, al apagarse, la cámara se corta: la persona hace
+  // el ejercicio de pie, lejos del aparato, y al volver no hay nada. Se pide que no se apague; si el navegador no lo permite, no pasa nada.
+  async function mantenerPantalla(activa) {
+    try {
+      if (!activa) {
+        if (pantallaEncendida) { const candado = pantallaEncendida; pantallaEncendida = null; await candado.release(); }
+        return;
+      }
+      if (pantallaEncendida || !navigator.wakeLock || document.hidden) return;
+      pantallaEncendida = await navigator.wakeLock.request("screen");
+      pantallaEncendida.addEventListener("release", () => { pantallaEncendida = null; });
+    } catch (e) { pantallaEncendida = null; }
+  }
   let lectura = "";           // lo último que se leyó (o se intentó leer) al presentar el ejercicio
   // Quien no ve: al presentar cada ejercicio se lee entero (número, nombre, cuánto hacer, pasos y cómo empezar) y, al empezar, se corta.
   function alCambiarFase(vm) {
     if (vm.fase === fase) return;
     fase = vm.fase;
+    mantenerPantalla(fase !== "terminada" && fase !== "detenida");
     if (!ayudas.leer_instrucciones || !K.Lectura) return;
     if (fase === "video") {
       setTimeout(() => ejecutor.saltarVideo(), 0);     // el video no le sirve a quien no ve (y no tiene que buscar el botón para saltarlo)
@@ -94,6 +109,7 @@ export function conectarSesion({ vista, plan, frases, voz: vozActiva, ayudas = {
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) return;
     ejecutor.tick();
+    mantenerPantalla(fase !== null && fase !== "terminada" && fase !== "detenida");      // el navegador suelta el candado al ocultar la pestaña
     const camara = document.getElementById("px-camara");
     if (camara && camara.srcObject && camara.paused && typeof camara.play === "function") camara.play().catch(() => {});
   });

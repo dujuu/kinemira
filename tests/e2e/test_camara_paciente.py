@@ -399,6 +399,28 @@ def test_si_el_video_de_muestra_no_carga_se_pasa_solo_al_ejercicio_en_vez_de_que
         pagina.close(); contexto.close()
 
 
+def test_la_pantalla_no_se_apaga_sola_mientras_dura_la_sesion(chrome, servidor, t7):
+    """Una tableta apaga la pantalla a los pocos segundos y con ella la cámara: se pide el «wake lock» y se suelta al terminar."""
+    espia = """
+    window.__candados = [];
+    Object.defineProperty(navigator, 'wakeLock', { configurable: true, value: { request: async () => {
+      const c = { released: false, addEventListener() {}, release: async () => { c.released = true; } };
+      window.__candados.push(c); return c; } } });
+    """
+    contexto, pagina, consola = abrir_sesion(chrome, t7["enlace"], espia)
+    try:
+        pagina.wait_for_timeout(300)
+        assert pagina.evaluate("window.__candados.length") == 1 and pagina.evaluate("!window.__candados[0].released")
+        a_la_camara(pagina)
+        pagina.click("[data-pantalla=ejecutando] [data-accion=detener]")
+        pagina.wait_for_selector("[data-pantalla=detenida]:not([hidden])")
+        pagina.wait_for_timeout(300)
+        assert pagina.evaluate("window.__candados.every(c => c.released)")             # al terminar se suelta
+        assert not consola, consola
+    finally:
+        pagina.close(); contexto.close()
+
+
 def test_atras_y_adelante_a_mitad_del_ejercicio_no_dejan_la_pantalla_congelada(chrome, servidor, t7):
     contexto, pagina, consola = abrir_sesion(chrome, t7["enlace"], ESPIA)
     try:
