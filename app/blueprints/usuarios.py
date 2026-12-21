@@ -156,7 +156,7 @@ def nuevo():
     return _render_listado(clave_temporal=clave, usuario_clave=nombre)
 
 
-@bp.route("/<int:id_usuario>/editar", methods=["GET", "POST"])
+@bp.route("/<int(max=2147483647):id_usuario>/editar", methods=["GET", "POST"])
 @login_required
 @roles_required("Administrador")
 def editar(id_usuario):
@@ -201,7 +201,7 @@ def _cambiar_estado(id_usuario, activo, error_log):
     return True
 
 
-@bp.route("/<int:id_usuario>/desactivar", methods=["POST"])
+@bp.route("/<int(max=2147483647):id_usuario>/desactivar", methods=["POST"])
 @login_required
 @roles_required("Administrador")
 def desactivar(id_usuario):
@@ -217,7 +217,7 @@ def desactivar(id_usuario):
     return redirect(url_for("usuarios.listar"))
 
 
-@bp.route("/<int:id_usuario>/reactivar", methods=["POST"])
+@bp.route("/<int(max=2147483647):id_usuario>/reactivar", methods=["POST"])
 @login_required
 @roles_required("Administrador")
 def reactivar(id_usuario):
@@ -229,7 +229,7 @@ def reactivar(id_usuario):
     return redirect(url_for("usuarios.listar"))
 
 
-@bp.route("/<int:id_usuario>/restablecer", methods=["POST"])
+@bp.route("/<int(max=2147483647):id_usuario>/restablecer", methods=["POST"])
 @login_required
 @roles_required("Administrador")
 def restablecer(id_usuario):
