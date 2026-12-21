@@ -73,6 +73,7 @@ def _entrar(codigo_escrito, plantilla_error, **contexto_error):
     # mayor solo alcanza su propia informacion; las cuentas clinicas siguen en modo estricto. No se usa ``remember``:
     # esa cookie es una sola por navegador y pisaria a la del personal.
     session.permanent = True
+    session["acceso_id"] = fila["id"]      # con que codigo entro: si lo revocan o lo cambian, esta sesion deja de servir (app/models.py)
     try:
         get_repo().como_servicio().registrar_uso_de_acceso(fila["id"])
     except Exception:

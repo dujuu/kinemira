@@ -2,7 +2,9 @@
 
 import logging
 
-from flask import has_request_context
+from datetime import datetime, timezone
+
+from flask import has_request_context, session
 from flask_login import UserMixin
 
 from app.constants import ROLES  # noqa: F401  (se reexporta por compatibilidad)
@@ -31,6 +33,8 @@ def load_user(id):
         return None        # una cookie del otro tipo de cuenta (p. ej. un «remember» antiguo) no inicia sesion en esta zona
     if fila.get("rol") == "Paciente" and _paciente_dado_de_baja(fila.get("fk_id_paciente")):
         return None        # dar de baja la ficha cierra tambien la cuenta de la persona mayor
+    if fila.get("rol") == "Paciente" and has_request_context() and not _acceso_sigue_vigente(fila.get("fk_id_paciente")):
+        return None        # revocar, regenerar o dejar caducar su codigo tambien cierra la sesion que ya tenia abierta
     return usuario_desde_fila(fila)
 
 
@@ -41,6 +45,23 @@ def _paciente_dado_de_baja(id_paciente):
         log.exception("No se pudo revisar la ficha %s de la cuenta de la sesion", id_paciente)
         return True
     return paciente is None or paciente.get("activo", True) is False
+
+
+def _acceso_sigue_vigente(id_paciente):
+    """El codigo con que la persona mayor entro sigue sirviendo: no fue revocado, ni cambiado por uno nuevo, ni caduco.
+
+    La sesion guarda el id del codigo con que entro (``acceso_id``); una sesion anterior a este control no lo trae y basta
+    con que tenga algun codigo vigente."""
+    from app.services import acceso_paciente
+    try:
+        acceso = get_repo().como_servicio().get_acceso_activo_de(id_paciente)
+    except Exception:
+        log.exception("No se pudo revisar el codigo de acceso del paciente %s", id_paciente)
+        return False
+    if not acceso_paciente.esta_vigente(acceso, datetime.now(timezone.utc)):
+        return False
+    entro_con = session.get("acceso_id")
+    return entro_con is None or str(entro_con) == str(acceso.get("id"))
 
 
 class Usuario(UserMixin):
