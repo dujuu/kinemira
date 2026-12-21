@@ -1,13 +1,15 @@
 """Consulta de la auditoria: parametros validados y paginacion (sin Flask)."""
 
 from dataclasses import dataclass
-from datetime import datetime, time, timedelta
+from datetime import date, datetime, time, timedelta
 
 from app.auditoria import RESULTADOS
 from app.services.paginacion import paginar
 from app.utils.formato import ZONA
 
 POR_PAGINA_AUDITORIA = 25
+MAX_ENTERO = 2_147_483_647                 # mas alla no hay ningun id ni pagina real y la base respondia con un error
+FECHA_MIN, FECHA_MAX = date(2000, 1, 1), date(2100, 12, 31)
 
 
 def _entero(valor):
@@ -15,14 +17,15 @@ def _entero(valor):
         n = int(str(valor).strip())
     except (TypeError, ValueError):
         return None
-    return n if n > 0 else None
+    return n if 0 < n <= MAX_ENTERO else None
 
 
 def _fecha(valor):
     try:
-        return datetime.strptime(str(valor).strip(), "%Y-%m-%d").date()
+        fecha = datetime.strptime(str(valor).strip(), "%Y-%m-%d").date()
     except (TypeError, ValueError):
         return None
+    return fecha if FECHA_MIN <= fecha <= FECHA_MAX else None
 
 
 @dataclass(frozen=True)
