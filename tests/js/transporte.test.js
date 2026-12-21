@@ -193,6 +193,38 @@ test("si se cierra todo mientras el navegador pide el permiso, la cámara que ll
   assert.equal(video.srcObject, null);
 });
 
+test("si el servidor no confirma la sesion a tiempo se avisa, y si responde (o llega un error) no se avisa", async () => {
+  const sinRespuesta = armar({ esperaSesionMs: 20 });
+  sinRespuesta.t.conectar();
+  sinRespuesta.socket.recibir("connect");
+  await esperar(60);
+  assert.equal(sinRespuesta.avisos.filter((a) => a[0] === "onSesionSinRespuesta").length, 1);
+
+  const conRespuesta = armar({ esperaSesionMs: 20 });
+  conRespuesta.t.conectar();
+  conRespuesta.socket.recibir("connect");
+  conRespuesta.socket.recibir("sesion_lista", {});
+  await esperar(60);
+  assert.equal(conRespuesta.avisos.filter((a) => a[0] === "onSesionSinRespuesta").length, 0);
+
+  const conError = armar({ esperaSesionMs: 20 });
+  conError.t.conectar();
+  conError.socket.recibir("connect");
+  conError.socket.recibir("error_sesion", { mensaje: "x" });
+  await esperar(60);
+  assert.equal(conError.avisos.filter((a) => a[0] === "onSesionSinRespuesta").length, 0);
+  assert.equal(conError.avisos.filter((a) => a[0] === "onErrorSesion").length, 1);
+});
+
+test("la serie siguiente (iniciarSesion) tambien espera la confirmacion con plazo", async () => {
+  const { t, socket, avisos } = armar({ esperaSesionMs: 20 });
+  t.conectar();
+  socket.recibir("sesion_lista", {});
+  t.iniciarSesion();
+  await esperar(60);
+  assert.equal(avisos.filter((a) => a[0] === "onSesionSinRespuesta").length, 1);
+});
+
 // ---- HU-28: varios cuadros en vuelo y calidad que se adapta a la conexion medida
 test("con adaptacion hay hasta dos cuadros en vuelo sin esperar la respuesta del primero", async () => {
   const { t, socket } = armar({ adaptar: true });

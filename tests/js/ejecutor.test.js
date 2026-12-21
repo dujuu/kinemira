@@ -357,3 +357,18 @@ for (const [nombre, texto] of [["NotAllowedError", "permiso"], ["NotFoundError",
 test("un error raro de la camara cae en el aviso general", () => {
   assert.ok(Ejecutor.mensajeDeCamara(Object.assign(new Error("?"), { name: "Rarisimo" })).startsWith("No pudimos usar la cámara."));
 });
+
+test("si el servidor no responde o falla el motor, avisa en simple, suelta la camara y deja seguir como declarado", async () => {
+  for (const hook of ["onSesionSinRespuesta", "onErrorSesion"]) {
+    const { e, vista, transporte } = armar(plan(camara({ series: 1 })));
+    await e.empezar();
+    await e.comenzar();
+    await reposo();
+    transporte.hooks[hook]({ mensaje: "x" });
+    await reposo();
+    assert.ok(vista.errores.at(-1).startsWith("No pudimos conectar la cámara con el contador."), vista.errores.at(-1));
+    assert.equal(transporte.camarasCerradas, 1);
+    assert.equal(e.vm.fase, M.FASE.EJECUTANDO);
+    assert.equal(e.vm.sinCamara, true);
+  }
+});

@@ -101,6 +101,16 @@ ESPIA = """
 CAMARAS_VIVAS = "window.__flujos.flatMap(f => f.getTracks()).filter(t => t.readyState === 'live').length"
 
 
+# El servidor «no contesta» (motor caído o trabado): se traga el pedido de iniciar la sesión de cámara.
+SERVIDOR_MUDO = """
+(() => {
+  let real;
+  Object.defineProperty(window, 'io', { configurable: true, set(v) { real = v; },
+    get() { return real && ((...a) => { const s = real(...a); const emitir = s.emit.bind(s); s.emit = (n, ...r) => (n === 'iniciar_sesion' ? s : emitir(n, ...r)); return s; }); } });
+})();
+"""
+
+
 def a_la_camara(pagina):
     pagina.click("[data-pantalla=presentando] [data-accion=empezar]")
     pagina.wait_for_selector("[data-bloque=camara]:not([hidden])")
@@ -207,3 +217,16 @@ def test_con_el_permiso_de_camara_negado_de_verdad_por_el_navegador(chrome, serv
         pagina.wait_for_selector("[data-pantalla=presentando]:not([hidden])", timeout=10_000)
     finally:
         navegador.close()
+
+
+
+def test_si_el_servidor_no_confirma_la_camara_no_se_queda_esperando_en_silencio(chrome, servidor, t7):
+    contexto, pagina, consola = abrir_sesion(chrome, t7["enlace"], SERVIDOR_MUDO)
+    try:
+        a_la_camara(pagina)
+        esperar_texto(pagina, "[data-campo=error]", "contador", segundos=30)       # a los ~20 s se rinde y lo dice
+        assert "«Terminé»" in mensaje(pagina) and not consola, consola
+        pagina.click("[data-accion=termine]")                                       # y puede seguir sin cámara
+        pagina.wait_for_selector("[data-pantalla=presentando]:not([hidden])", timeout=10_000)
+    finally:
+        pagina.close(); contexto.close()

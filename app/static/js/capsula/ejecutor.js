@@ -51,6 +51,7 @@
     if (nombre === "TypeError" || !error) return MSG_CAMARA_POR_CAUSA.SinSoporte;
     return MSG_CAMARA;
   }
+  const MSG_SIN_CONTADOR = `No pudimos conectar la cámara con el contador. ${SIGUE}`;
   const MSG_GUARDAR = "No pudimos guardar este ejercicio, pero puedes seguir.";
 
   class Ejecutor {
@@ -82,7 +83,8 @@
           onConexionLenta: (lenta) => { if (this.vista.alConexion) this.vista.alConexion(lenta); },
           onGrabando: (activo) => { if (this.vista.alGrabar) this.vista.alGrabar(activo); },
           onCamaraPerdida: () => this._camaraNoDisponible(),
-          onErrorSesion: () => this._camaraNoDisponible(),
+          onErrorSesion: () => this._camaraNoDisponible(MSG_SIN_CONTADOR),
+          onSesionSinRespuesta: () => this._camaraNoDisponible(MSG_SIN_CONTADOR),
         });
       }
     }

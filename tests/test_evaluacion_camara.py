@@ -245,6 +245,18 @@ def test_sin_token_un_ejercicio_invalido_se_rechaza(canal):
     assert "Ejercicio inválido" in respuesta(c, "error_sesion")[0]["mensaje"]
 
 
+def test_si_el_motor_no_arranca_se_responde_con_un_error_y_no_queda_nada(canal, monkeypatch):
+    """Antes la excepción cortaba el manejador sin responder: el navegador esperaba «sesion_lista» para siempre, sin decir nada."""
+    def roto(*a, **k):
+        raise RuntimeError("no se pudo abrir el modelo")
+    monkeypatch.setattr(socket_events, "EjercicioSession", roto)
+    c = canal()
+    c.emit("iniciar_sesion", {"tipo_ejercicio": "squat"})
+    recibidos = [m["name"] for m in c.get_received()]
+    assert "error_sesion" in recibidos and "sesion_lista" not in recibidos
+    assert socket_events._sesiones == {} and socket_events._contextos == {}
+
+
 def test_sin_sesion_iniciada_no_hay_canal(client):
     # HT-09: el visitante anonimo ni siquiera logra conectarse.
     c = socketio.test_client(flask_app, flask_test_client=client)

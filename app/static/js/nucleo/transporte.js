@@ -39,6 +39,7 @@
     frameRate: { ideal: 30 },
   };
   const ESPERA_ACUSE_MS = 2000;
+  const ESPERA_SESION_LISTA_MS = 20000;     // el servidor debe confirmar «sesion_lista» en este tiempo; si no, se avisa (onSesionSinRespuesta)
 
   class Transporte {
     /**
@@ -51,7 +52,7 @@
      *   grabacion          { crear(maxSegundos) -> grabador, subir({ticket, blob, mime, duracion}) -> Promise } (Grabador.paraTransporte);
      *                      sin ella no se graba nada
      *   hooks              onCamaraPerdida, onConectado, onSesionLista, onErrorSesion, onErrorFrame,
-     *                      onFrame(datos, meta), onDesconexion, onReconectando, onConexionLenta(bool), onGrabando(bool)
+     *                      onFrame(datos, meta), onDesconexion, onReconectando, onConexionLenta(bool), onGrabando(bool), onSesionSinRespuesta
      */
     constructor(opciones) {
       this.video = opciones.video;
@@ -65,6 +66,8 @@
       this.calidadJpeg = opciones.calidadJpeg ?? 0.7;
       this.hooks = opciones.hooks || {};
       this.grabacion = opciones.grabacion || null;
+      this.esperaSesionMs = opciones.esperaSesionMs ?? ESPERA_SESION_LISTA_MS;
+      this._esperaLista = null;  // temporizador de la confirmación del servidor
       this._grabando = null;     // { grabador, ticket } de la serie que se está grabando
       this.stream = null;
       this.socket = null;
@@ -92,6 +95,17 @@
     _aviso(nombre, ...args) {
       const f = this.hooks[nombre];
       if (typeof f === "function") f(...args);
+    }
+
+    // Si el servidor no confirma la sesión (se cayó el motor, está trabado o la conexión murió sin avisar), la pantalla no puede quedarse
+    // esperando para siempre con la cámara prendida y sin decir nada: pasado el plazo se avisa y la pantalla decide qué hacer.
+    _esperarSesionLista() {
+      this._cancelarEsperaLista();
+      this._esperaLista = setTimeout(() => { this._esperaLista = null; this._aviso("onSesionSinRespuesta"); }, this.esperaSesionMs);
+    }
+
+    _cancelarEsperaLista() {
+      if (this._esperaLista) { clearTimeout(this._esperaLista); this._esperaLista = null; }
     }
 
     // ------------------------------------------------------------------ grabación del video
@@ -201,8 +215,10 @@
         // sesión de ejercicio nueva y el contador reinicia.
         this._aviso("onConectado");
         socket.emit("iniciar_sesion", this.payloadIniciar());
+        this._esperarSesionLista();
       });
       socket.on("sesion_lista", (datos) => {
+        this._cancelarEsperaLista();
         this._aviso("onSesionLista", datos);
         // Puede llegar más de una vez (reconexión): programar() limpia el envío pendiente, así que nunca
         // corre más de una cadena de envíos.
@@ -211,7 +227,7 @@
         // Al final y aparte: el envío de cuadros ya arrancó, así que pase lo que pase con la grabación no se nota en el ejercicio.
         this._abrirGrabacion(datos);
       });
-      socket.on("error_sesion", (datos) => this._aviso("onErrorSesion", datos));
+      socket.on("error_sesion", (datos) => { this._cancelarEsperaLista(); this._aviso("onErrorSesion", datos); });
       // Error de un cuadro puntual (el backend lo descarta): hay que reanudar el envío o la sesión queda
       // congelada, porque el cuadro en vuelo solo se libera al recibir su respuesta.
       socket.on("error_frame", (datos) => {
@@ -239,6 +255,7 @@
       });
       socket.on("disconnect", () => {
         this._cancelarTemporizador();
+        this._cancelarEsperaLista();
         this._aviso("onDesconexion");
       });
       socket.on("reconnect_attempt", () => this._aviso("onReconectando"));
@@ -252,6 +269,7 @@
       this._pausar();
       this._cerrarGrabacion();
       this.socket.emit("iniciar_sesion", this.payloadIniciar());
+      this._esperarSesionLista();
       return true;
     }
 
@@ -274,6 +292,7 @@
 
     cerrarConexion() {
       this._cancelarTemporizador();
+      this._cancelarEsperaLista();
       this._cerrarGrabacion();
       if (this.socket) {
         // `off()` antes de desconectar: si no, el «disconnect» de la propia desconexión dispara los hooks de la
