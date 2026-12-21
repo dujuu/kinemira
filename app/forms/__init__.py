@@ -5,12 +5,19 @@ Se usa ``wtforms.Form`` (no ``FlaskForm``) porque la proteccion CSRF ya es globa
 ``<input>`` de las plantillas, que reciben ``valores`` y ``errores`` como dicts.
 """
 
+import re
+
 from wtforms import BooleanField, FloatField, Form, IntegerField  # noqa: F401  (Form se reexporta)
 
 
+# Caracteres de control (salvo tabulador y salto de linea): el NUL hace fallar a la base («\u0000 cannot be converted to text») y
+# no tiene sentido en ningun campo de texto.
+_CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
+
+
 def limpiar(valor):
-    """strip() tolerante a None, para usar como filtro de campo."""
-    return valor.strip() if isinstance(valor, str) else valor
+    """strip() tolerante a None, sin caracteres de control; para usar como filtro de campo."""
+    return _CONTROL.sub("", valor).strip() if isinstance(valor, str) else valor
 
 
 def en_minusculas(valor):
