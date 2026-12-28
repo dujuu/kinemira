@@ -88,7 +88,8 @@ def _entrar(codigo_escrito, plantilla_error, **contexto_error):
 def formulario():
     if request.method == "GET":
         if _esta_dentro():
-            return redirect(url_for("mi.inicio"))
+            # Una tableta puede ser de varias personas: sin preguntar, la siguiente haria sus ejercicios en la ficha de la anterior.
+            return _pagina("SeguirSesion", nombre=current_user.nombre_completo)
         return _pagina("IngresoPaciente", error=None, escrito="")
     escrito = (request.form.get("codigo") or "")[:40]
     return _entrar(escrito, "IngresoPaciente", escrito=escrito)
