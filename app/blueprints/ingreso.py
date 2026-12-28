@@ -66,7 +66,8 @@ def _entrar(codigo_escrito, plantilla_error, **contexto_error):
         return _pagina(plantilla_error, 401, error=MSG_CODIGO, **contexto_error)
     fila, paciente, usuario = resuelto
     if _esta_dentro() and str(current_user.get_id()) != str(usuario["id"]):
-        logout_user()      # otra persona usa este navegador: se cierra la sesion anterior ANTES de abrir la nueva, nunca se mezclan
+        logout_user()
+        session.clear()    # otra persona usa este navegador: se cierra la sesion anterior ANTES de abrir la nueva, nunca se mezclan
     login_user(usuario_desde_fila(usuario))
     # Sesion «permanente» (30 dias, en la cookie propia de la zona del paciente, app/zonas.py): Flask-Login en modo
     # estricto cierra la sesion si cambian la IP o el navegador, y la IP de una casa cambia. La cuenta de la persona

@@ -5,7 +5,7 @@ una persona mayor no puede alcanzar la informacion de otra cambiando un numero e
 
 import logging
 
-from flask import Blueprint, abort, flash, redirect, url_for
+from flask import Blueprint, abort, flash, redirect, session, url_for
 from flask_login import current_user, login_required, logout_user
 
 from app.auditoria import marcar_paciente
@@ -109,4 +109,5 @@ def paso():
 @roles_required(ROL_PACIENTE)
 def salir():
     logout_user()
+    session.clear()
     return redirect(url_for("ingreso.formulario"))

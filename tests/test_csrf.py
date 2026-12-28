@@ -150,7 +150,7 @@ def test_token_invalido_da_400(app_csrf, client_csrf, fake_db):
 def test_pagina_400_sin_sesion_enlaza_al_login(client_csrf):
     r = client_csrf.post("/login", data={})
     html = texto(r)
-    assert r.status_code == 400 and "Ir a iniciar sesión" in html and "Recarga e intenta de nuevo." in html
+    assert r.status_code == 400 and "Ir a iniciar sesión" in html and "No se guardó nada" in html
 
 
 def test_pagina_400_con_sesion_enlaza_al_inicio(app_csrf, client_csrf):

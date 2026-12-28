@@ -25,7 +25,8 @@ def _contexto():
 
 # codigo -> (titulo de la pestaña, icono, titulo, texto, ¿lleva barra de navegacion?, boton con sesion, boton sin sesion)
 _TEXTOS = {
-    400: ("400: solicitud no válida", "fa-solid fa-hourglass-end", "La página caducó", "Recarga e intenta de nuevo.", False),
+    400: ("400: solicitud no válida", "fa-solid fa-hourglass-end", "La página caducó",
+          "No se guardó nada: la página estuvo abierta mucho rato o en este navegador entró otra cuenta. Revisa con qué cuenta estás y vuelve a abrirla.", False),
     403: ("403: sin permiso", "fa-solid fa-lock", "No tienes permiso para ver esta página",
           "Tu cuenta no tiene acceso a esta sección. Si crees que es un error, contacta a un administrador.", True),
     404: ("404: página no encontrada", "fa-solid fa-compass", "No encontramos esta página",

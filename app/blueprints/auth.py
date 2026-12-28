@@ -2,7 +2,7 @@
 
 import logging
 
-from flask import Blueprint, current_app, flash, redirect, request, url_for
+from flask import Blueprint, current_app, flash, redirect, request, session, url_for
 from flask_login import current_user, login_user, logout_user
 
 from app.auth import MAX_LARGO_PASSWORD, check_password, hash_password, safe_next_url, verify_and_upgrade
@@ -111,6 +111,7 @@ def login():
     except Exception:
         log.warning("No se pudo registrar el ultimo acceso del usuario %s", fila.get("id"))
 
+    session.clear()      # nada de la cuenta anterior (tampoco su token CSRF) sirve para la que entra
     login_user(usuario_desde_fila(fila))
     if debe_cambiar:
         return redirect(url_for("perfil.ver"))
@@ -120,5 +121,8 @@ def login():
 @bp.route("/logout", methods=["POST"])
 def logout():
     logout_user()
+    # Se vacia la sesion entera: con el token CSRF anterior, un formulario que quedo abierto en otra pestaña se guardaria
+    # a nombre de quien entre despues en este mismo navegador.
+    session.clear()
     flash("Cerraste sesión correctamente.", "success")
     return redirect(url_for("auth.login"))
