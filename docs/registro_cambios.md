@@ -1379,3 +1379,7 @@ el cliente. Ahora la evaluación nace de un ejercicio de la rutina y el servidor
 - **Problema:** para instalar en el servidor de la universidad había que clonar el repositorio, editar el `.env` a mano y programar dos tareas en `crontab`. No se podía usar un certificado entregado en archivos ni instalar sin internet.
 - **Cambio:** `instalar.sh` (instala o actualiza; cuatro formas de HTTPS), servicios `tareas` (borra videos vencidos) y `respaldos` (respaldo diario) en `docker-compose.yml`, variable `PROXY_TLS` en el proxy, `deploy/empaquetar.sh` (paquete con las imágenes) y `deploy/probar-instalador.sh` (lo instala en un Docker limpio y sin red). Guía: `INSTALACION.md`.
 - **No se probó:** el servidor de la universidad, un certificado real ni su proxy.
+
+## [2026-12-28] Ensayo de instalación en un servidor virtual y arreglos
+- **Ensayo:** Ubuntu Server 24.04 en máquina virtual (4 núcleos, 8 GB), Docker oficial y sin internet, siguiendo `INSTALACION.md`: alta de cuentas, ejercicio con cámara y video, corte de luz, actualización con datos, restauración y proxy nginx.
+- **Arreglos:** `instalar.sh` revisa antes de empezar que el certificado, la clave y el dominio correspondan, que los puertos estén libres y que no falte el `.env` de una base existente. La migración `20261228110000_limitaciones_basicas.sql` agrega «Silla de ruedas» y «Sin brazos», que en un servidor nuevo no existían.

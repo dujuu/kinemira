@@ -38,6 +38,7 @@ Después, **una** de estas líneas, según quién ponga el HTTPS:
   (si OpenSSL 3 lo rechaza, agregar `-legacy`).
 - Con proxy institucional: debe reenviar al puerto 80 de este servidor, enviar `X-Forwarded-Proto: https` y `X-Forwarded-For`, permitir
   **WebSocket** y aceptar envíos de hasta 53 MB. En `--proxy` va la IP (o red) de ese proxy.
+  Ejemplo para nginx al final de esta guía.
 - Si los puertos 80 y 443 están ocupados: agregar `--puertos 8080 8443`.
 
 Al terminar muestra la dirección, el usuario `admin` y una clave temporal. **Anótala: no se vuelve a mostrar.** Al entrar pide cambiarla.
@@ -91,3 +92,29 @@ sudo mv /opt/kinemira /opt/kinemira-fallida            # aparta la configuració
 ```
 
 Más detalle (arquitectura, vuelta atrás, despliegue automático): `DEPLOYMENT.md`.
+
+## Anexo: ejemplo de nginx como proxy institucional
+
+Probado con Kinemira instalada con `--proxy <IP de este nginx>`. Cambiar el nombre, los certificados y la IP del servidor:
+
+```nginx
+map $http_upgrade $conexion { default upgrade; '' close; }
+server {
+    listen 443 ssl;
+    server_name kinemira.ejemplo.cl;
+    ssl_certificate     /ruta/cert.pem;
+    ssl_certificate_key /ruta/clave.pem;
+    client_max_body_size 53m;
+    location / {
+        proxy_pass http://10.0.0.20:80;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $conexion;
+        proxy_read_timeout 3600s;
+        proxy_buffering off;
+    }
+}
+```
