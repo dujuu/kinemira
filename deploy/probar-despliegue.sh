@@ -2,6 +2,7 @@
 # Ensaya desplegar.sh en un proyecto desechable: primer despliegue y los tres fallos que importan.
 # Necesita la imagen kinemira:prueba (la construye si falta).
 set -euo pipefail
+umask 077      # como en un servidor endurecido: los contenedores deben poder leer igual su configuración
 cd "$(dirname "$0")/.."
 repo=$PWD
 tmp=$(mktemp -d)

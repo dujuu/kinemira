@@ -32,6 +32,8 @@ copiar() {   # solo lo que Compose necesita en el servidor
   cp "$1/docker-compose.yml" "$2/"
   cp -r "$1/deploy" "$2/deploy"
   cp -r "$1/supabase/migrations" "$2/supabase/migrations"
+  # Los leen usuarios sin privilegios dentro de los contenedores; no traen secretos (el .env queda fuera).
+  chmod -R u=rwX,go=rX "$2"
 }
 
 # El envoltorio `dc` deja a mano el compose de la versión en marcha (logs, ps, exec...).

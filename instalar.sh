@@ -78,7 +78,8 @@ poner URL_PUBLICA "$url"
 echo "4/5 Levantando los servicios (la primera vez tarda un par de minutos)"
 export DEPLOY_PATH=$carpeta
 registro="$carpeta/instalacion.log"
-if ! ( umask 077; deploy/desplegar.sh "$version" > "$registro" 2>&1 ); then
+install -m 600 /dev/null "$registro"
+if ! deploy/desplegar.sh "$version" > "$registro" 2>&1; then
   grep -E 'ERROR|error|denied|already' "$registro" | tail -15 >&2
   error "la instalación no terminó. Detalle completo en $registro"
 fi
