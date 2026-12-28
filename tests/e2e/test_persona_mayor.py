@@ -87,7 +87,7 @@ def test_la_persona_mayor_hace_su_capsula_sola_de_principio_a_fin(chrome, servid
         assert "Pararse de talón" in pagina.inner_text("main")
         pagina.click("[data-pantalla=presentando] [data-accion=empezar]")
         pagina.wait_for_selector("[data-bloque=tiempo]:not([hidden])")
-        assert acciones_visibles(pagina) == 1
+        assert acciones_visibles(pagina) == 2 and pagina.locator("[data-accion=pausa]").is_visible()       # «Pausa» y «Detener»
         sin_violaciones(pagina, "cuenta regresiva")
         esperar_texto(pagina, "[data-pantalla=presentando]:not([hidden]) [data-campo=aviso]", "otro lado", segundos=15)                    # terminó el primer pie
         pagina.click("[data-pantalla=presentando] [data-accion=empezar]")
@@ -104,6 +104,7 @@ def test_la_persona_mayor_hace_su_capsula_sola_de_principio_a_fin(chrome, servid
         assert 1 <= int(pagina.inner_text("[data-campo=segundos-descanso]")) <= 8             # cuenta regresiva en pantalla
         esperar_texto(pagina, "[data-pantalla=ejecutando]:not([hidden])", "Serie 2 de 2", segundos=30)       # y sigue sola con la segunda serie
         esperar_texto(pagina, "[data-pantalla=terminada]:not([hidden])", "terminaste", segundos=90)
+        pagina.wait_for_selector("a:has-text('Ver cómo me fue'):visible")                    # cuando el servidor confirmó la última serie
         assert acciones_visibles(pagina) == 1
         sin_violaciones(pagina, "final")
 
@@ -162,7 +163,8 @@ def test_detener_en_plena_serie_con_camara_guarda_lo_realizado(chrome, servidor,
         pagina.wait_for_timeout(4000)                                                          # unos segundos de movimiento
         pagina.click("[data-pantalla=ejecutando] [data-accion=detener]")
         pagina.wait_for_selector("[data-pantalla=detenida]:not([hidden])", timeout=10_000)
-        assert "Guardamos lo que hiciste" in pagina.inner_text("main") and acciones_visibles(pagina) == 1
+        esperar_texto(pagina, "[data-pantalla=detenida]", "Guardamos lo que hiciste", segundos=10)
+        assert acciones_visibles(pagina) == 1
         sin_violaciones(pagina, "detenida")
         camara = repo._tabla("Registros").select("*").eq("fk_id_paciente", persona["paciente"]).eq("medicion", "camara").execute().data
         assert len(camara) == 1 and camara[0]["modo"] == "autoguiado" and camara[0]["serie"] == 1

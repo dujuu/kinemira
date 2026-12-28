@@ -41,6 +41,7 @@ const TEXTO_CORTE = {
 // El botón junto a «Detener» en la ejecución es uno solo (HU-16: dos acciones como máximo) y cambia de papel según el momento.
 const SECUNDARIA = {
   "termine": { texto: "Terminé", icono: "fa-check" },
+  "pausa": { texto: "Pausa", icono: "fa-pause" },
   "ver-ejemplo": { texto: "Ver ejemplo", icono: "fa-eye" },
   "reanudar": { texto: "Seguir con el ejercicio", icono: "fa-play" },
 };
@@ -90,6 +91,19 @@ const conteo = computed(() => (tipo.value === "camara" ? `${vm.value.conteo} de 
 const hechos = computed(() => {
   const n = vm.value.ejerciciosCompletos;
   return typeof n === "number" ? `Hiciste ${n} ${n === 1 ? "ejercicio" : "ejercicios"}.` : "";
+});
+// En la pantalla final solo se cuenta lo que el servidor confirmó; si algo no se pudo guardar, se dice y se puede intentar otra vez.
+const guardando = computed(() => Boolean(vm.value.guardando));
+const sinGuardar = computed(() => {
+  const n = vm.value.sinGuardar || 0;
+  if (!n || guardando.value) return "";
+  const cuantas = n === 1 ? "Una serie no se pudo guardar." : `${n} series no se pudieron guardar.`;
+  return vm.value.porReintentar ? `${cuantas} Revisa tu internet y toca «Intentar otra vez».` : `${cuantas} Cuéntaselo a tu kinesiólogo.`;
+});
+const tituloDetenida = computed(() => {
+  if (interrupcion.value) return TEXTO_INTERRUPCION[interrupcion.value].titulo;
+  if (guardando.value) return "Guardando lo que hiciste…";
+  return sinGuardar.value ? "Faltó guardar una parte" : "Guardamos lo que hiciste";
 });
 const siguiente = computed(() => (vm.value.siguiente ? vm.value.siguiente.nombre : "el mismo ejercicio otra vez"));
 
@@ -192,8 +206,9 @@ function alCorte(estado) {
 }
 function alGrabar(activo) { grabando.value = Boolean(activo); }
 function mostrarError(texto) { mensajeError.value = texto; }
-function alTerminar(modelo) { render({ ...modelo, fase: "terminada" }); }
-function alDetener(modelo) { render({ ...modelo, fase: "detenida" }); }
+// «No pudimos guardar este ejercicio, pero puedes seguir» ya no corresponde al final: ahí se dice cuántas series faltaron.
+function alTerminar(modelo) { if (modelo.sinGuardar) mensajeError.value = ""; render({ ...modelo, fase: "terminada" }); }
+function alDetener(modelo) { if (modelo.sinGuardar) mensajeError.value = ""; render({ ...modelo, fase: "detenida" }); }
 function alInterrumpir(codigo, modelo) { interrupcion.value = codigo; render({ ...modelo, fase: "detenida" }); }
 function conectarEsqueleto(e) { esqueleto = e; }
 
@@ -277,7 +292,7 @@ defineExpose({
       <FiguraEjercicio v-if="pausado && hayFigura" :tipo="paso.tipo_evaluacion" :nombre="paso.nombre" />
     </div>
     <div class="px-acciones">
-      <button type="button" class="px-boton" :class="{ 'px-boton--secundario': accionSecundaria === 'ver-ejemplo' }" :data-accion="accionSecundaria" :hidden="!accionSecundaria" @click="accionEjecucion($event, accionSecundaria)"><i v-if="secundaria" class="fa-solid" :class="secundaria.icono" aria-hidden="true"></i>{{ secundaria ? secundaria.texto : "" }}</button>
+      <button type="button" class="px-boton" :class="{ 'px-boton--secundario': accionSecundaria === 'ver-ejemplo' || accionSecundaria === 'pausa' }" :data-accion="accionSecundaria" :hidden="!accionSecundaria" @click="accionEjecucion($event, accionSecundaria)"><i v-if="secundaria" class="fa-solid" :class="secundaria.icono" aria-hidden="true"></i>{{ secundaria ? secundaria.texto : "" }}</button>
       <button type="button" class="px-boton px-boton--peligro" data-accion="detener" @click="accionEjecucion($event, 'detener')">Detener</button>
     </div>
   </section>
@@ -298,14 +313,22 @@ defineExpose({
   <section data-pantalla="terminada" class="px-bienvenida" :hidden="pantalla !== 'terminada'">
     <span class="px-insignia px-insignia--exito" aria-hidden="true"><i class="fa-solid fa-circle-check"></i></span>
     <h1 class="px-titulo px-centro" tabindex="-1" data-titulo>¡Muy bien, terminaste!</h1>
-    <p class="px-grande px-centro" data-campo="hechos">{{ hechos }}</p>
-    <div class="px-acciones"><a class="px-boton" :href="props.urlResumen">Ver cómo me fue</a></div>
+    <p class="px-grande px-centro" data-campo="hechos" role="status">{{ guardando ? "Guardando lo que hiciste…" : hechos }}</p>
+    <p class="px-mensaje px-mensaje--aviso px-centro" data-campo="sin-guardar" role="alert" :hidden="!sinGuardar">{{ sinGuardar }}</p>
+    <div class="px-acciones" :hidden="guardando">
+      <button v-if="vm.porReintentar" type="button" class="px-boton" data-accion="guardar-otra-vez" @click="tocar($event, 'guardar-otra-vez')">Intentar otra vez</button>
+      <a class="px-boton" :class="{ 'px-boton--secundario': vm.porReintentar }" :href="props.urlResumen">Ver cómo me fue</a>
+    </div>
   </section>
 
   <section data-pantalla="detenida" class="px-bienvenida" :hidden="pantalla !== 'detenida'">
     <span class="px-insignia px-insignia--aviso" aria-hidden="true"><i class="fa-solid fa-mug-hot"></i></span>
-    <h1 class="px-titulo px-centro" tabindex="-1" data-titulo>{{ interrupcion ? TEXTO_INTERRUPCION[interrupcion].titulo : "Guardamos lo que hiciste" }}</h1>
+    <h1 class="px-titulo px-centro" tabindex="-1" data-titulo>{{ tituloDetenida }}</h1>
     <p class="px-grande px-centro">{{ interrupcion ? TEXTO_INTERRUPCION[interrupcion].texto : "Cuando quieras, puedes seguir." }}</p>
-    <div class="px-acciones"><a class="px-boton" :href="props.urlInicio">Volver al inicio</a></div>
+    <p class="px-mensaje px-mensaje--aviso px-centro" role="alert" :hidden="!sinGuardar">{{ sinGuardar }}</p>
+    <div class="px-acciones" :hidden="guardando">
+      <button v-if="vm.porReintentar && !interrupcion" type="button" class="px-boton" data-accion="guardar-otra-vez" @click="tocar($event, 'guardar-otra-vez')">Intentar otra vez</button>
+      <a class="px-boton" :class="{ 'px-boton--secundario': vm.porReintentar && !interrupcion }" :href="props.urlInicio">Volver al inicio</a>
+    </div>
   </section>
 </template>

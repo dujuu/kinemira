@@ -99,6 +99,8 @@ export function conectarSesion({ vista, plan, frases, voz: vozActiva, ayudas = {
     "saltar-video": () => ejecutor.saltarVideo(),
     "termine": () => ejecutor.termine(),
     "ver-ejemplo": () => ejecutor.pausar(),
+    "pausa": () => ejecutor.pausar(),
+    "guardar-otra-vez": () => ejecutor.reintentarGuardar(),
     "reanudar": () => ejecutor.reanudar(),
     "mas-tiempo": () => ejecutor.masTiempo(),
     "detener": () => ejecutor.detener(),
@@ -106,8 +108,15 @@ export function conectarSesion({ vista, plan, frases, voz: vozActiva, ayudas = {
 
   // El navegador frena los temporizadores de una pestaña en segundo plano: al volver se recalcula con el reloj. También puede dejar
   // detenido el video de la cámara (sobre todo en teléfonos): se le pide seguir, o la cuenta se queda congelada sin avisar.
-  document.addEventListener("visibilitychange", () => {
-    if (document.hidden) return;
+  // Un ejercicio de tiempo se cuenta solo: si la persona sale de la pantalla se pausa, y al volver decide si sigue. Si no, quedaria hecho
+  // aunque hubiera dejado el aparato. (Primero se pone al dia el reloj: lo que ya se cumplio, vale.)
+  document.addEventListener("visibilitychange", async () => {
+    if (document.hidden) {
+      await ejecutor.tick();
+      const vm = ejecutor.vm;
+      if (vm.fase === "ejecutando" && vm.paso && vm.paso.tipo === "tiempo") ejecutor.pausar();
+      return;
+    }
     ejecutor.tick();
     mantenerPantalla(fase !== null && fase !== "terminada" && fase !== "detenida");      // el navegador suelta el candado al ocultar la pestaña
     const camara = document.getElementById("px-camara");

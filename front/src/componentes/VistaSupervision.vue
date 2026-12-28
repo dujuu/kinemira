@@ -7,6 +7,7 @@
 import { computed, shallowRef, ref } from "vue";
 import FiguraEjercicio from "./FiguraEjercicio.vue";
 import { tieneFigura } from "../lib/tiene_figura.js";
+import { crearGuardia } from "../lib/clic_repetido.js";
 
 const props = defineProps({
   plan: { type: Object, required: true },
@@ -51,6 +52,13 @@ const medida = computed(() => {
   }
   return v.fase === "descansando" ? `Descanso: ${v.segundosDescanso ?? 0} s` : "";
 });
+// Al final se dice que no quedo guardado (el ejecutor ya reintento un par de veces por su cuenta).
+const alFinal = computed(() => fase.value === "terminada" || fase.value === "detenida");
+const sinGuardar = computed(() => {
+  const n = vm.value.sinGuardar || 0;
+  return alFinal.value && !vm.value.guardando && n ? `${n === 1 ? "Una serie no quedó guardada" : `${n} series no quedaron guardadas`}. ${
+    vm.value.porReintentar ? "Revisa la conexión a internet e inténtalo otra vez antes de salir." : "Anótalo en las observaciones del paciente."}` : "";
+});
 const habilitado = computed(() => ({
   comenzar: fase.value === "presentando",
   "saltar-video": fase.value === "video",
@@ -59,6 +67,9 @@ const habilitado = computed(() => ({
   "saltar-paso": ["video", "presentando", "ejecutando", "descansando"].includes(fase.value),
   detener: !["terminada", "detenida", "inicial"].includes(fase.value),
 }));
+
+const permite = crearGuardia();
+function pulsar(evento, nombre) { if (permite(evento, nombre)) emit("accion", nombre); }
 
 function cambiarVoz(ev) {
   vozActiva.value = ev.target.checked;
@@ -97,13 +108,18 @@ defineExpose({ render, alCuadro, mostrarCorreccion, mostrarRefuerzo, alConexion,
     queda marcado como «supervisado». Los datos técnicos son solo para ti.</p>
   <p class="alert alert-danger" role="alert" data-campo="error" :hidden="!mensajeError">{{ mensajeError }}</p>
 
+  <div class="alert alert-warning" role="alert" data-campo="sin-guardar" :hidden="!sinGuardar">
+    {{ sinGuardar }}
+    <button v-if="vm.porReintentar" type="button" class="btn btn-outline-secondary ms-2" data-accion="guardar-otra-vez" @click="pulsar($event, 'guardar-otra-vez')">Intentar otra vez</button>
+  </div>
+
   <div class="row g-4">
     <section class="col-12 col-lg-7 gt-card" aria-labelledby="titulo-sesion">
       <h2 class="h5" id="titulo-sesion">Ahora</h2>
       <p class="fs-4 mb-1" data-campo="ejercicio">{{ ejercicio }}</p>
       <p class="mb-1" data-campo="dosis">{{ dosis }}</p>
       <p class="mb-1 gt-text-muted" data-campo="serie">{{ serie }}</p>
-      <p class="mb-3"><strong data-campo="fase">{{ FASES[fase] || fase }}</strong> · <span data-campo="medida">{{ medida }}</span></p>
+      <p class="mb-3"><strong data-campo="fase">{{ FASES[fase] || fase }}</strong><template v-if="vm.guardando"> · guardando…</template> · <span data-campo="medida">{{ medida }}</span></p>
       <div data-bloque="camara" :hidden="!(fase === 'ejecutando' && tipo === 'camara')">
         <div class="gt-escenario">
           <video id="camaraLocal" autoplay muted playsinline aria-label="Imagen de la cámara"></video>
@@ -112,14 +128,14 @@ defineExpose({ render, alCuadro, mostrarCorreccion, mostrarRefuerzo, alConexion,
       </div>
       <video data-campo="video" muted autoplay playsinline hidden aria-hidden="true" @ended="emit('video-terminado')"></video>
       <div class="gt-actions-row mt-3">
-        <button type="button" class="btn btn-success" data-accion="comenzar" :disabled="!habilitado.comenzar" @click="emit('accion', 'comenzar')">Comenzar el ejercicio</button>
-        <button type="button" class="btn btn-outline-secondary" data-accion="saltar-video" :disabled="!habilitado['saltar-video']" @click="emit('accion', 'saltar-video')">Saltar el video</button>
-        <button type="button" class="btn btn-outline-secondary" data-accion="termine" :disabled="!habilitado.termine" @click="emit('accion', 'termine')">Terminó</button>
-        <button type="button" class="btn btn-outline-secondary" data-accion="mas-tiempo" :disabled="!habilitado['mas-tiempo']" @click="emit('accion', 'mas-tiempo')">Más tiempo de descanso</button>
-        <button type="button" class="btn btn-outline-secondary" data-accion="saltar-paso" :disabled="!habilitado['saltar-paso']" @click="emit('accion', 'saltar-paso')">Saltar este ejercicio</button>
-        <button type="button" class="btn btn-outline-danger" data-accion="detener" :disabled="!habilitado.detener" @click="emit('accion', 'detener')">Detener la sesión</button>
+        <button type="button" class="btn btn-success" data-accion="comenzar" :disabled="!habilitado.comenzar" @click="pulsar($event, 'comenzar')">Comenzar el ejercicio</button>
+        <button type="button" class="btn btn-outline-secondary" data-accion="saltar-video" :disabled="!habilitado['saltar-video']" @click="pulsar($event, 'saltar-video')">Saltar el video</button>
+        <button type="button" class="btn btn-outline-secondary" data-accion="termine" :disabled="!habilitado.termine" @click="pulsar($event, 'termine')">Terminó</button>
+        <button type="button" class="btn btn-outline-secondary" data-accion="mas-tiempo" :disabled="!habilitado['mas-tiempo']" @click="pulsar($event, 'mas-tiempo')">Más tiempo de descanso</button>
+        <button type="button" class="btn btn-outline-secondary" data-accion="saltar-paso" :disabled="!habilitado['saltar-paso']" @click="pulsar($event, 'saltar-paso')">Saltar este ejercicio</button>
+        <button type="button" class="btn btn-outline-danger" data-accion="detener" :disabled="!habilitado.detener" @click="pulsar($event, 'detener')">Detener la sesión</button>
       </div>
-      <button type="button" class="btn btn-primary mt-3" data-accion="empezar" @click="emit('accion', 'empezar')">Empezar la cápsula</button>
+      <button type="button" class="btn btn-primary mt-3" data-accion="empezar" @click="pulsar($event, 'empezar')">Empezar la cápsula</button>
     </section>
 
     <!-- Columna derecha: la demostración (la misma figura que ve la persona) arriba, y el detalle técnico debajo. -->

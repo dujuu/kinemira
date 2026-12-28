@@ -41,7 +41,7 @@ export function conectarSupervision({ vista, plan, frases, vozActiva, urlToken, 
   const acciones = {
     "empezar": () => ejecutor.empezar(), "comenzar": () => ejecutor.comenzar(), "saltar-video": () => ejecutor.saltarVideo(),
     "termine": () => ejecutor.termine(), "mas-tiempo": () => ejecutor.masTiempo(), "saltar-paso": () => ejecutor.saltarPaso(),
-    "detener": () => ejecutor.detener(),
+    "detener": () => ejecutor.detener(), "guardar-otra-vez": () => ejecutor.reintentarGuardar(),
   };
   document.addEventListener("visibilitychange", () => { if (!document.hidden) ejecutor.tick(); });
   window.addEventListener("pagehide", () => transporte.cerrarTodo());

@@ -55,7 +55,7 @@ def _lee(ruta):
 def test_cada_boton_de_la_sesion_tiene_su_accion_en_la_conexion():
     """Un `emit('accion', 'x')` sin `"x": () => ...` en la conexion es un boton que no hace nada (sin error visible)."""
     for vista, conexion in (("componentes/VistaSesion.vue", "conexiones/sesion.js"), ("componentes/VistaSupervision.vue", "conexiones/supervision.js")):
-        emitidas = set(re.findall(r"""emit\(\s*['"]accion['"]\s*,\s*['"]([\w-]+)['"]""", _lee(vista)))
+        emitidas = set(re.findall(r"""(?:emit\(\s*['"]accion['"]|(?:tocar|pulsar|accionEjecucion)\(\$event)\s*,\s*['"]([\w-]+)['"]""", _lee(vista)))
         if "Sesion" in vista:      # el boton del medio cambia de papel (lib/accion_ejecucion.js)
             emitidas |= set(re.findall(r"""return\s+['"]([\w-]+)['"]""", _lee("lib/accion_ejecucion.js")))
         manejadas = set(re.findall(r"""["']([\w-]+)["']\s*:\s*\(\)\s*=>""", _lee(conexion)))

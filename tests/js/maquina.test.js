@@ -296,3 +296,19 @@ test("si la cámara deja de servir en pausa, se quita la pausa y el paso sigue c
   assert.equal(r.estado.pausadoDesde, null);
   assert.equal(r.estado.sinCamara[0], true);
 });
+
+// ---- (capa 8, 13-3) los ejercicios de tiempo no corren solos
+test("tras el descanso, una serie de tiempo espera un toque: no empieza a correr sin nadie", () => {
+  const p = plan(tiempo({ series: 2, descanso_seg: 20 }));
+  let { e } = correr(M.crear(p), [{ tipo: "empezar" }], [{ tipo: "comenzar" }, 0], [{ tipo: "tick" }, 10000]);
+  assert.equal(e.fase, M.FASE.DESCANSANDO);
+  ({ e } = correr(e, [{ tipo: "tick" }, 30000], [{ tipo: "tick" }, 3600000]));
+  assert.deepEqual([e.fase, e.serie, e.completadas.length], [M.FASE.PRESENTANDO, 2, 1]);
+  ({ e } = correr(e, [{ tipo: "comenzar" }, 3600000]));
+  assert.equal(e.tiempoFin, 3610000);
+});
+
+test("con dos series de tiempo sin descanso la segunda tambien espera un toque", () => {
+  const { e } = correr(M.crear(plan(tiempo({ series: 2 }))), [{ tipo: "empezar" }], [{ tipo: "comenzar" }, 0], [{ tipo: "tick" }, 10000]);
+  assert.deepEqual([e.fase, e.serie], [M.FASE.PRESENTANDO, 2]);
+});

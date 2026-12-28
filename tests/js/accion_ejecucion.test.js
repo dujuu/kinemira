@@ -21,12 +21,16 @@ test("un paso declarado ofrece «Terminé», con figura o sin ella", async () =>
   assert.equal(accionSecundaria({ tipo: "declarado", pausado: false, hayFigura: false }), "termine");
 });
 
-test("cámara y tiempo con figura ofrecen «Ver ejemplo»; sin figura no hay botón", async () => {
+test("un paso de tiempo siempre se puede pausar, con figura o sin ella", async () => {
   const { accionSecundaria } = await cargar();
-  for (const tipo of ["camara", "tiempo"]) {
-    assert.equal(accionSecundaria({ tipo, pausado: false, hayFigura: true }), "ver-ejemplo", tipo);
-    assert.equal(accionSecundaria({ tipo, pausado: false, hayFigura: false }), null, tipo);
-  }
+  assert.equal(accionSecundaria({ tipo: "tiempo", pausado: false, hayFigura: true }), "pausa");
+  assert.equal(accionSecundaria({ tipo: "tiempo", pausado: false, hayFigura: false }), "pausa");
+});
+
+test("con cámara y figura se ofrece «Ver ejemplo»; sin figura no hay botón", async () => {
+  const { accionSecundaria } = await cargar();
+  assert.equal(accionSecundaria({ tipo: "camara", pausado: false, hayFigura: true }), "ver-ejemplo");
+  assert.equal(accionSecundaria({ tipo: "camara", pausado: false, hayFigura: false }), null);
 });
 
 test("sin paso (o un tipo desconocido) no hay botón", async () => {

@@ -105,11 +105,12 @@
     });
   }
 
-  /** Que viene despues de terminar la serie/lado actual. */
+  /** Que viene despues de terminar la serie/lado actual. Un paso de tiempo se cuenta solo, asi que cada serie espera un toque: si
+   * arrancara sola tras el descanso, quedaria hecha aunque no hubiera nadie. */
   function siguienteDespuesDe(e) {
     const p = pasoActual(e);
     if (e.lado < lados(p)) return { paso: e.paso, serie: e.serie, lado: e.lado + 1, fase: FASE.PRESENTANDO, aviso: "otro_lado", descanso: 0 };
-    if (e.serie < p.series) return { paso: e.paso, serie: e.serie + 1, lado: 1, fase: FASE.EJECUTANDO, descanso: p.descanso_seg || 0 };
+    if (e.serie < p.series) return { paso: e.paso, serie: e.serie + 1, lado: 1, fase: p.tipo === "tiempo" ? FASE.PRESENTANDO : FASE.EJECUTANDO, descanso: p.descanso_seg || 0 };
     if (e.paso + 1 < e.plan.pasos.length) return { paso: e.paso + 1, serie: 1, lado: 1, fase: FASE.PRESENTANDO, descanso: p.descanso_seg || 0 };
     return null;
   }

@@ -6,7 +6,7 @@ const M = require("../../app/static/js/capsula/maquina.js");
 
 const camara = (extra = {}) => ({ tipo: "camara", series: 2, lados: 1, cantidad: 3, unidad: "repeticiones", objetivo_camara: 3, descanso_seg: 20, tipo_evaluacion: "sit_to_stand", video: null, ...extra });
 const tiempo = (extra = {}) => ({ tipo: "tiempo", series: 1, lados: 1, cantidad: 10, unidad: "segundos", descanso_seg: 0, video: null, ...extra });
-const declarado = (extra = {}) => ({ tipo: "declarado", series: 1, lados: 1, cantidad: 10, unidad: "pasos", descanso_seg: 0, video: null, ...extra });
+const declarado = (extra = {}) => ({ id_item: 70, tipo: "declarado", series: 1, lados: 1, cantidad: 10, unidad: "pasos", descanso_seg: 0, video: null, ...extra });
 const plan = (...pasos) => ({ pasos, extension_descanso_seg: 30, max_extensiones: 3 });
 
 function armar(planObjeto, opciones = {}) {
@@ -37,7 +37,7 @@ function armar(planObjeto, opciones = {}) {
     return { ok: true, json: async () => (url.endsWith("/paso") ? { guardado: true, logro: opciones.logro || null } : { token: `tok-${++nToken}` }) };
   };
   const e = new Ejecutor({ plan: planObjeto, modo: "autoguiado", transporte, vista, urlToken: "/mi/sesion/token", urlPaso: "/mi/sesion/paso",
-    csrf: "csrf-1", ahora: () => ahora, fetch, reloj });
+    csrf: "csrf-1", ahora: () => ahora, fetch, reloj, esperasReintentoMs: opciones.esperas || [] });
   return { e, vista, transporte, llamadas, relojes, avanzar: (ms) => { ahora += ms; }, poner: (ms) => { ahora = ms; } };
 }
 
@@ -47,7 +47,7 @@ test("paso declarado: pide el token al empezar la serie y guarda lo declarado al
   const { e, vista, transporte, llamadas } = armar(plan(declarado()));
   await e.empezar();
   await e.comenzar();
-  assert.deepEqual(llamadas[0], { url: "/mi/sesion/token", cuerpo: { indice: 0, serie: 1, lado: 1 }, csrf: "csrf-1" });
+  assert.deepEqual(llamadas[0], { url: "/mi/sesion/token", cuerpo: { indice: 0, serie: 1, lado: 1, id_item: 70 }, csrf: "csrf-1" });
   await e.termine();
   assert.deepEqual(llamadas[1], { url: "/mi/sesion/paso", cuerpo: { token: "tok-1" }, csrf: "csrf-1" });
   assert.equal(vista.terminada, 1);
@@ -520,4 +520,127 @@ test("si la camara se desconecta a mitad de la serie se dice que se desconecto y
   assert.ok(vista.errores.at(-1).startsWith("Se desconectó la cámara."), vista.errores.at(-1));
   assert.equal(transporte.camarasCerradas, 1);
   assert.equal(e.vm.sinCamara, true);
+});
+
+// ---- (capa 8, 13-1) la serie dice de que ejercicio es
+test("el pedido del token lleva el id del ejercicio que la persona esta viendo, no solo su posicion", async () => {
+  const { e, llamadas } = armar(plan(declarado({ id_item: 41 }), tiempo({ id_item: 52 })));
+  await e.empezar();
+  await e.comenzar();
+  await e.termine();
+  await e.comenzar();
+  assert.deepEqual(llamadas.filter((l) => l.url.endsWith("/token")).map((l) => l.cuerpo.id_item), [41, 52]);
+});
+
+// ---- (capa 8, 13-2) el final solo cuenta lo que el servidor confirmo
+function red(e) {
+  const original = e.fetch;
+  const estado = { cortada: false, pasos: [] };
+  e.fetch = async (url, init) => {
+    if (estado.cortada) throw new TypeError("Failed to fetch");
+    if (url.endsWith("/paso")) estado.pasos.push(JSON.parse(init.body).token);
+    return original(url, init);
+  };
+  return estado;
+}
+
+async function hacer(e) { await e.comenzar(); await reposo(); await e.termine(); await reposo(); }
+
+test("una serie que no se pudo guardar se reintenta sola en la siguiente y al final todo cuenta", async () => {
+  const { e, vista } = armar(plan(declarado(), declarado()));
+  const r = red(e);
+  await e.empezar();
+  await e.comenzar();
+  await reposo();
+  r.cortada = true;
+  await e.termine();
+  assert.equal(e.vm.ejerciciosCompletos, 0);
+  assert.equal(e.vm.sinGuardar, 1);
+  r.cortada = false;
+  await hacer(e);
+  assert.equal(r.pasos.length, 2);
+  assert.equal(new Set(r.pasos).size, 2);
+  assert.deepEqual([e.vm.ejerciciosCompletos, e.vm.sinGuardar, e.vm.guardando], [2, 0, false]);
+  assert.equal(vista.errores.at(-1), "");                                         // el aviso de «no pudimos guardar» ya no vale
+});
+
+test("sin internet hasta el final: no dice que hizo ejercicios que no se guardaron y se puede intentar otra vez", async () => {
+  const { e, vista } = armar(plan(declarado(), declarado()));
+  const r = red(e);
+  await e.empezar();
+  await hacer(e);
+  await e.comenzar();
+  await reposo();
+  r.cortada = true;
+  await e.termine();
+  assert.equal(vista.terminada, 1);
+  assert.deepEqual([e.vm.ejerciciosCompletos, e.vm.sinGuardar, e.vm.porReintentar], [1, 1, 1]);
+  await e.reintentarGuardar();                                                    // sigue sin red
+  assert.equal(e.vm.sinGuardar, 1);
+  r.cortada = false;
+  await e.reintentarGuardar();
+  assert.deepEqual([e.vm.ejerciciosCompletos, e.vm.sinGuardar], [2, 0]);
+  assert.equal(vista.renders.at(-1).sinGuardar, 0);
+});
+
+test("mientras se guarda la ultima serie la pantalla final dice que esta guardando", async () => {
+  const { e, vista } = armar(plan(declarado()));
+  await e.empezar();
+  await hacer(e);
+  const final = vista.renders.filter((v) => v.fase === M.FASE.TERMINADA);
+  assert.equal(final[0].guardando, true);
+  assert.equal(e.vm.guardando, false);
+});
+
+test("al detener con series sin guardar tambien se reintenta y se dice cuantas faltan", async () => {
+  const { e, vista } = armar(plan(declarado(), declarado()));
+  const r = red(e);
+  await e.empezar();
+  await e.comenzar();
+  await reposo();
+  r.cortada = true;
+  await e.termine();
+  await e.detener();
+  assert.equal(vista.detenida, 1);
+  assert.equal(e.vm.sinGuardar, 1);
+  r.cortada = false;
+  await e.reintentarGuardar();
+  assert.equal(e.vm.sinGuardar, 0);
+});
+
+test("si el contador no confirma la serie de camara no se cuenta ni se ofrece reintentar lo que no se puede", async () => {
+  for (const respuesta of [{ error: new Error("sin_conexion"), respuesta: null }, { error: null, respuesta: { guardado: false } }]) {
+    const { e, transporte } = armar(plan(camara({ series: 1 })));
+    transporte.finalizarSesion = async () => respuesta;
+    await e.empezar();
+    await e.comenzar();
+    await reposo();
+    transporte.hooks.onFrame({ count: 3 });
+    await reposo();
+    await reposo();
+    assert.deepEqual([e.vm.ejerciciosCompletos, e.vm.sinGuardar, e.vm.porReintentar], [0, 1, 0]);
+  }
+});
+
+test("un paso de tiempo sin red al empezar pide el token al reintentar y espera a que el servidor lo acepte", async () => {
+  const { e, poner } = armar(plan(tiempo()));
+  let red_ = false, corto = true, tokens = 0;
+  e.fetch = async (url) => {
+    if (!red_) throw new TypeError("Failed to fetch");
+    if (url.endsWith("/token")) { tokens++; return { ok: true, status: 200, json: async () => ({ token: "t" }) }; }
+    if (corto) return { ok: false, status: 400, json: async () => ({ mensaje: "x", codigo: "muy_corto" }) };
+    return { ok: true, status: 200, json: async () => ({ guardado: true }) };
+  };
+  await e.empezar();
+  await e.comenzar();
+  await reposo();
+  poner(10000);
+  await e.tick();
+  assert.equal(e.vm.porReintentar, 1);
+  red_ = true;
+  await e.reintentarGuardar();
+  assert.equal(e.vm.porReintentar, 1);                                            // aun no pasa el tiempo para el servidor
+  corto = false;
+  await e.reintentarGuardar();
+  assert.deepEqual([e.vm.sinGuardar, tokens], [0, 1]);                            // con el mismo token
 });

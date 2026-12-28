@@ -11,6 +11,8 @@
  * quiere, alIniciarSerie() / alCerrarSerie({logro, ultima}) para la guia (voz, correccion y refuerzo) y alPausar() /
  * alReanudar() para saber cuando el ejercicio en curso se pauso o siguio (p. ej. al mirar el ejemplo) y alGrabar(activo) para
  * avisar a la persona de que el ejercicio se esta grabando (el transporte graba el video; la pausa tambien lo pausa).
+ * El modelo (vm) trae ademas `guardando` (en la pantalla final aun se esta guardando), `sinGuardar` (series que el servidor no confirmo) y
+ * `porReintentar` (de esas, las que se pueden volver a enviar con reintentarGuardar()).
  * Ojo: alReanudar() NO se llama cuando la pausa se va sola porque la maquina la limpia al detener, al saltar el ejercicio
  * (saltar_paso) o al perder la camara (camara_no_disponible). Por eso la vista debe leer `vm.pausado` en cada render() y no
  * llevar la cuenta de la pausa con alPausar()/alReanudar().
@@ -69,6 +71,13 @@
   }
   const MSG_GUARDAR = "No pudimos guardar este ejercicio, pero puedes seguir.";
 
+  const ESPERAS_REINTENTO_MS = [1500, 4000];   // al terminar: cuanto se espera antes de volver a enviar lo que no se pudo guardar
+  const ESPERA_SERVIDOR_MS = 10000;            // sin respuesta en este plazo se da por fallado (una red a medias deja el pedido colgado)
+
+  const claveDe = (x) => `${x.paso}/${x.serie}/${x.lado || 1}`;
+  const cortaElRecorrido = (e) => Boolean(e) && (e.codigo === "capsula" || e.codigo === "sesion");
+  const sePuedeReintentar = (e) => !(cortaElRecorrido(e) || (e && e.codigo === "rechazada"));
+
   class Ejecutor {
     /**
      * @param {object} o  plan, modo, transporte, vista, urlToken, urlPaso, csrf,
@@ -91,6 +100,12 @@
       this._ticker = null;
       this._cerrado = false;
       this.esperaCorteMs = o.esperaCorteMs ?? ESPERA_CORTE_MS;
+      this.esperasReintentoMs = o.esperasReintentoMs || ESPERAS_REINTENTO_MS;
+      this._sinConfirmar = new Map(); // series terminadas que el servidor aun no confirma (ver «guardado»)
+      this._guardados = new Set();    // guardados en curso (promesas)
+      this._reintento = null;
+      this._resuelto = false;         // en la pantalla final: ya se sabe que quedo guardado y que no
+      this._avisoGuardar = false;     // el aviso a la vista es «no pudimos guardar»
       this._plazoCorte = null;        // temporizador: la conexion se corto y se espera a que vuelva
       if (this.transporte) {
         this.transporte.payloadIniciar = () => this._payload();
@@ -126,7 +141,19 @@
     /** Recalcula con el reloj (lo llama el temporizador y tambien al volver a la pestana). */
     tick() { return this._despachar({ tipo: "tick" }); }
 
-    get vm() { return Maquina.vista(this.estado, this.ahora()); }
+    /** Modelo de la pantalla. Los ejercicios completos son solo los que el servidor confirmo. */
+    get vm() {
+      const sin = this._sinConfirmar;
+      const estado = sin.size ? { ...this.estado, completadas: this.estado.completadas.filter((c) => !sin.has(claveDe(c))) } : this.estado;
+      const final = estado.fase === FASE.TERMINADA || estado.fase === FASE.DETENIDA;
+      return { ...Maquina.vista(estado, this.ahora()), guardando: final && !this._resuelto,
+        sinGuardar: [...sin.values()].filter((x) => !x.enCurso).length, porReintentar: this._porReintentar() };
+    }
+
+    _avisar(texto, esDeGuardar = false) {
+      this._avisoGuardar = esDeGuardar;
+      this.vista.error(texto);
+    }
 
     // ------------------------------------------------------------------- motor de eventos
     async _despachar(evento) {
@@ -181,12 +208,23 @@
     _usaCamara(i) { return this._paso(i).tipo === "camara" && !this.estado.sinCamara[i]; }
 
     // ------------------------------------------------------------------ servidor
+    async _post(url, cuerpo) {
+      let plazo = null;
+      const vencido = new Promise((_, rechazar) => { plazo = setTimeout(() => rechazar(new Error("sin_respuesta")), ESPERA_SERVIDOR_MS); });
+      try {
+        return await Promise.race([vencido, this.fetch(url, {
+          method: "POST", headers: { "Content-Type": "application/json", "X-CSRFToken": this.csrf }, body: JSON.stringify(cuerpo),
+        })]);
+      } finally {
+        clearTimeout(plazo);
+      }
+    }
+
     async _pedirToken(efecto, sinCamara = false) {
-      const cuerpo = { indice: efecto.paso, serie: efecto.serie, lado: efecto.lado };
+      // `id_item` dice que ejercicio se esta viendo: si la capsula cambio, en esa posicion puede haber otro y el servidor lo rechaza.
+      const cuerpo = { indice: efecto.paso, serie: efecto.serie, lado: efecto.lado, id_item: this._paso(efecto.paso).id_item };
       if (sinCamara) cuerpo.sin_camara = true;
-      const r = await this.fetch(this.urlToken, {
-        method: "POST", headers: { "Content-Type": "application/json", "X-CSRFToken": this.csrf }, body: JSON.stringify(cuerpo),
-      });
+      const r = await this._post(this.urlToken, cuerpo);
       if (!r.ok || r.redirected) {
         const error = new Error("token");
         error.codigo = await codigoDeRespuesta(r);
@@ -197,6 +235,7 @@
 
     async _abrirSerie(efecto) {
       this.serieAbierta = efecto;
+      if (this._porReintentar()) this._reintentarPendientes();       // quiza ya volvio la red (no demora la serie)
       this._ultimoToken = null;
       const paso = this._paso(efecto.paso);
       if (this.vista.alIniciarSerie) this.vista.alIniciarSerie();
@@ -256,7 +295,7 @@
     async _camaraNoDisponible(mensaje = MSG_CAMARA) {
       if (this._cerrado || this.estado.fase !== FASE.EJECUTANDO || !this._usaCamara(this.estado.paso)) return;
       clearTimeout(this._plazoCorte);
-      this.vista.error(mensaje);
+      this._avisar(mensaje);
       if (this.vista.alCorte) this.vista.alCorte("");
       if (this.sesionAbierta) { this.sesionAbierta = false; this.transporte.cerrarConexion(); }
       // Si la cámara llegó a abrirse y falló después (no reproduce, se desconectó), se suelta: no debe quedar encendida sin servir.
@@ -264,7 +303,7 @@
       if (this.transporte.cerrarCamara) this.transporte.cerrarCamara();
       await this._despachar({ tipo: "camara_no_disponible" });
       // Sin avisar si este pedido falla (p. ej. no hay internet): ya se explico por que no hay camara, y el token se vuelve a pedir
-      // al terminar la serie (ver _tokenDeLaSerie), cuando quizá ya haya red; solo si ahí también falla se dice que no se guardó.
+      // al terminar la serie (ver _enviar), cuando quizá ya haya red; solo si ahí también falla se dice que no se guardó.
       this.token = this._pedirToken(this.serieAbierta, true);
       this.token.catch(() => {});
       this.vista.render(this.vm);
@@ -279,7 +318,7 @@
 
     _falloElToken(error) {
       if (error && (error.codigo === "capsula" || error.codigo === "sesion")) this._interrumpir(error.codigo);
-      else this.vista.error(MSG_GUARDAR);
+      else this._avisar(MSG_GUARDAR, true);
     }
 
     /** El servidor dice que la cápsula cambió o que la sesión se perdió: se corta el recorrido y la pantalla lo explica (alInterrumpir). */
@@ -289,41 +328,102 @@
       await this._despachar({ tipo: "detener" });
     }
 
-    // El token de una serie sin camara se pide al empezar; si fallo (sin internet, servidor ocupado) se intenta una vez mas al terminar.
-    async _tokenDeLaSerie(efecto) {
-      try {
-        return await this.token;
-      } catch (e) {
-        const paso = this._paso(efecto.paso);
-        if (paso.tipo === "tiempo") throw e;       // el servidor mide el tiempo desde que emitio el token: uno nuevo diria «aun no paso el tiempo»
-        this.token = this._pedirToken(efecto, paso.tipo === "camara");
-        return this.token;
+    // ------------------------------------------------------------------ guardado
+    // Una serie se da por hecha solo cuando el servidor lo confirma. Mientras tanto queda en `_sinConfirmar`; si fallo la red se vuelve a
+    // enviar (al empezar la serie siguiente, al final y cuando la persona lo pide). Reenviar es seguro: el servidor reconoce el token y no
+    // guarda dos veces. Lo que midio la camara vive en el servidor y no se puede reenviar: solo se dice que no quedo confirmado.
+    async _enviar(entrada) {
+      if (!entrada.token) entrada.token = await this._pedirToken(entrada.efecto, entrada.sinCamara);
+      const r = await this._post(this.urlPaso, { token: entrada.token });
+      if (r.ok && !r.redirected) return ((await r.json()) || {}).logro || null;
+      const error = new Error("paso");
+      if (r.redirected || r.status === 401 || r.status === 403) {
+        error.codigo = "sesion";
+      } else if (r.status === 400) {
+        const datos = await Promise.resolve().then(() => r.json()).catch(() => null);
+        if (!datos) error.codigo = "sesion";                                    // sin mensaje nuestro: el CSRF de una sesion perdida
+        else error.codigo = datos.codigo === "muy_corto" ? "espera" : "rechazada";
+      } else {
+        error.codigo = "otro";
       }
+      throw error;
     }
 
-    async _cerrarSerie(efecto) {
+    _porReintentar() { return [...this._sinConfirmar.values()].filter((x) => x.reintentable && !x.enCurso).length; }
+
+    _reintentarPendientes() {
+      if (!this._reintento) this._reintento = this._recorrerPendientes().finally(() => { this._reintento = null; });
+      return this._reintento;
+    }
+
+    async _recorrerPendientes() {
+      for (const [clave, entrada] of [...this._sinConfirmar]) {
+        if (entrada.enCurso || !entrada.reintentable) continue;
+        try {
+          await this._enviar(entrada);
+          this._sinConfirmar.delete(clave);
+        } catch (e) {
+          entrada.reintentable = sePuedeReintentar(e);
+          if (!e || !e.codigo) break;                                           // ni siquiera respondio: no hay red, las demas tampoco
+        }
+      }
+      if (this._avisoGuardar && this._sinConfirmar.size === 0) this._avisar("");
+    }
+
+    /** Antes de la pantalla final: espera lo que se esta guardando y reintenta un par de veces lo que fallo. */
+    async _asegurarGuardado() {
+      await Promise.all([...this._guardados]);
+      await this._reintentarPendientes();
+      for (const ms of this.esperasReintentoMs) {
+        if (!this._porReintentar() || this._interrupcion === "sesion") break;
+        await new Promise((seguir) => setTimeout(seguir, ms));
+        await this._reintentarPendientes();
+      }
+      this._resuelto = true;
+    }
+
+    /** La persona pide intentar otra vez desde la pantalla final. */
+    async reintentarGuardar() {
+      if (!this._cerrado || !this._resuelto) return;
+      this._resuelto = false;
+      this.vista.render(this.vm);
+      await this._reintentarPendientes();
+      this._resuelto = true;
+      this.vista.render(this.vm);
+    }
+
+    _cerrarSerie(efecto) {
+      const guardado = this._guardarSerie(efecto);
+      this._guardados.add(guardado);
+      return guardado.finally(() => this._guardados.delete(guardado));
+    }
+
+    async _guardarSerie(efecto) {
       const paso = this._paso(efecto.paso);
       // El logro («hoy hiciste mas que la vez pasada») se dice solo al terminar la ULTIMA serie del ejercicio.
       const ultima = efecto.serie >= paso.series && (efecto.lado || 1) >= (paso.lados || 1);
+      const conCamara = this._usaCamara(efecto.paso) && this.sesionAbierta;
+      const entrada = { efecto, sinCamara: paso.tipo === "camara", token: null, reintentable: !conCamara, enCurso: true };
+      this._sinConfirmar.set(claveDe(efecto), entrada);
       let logro = null;
       try {
-        if (this._usaCamara(efecto.paso) && this.sesionAbierta) {
+        if (conCamara) {
           this.sesionAbierta = false;
           const { error, respuesta } = await this.transporte.finalizarSesion();
-          if (error) this.vista.error(MSG_GUARDAR);
-          else logro = (respuesta && respuesta.logro) || null;
+          if (error || (respuesta && respuesta.guardado === false)) throw error || new Error("sin_guardar");
+          logro = (respuesta && respuesta.logro) || null;
         } else {
-          const token = await this._tokenDeLaSerie(efecto);
-          const r = await this.fetch(this.urlPaso, {
-            method: "POST", headers: { "Content-Type": "application/json", "X-CSRFToken": this.csrf }, body: JSON.stringify({ token }),
-          });
-          if (r.redirected || r.status === 401 || r.status === 403) { this._interrumpir("sesion"); }
-          else if (!r.ok) this.vista.error(MSG_GUARDAR);
-          else logro = ((await r.json()) || {}).logro || null;
+          // El token se pidio al empezar; si fallo (sin internet, servidor ocupado) `_enviar` pide otro.
+          const promesa = this.token;
+          entrada.token = await Promise.resolve(promesa).catch((e) => { if (cortaElRecorrido(e)) throw e; return null; });
+          logro = await this._enviar(entrada);
         }
+        this._sinConfirmar.delete(claveDe(efecto));
       } catch (e) {
-        if (e && (e.codigo === "capsula" || e.codigo === "sesion")) this._interrumpir(e.codigo);
-        else this.vista.error(MSG_GUARDAR);
+        entrada.enCurso = false;
+        if (!conCamara) entrada.reintentable = sePuedeReintentar(e);
+        if (cortaElRecorrido(e)) this._interrumpir(e.codigo);
+        else this._avisar(MSG_GUARDAR, true);
       }
       if (this.vista.alCerrarSerie) this.vista.alCerrarSerie({ logro, ultima });
       return paso;
@@ -333,18 +433,28 @@
       // Una serie con camara en curso se guarda tal como va (lo realizado hasta ese punto, igual que HU-04).
       if (efecto.enSerie && this._usaCamara(efecto.paso) && this.sesionAbierta) {
         this.sesionAbierta = false;
-        const { error } = await this.transporte.finalizarSesion();
-        if (error && !this._interrupcion) this.vista.error(MSG_GUARDAR);
+        const { error, respuesta } = await this.transporte.finalizarSesion();
+        // Detener sin haber hecho ninguna repeticion tampoco guarda nada, y eso no es una falla.
+        if (error || (respuesta && respuesta.guardado === false && this.estado.conteo > 0)) {
+          this._sinConfirmar.set(claveDe(efecto), { efecto, reintentable: false, enCurso: false });
+          if (!this._interrupcion) this._avisar(MSG_GUARDAR, true);
+        }
       }
       if (efecto.saltar) return;          // el profesional salto el ejercicio: el recorrido sigue
       this._cerrar();
-      if (this._interrupcion && this.vista.alInterrumpir) this.vista.alInterrumpir(this._interrupcion, this.vm);
-      else this.vista.alDetener(this.vm);
+      await this._asegurarGuardado();
+      this._alFinal("alDetener");
     }
 
     async _terminar() {
       this._cerrar();
-      this.vista.alTerminar(this.vm);
+      await this._asegurarGuardado();
+      this._alFinal("alTerminar");
+    }
+
+    _alFinal(metodo) {
+      if (this._interrupcion && this.vista.alInterrumpir) this.vista.alInterrumpir(this._interrupcion, this.vm);
+      else this.vista[metodo](this.vm);
     }
 
     _cerrar() {
