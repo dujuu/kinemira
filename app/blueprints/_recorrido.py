@@ -41,7 +41,10 @@ def _entero(valor):
 
 
 def responder_token(id_paciente, modo, paciente=None):
-    """POST JSON ``{indice, serie, lado}`` -> ``{token}``: el servidor decide que ejercicio se mide, a partir del plan de hoy.
+    """POST JSON ``{indice, serie, lado, id_item}`` -> ``{token}``: el servidor decide que ejercicio se mide, a partir del plan de hoy.
+
+    ``id_item`` es el ejercicio que la pantalla esta mostrando: si en esa posicion ahora hay otro (el kinesiologo cambio la capsula con la
+    pantalla abierta), no se entrega el token; si no, la serie quedaria guardada como un ejercicio que la persona no hizo.
 
     ``paciente`` es la ficha que la ruta YA cargo (la de la persona mayor): de ella sale si autoriza el video, que viaja en el token para
     que el canal de tiempo real no tenga que leer la base al iniciar la serie. Sin ficha (la sesion supervisada, que no graba) no hay bandera."""
@@ -53,6 +56,8 @@ def responder_token(id_paciente, modo, paciente=None):
     serie, lado = _entero(datos.get("serie")), _entero(datos.get("lado")) or 1
     if paso is None or not sesion_capsula.serie_valida(paso, serie) or not 1 <= lado <= paso["lados"]:
         return jsonify({"mensaje": "Ese ejercicio no está en tu cápsula."}), 400
+    if datos.get("id_item") is not None and datos["id_item"] != paso["id_item"]:
+        return jsonify({"mensaje": "Tu cápsula cambió. Vuelve al inicio para ver tus ejercicios de hoy."}), 409
     if datos.get("sin_camara") is True and paso["tipo"] == "camara":
         # La camara no sirvio: el ejercicio se hace como declarado, con el total de repeticiones de ambos lados.
         paso = {**paso, "tipo": "declarado", "cantidad": paso["objetivo_camara"], "lados": 1}
@@ -76,7 +81,7 @@ def responder_paso(modo):
     if fila is None:
         mensajes = {"token": "Esta sesión ya no sirve. Vuelve a empezar.", "tipo": "Este ejercicio se mide con la cámara.",
                     "muy_corto": "Aún no pasó el tiempo del ejercicio."}
-        return jsonify({"mensaje": mensajes.get(creado, "No se pudo guardar.")}), 400
+        return jsonify({"mensaje": mensajes.get(creado, "No se pudo guardar."), "codigo": creado}), 400
     if fila.get("modo") != modo:
         return jsonify({"mensaje": "Esta sesión no corresponde."}), 400
     logro = None

@@ -9,6 +9,7 @@ from app.services import adherencia, asignaciones, progresion
 from app.utils import formato
 from tests.conftest import CLAVES, CODIGO_PACIENTE, dar_acceso_al_paciente, datos_de_pagina, login, texto
 from tests.test_programa import con_capsulas  # noqa: F401
+from tests.test_recorrido import mundo  # noqa: F401
 
 FICHA = {"nombrePaciente": "María González", "fechaNacimiento": "1948-03-12", "genero": "femenino", "fkIdLimitacion": "1"}
 
@@ -197,3 +198,25 @@ def test_ingreso_pregunta_quien_es_antes_de_seguir_en_la_sesion_abierta(login_as
     salida = c.post("/mi/salir")                                        # «Soy otra persona»
     assert salida.status_code == 302 and salida.headers["Location"].endswith("/ingreso")
     assert datos_de_pagina(c.get("/ingreso"))["componente"] == "IngresoPaciente"
+
+
+# ------------------------------------------------------------------ 4. la serie va al ejercicio que la persona veía
+def test_si_la_capsula_cambio_no_se_entrega_token_para_otro_ejercicio(login_as, mundo):
+    c = login_as("paciente")
+    visto = datos_de_pagina(c.get("/mi/sesion"))["props"]["plan"]["pasos"][2]
+    cuerpo = {"indice": 2, "serie": 1, "lado": 1, "id_item": visto["id_item"]}
+    assert c.post("/mi/sesion/token", json=cuerpo).status_code == 200
+    mundo.rows("CapsulaEjercicios").sort(key=lambda i: i["id"])
+    quitado = next(i for i in mundo.rows("CapsulaEjercicios") if i["id"] == visto["id_item"])
+    quitado["id"] = 98765                                          # la cápsula se volvió a guardar: en esa posición hay otro
+    r = c.post("/mi/sesion/token", json=cuerpo)
+    assert r.status_code == 409 and "cambió" in r.get_json()["mensaje"]
+
+
+def test_el_servidor_dice_en_un_codigo_que_aun_no_pasa_el_tiempo(login_as, mundo):
+    c = login_as("paciente")
+    pasos = datos_de_pagina(c.get("/mi/sesion"))["props"]["plan"]["pasos"]
+    tiempo = next(p for p in pasos if p["tipo"] == "tiempo")
+    token = c.post("/mi/sesion/token", json={"indice": tiempo["indice"], "serie": 1}).get_json()["token"]
+    r = c.post("/mi/sesion/paso", json={"token": token})
+    assert r.status_code == 400 and r.get_json()["codigo"] == "muy_corto"
