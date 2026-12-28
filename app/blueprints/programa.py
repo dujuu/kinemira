@@ -56,7 +56,7 @@ def asignar(id_paciente):
     if valido and not errores:
         mensaje = reglas.error_de_fechas(inicio, termino, hoy)
         if mensaje:
-            errores["fechaTermino"] = mensaje
+            errores["fechaInicio" if mensaje.startswith("La fecha de inicio") else "fechaTermino"] = mensaje
         else:
             choque = reglas.solapada_con(inicio, termino, repo.listar_asignaciones_de(id_paciente))
             if choque:
@@ -78,7 +78,7 @@ def asignar(id_paciente):
         flash(MSG_GUARDADO_ERROR, "danger")
         return _volver_con_error(id_paciente, paciente, valores, {}, status=500)
     flash(f"Cápsula «{capsula['nombre']}» asignada.", "success")
-    aviso = _advertencias.para(paciente, [i["fk_id_ejercicio"] for i in repo.listar_items_de_capsula(capsula["id"])])
+    aviso = _advertencias.para(paciente, [i["fk_id_ejercicio"] for i in repo.listar_items_de_capsula(capsula["id"])]) or _advertencias.sin_revisar(paciente)
     if aviso:
         flash(aviso, "warning")          # HU-11: informa pero ya se guardo; la decision es del kinesiologo
     return redirect(url_ficha(id_paciente, "programa"))

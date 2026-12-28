@@ -27,3 +27,8 @@ def mensaje(advertencias_, limitacion):
     unico = len(advertencias_) == 1
     return (f"Atención: {', '.join(partes)} {'figura' if unico else 'figuran'} como {'no apto' if unico else 'no aptos'} para la "
             f"limitación «{limitacion}» de este paciente. {'Se guardó' if unico else 'Se guardaron'} igual: la decisión es tuya.")
+
+
+def mensaje_sin_revisar(limitacion):
+    return (f"Limitación «{limitacion}» sin contraindicaciones revisadas: todavía no se ha definido qué ejercicios no son aptos para ella, "
+            "así que el sistema no puede advertirte. Revisa tú que los ejercicios sean adecuados para esta persona.")

@@ -112,7 +112,8 @@ def _advertencia_del_plan(repo, paciente, vigente):
     if not vigente:
         return ""
     from app.blueprints import _advertencias
-    return _advertencias.para(paciente, [i["fk_id_ejercicio"] for i in repo.listar_items_de_capsula(vigente["fk_id_capsula"])])
+    return (_advertencias.para(paciente, [i["fk_id_ejercicio"] for i in repo.listar_items_de_capsula(vigente["fk_id_capsula"])])
+            or _advertencias.sin_revisar(paciente))
 
 
 def _avisos_sensoriales(repo, paciente, vigente):
