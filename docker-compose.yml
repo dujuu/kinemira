@@ -133,6 +133,46 @@ services:
       start_period: 40s
     networks: [datos, publica]
 
+  # Borra una vez al día los videos vencidos (14 días). Reemplaza al cron del servidor.
+  tareas:
+    <<: *comun
+    image: "${IMAGEN:-kinemira}:${VERSION:-local}"
+    depends_on:
+      kinemira: { condition: service_healthy }
+    env_file: "${ENV_FILE:-.env}"
+    environment:
+      SUPABASE_URL: "http://pasarela:8000"
+      FLASK_DEBUG: "false"
+      URL_PUBLICA: "${URL_PUBLICA}"
+      POSTGRES_PASSWORD: ""
+    init: true
+    command: ["sh", "-c", "while :; do flask --app app purgar-grabaciones || echo 'La purga falló; se reintenta mañana'; sleep 86400; done"]
+    networks: [datos]
+
+  # Respaldo diario de la base en una carpeta del servidor.
+  respaldos:
+    <<: *comun
+    image: public.ecr.aws/supabase/postgres:17.12.0.000
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    environment:
+      PGHOST: db
+      PGUSER: postgres
+      PGDATABASE: postgres
+      PGPASSWORD: "${POSTGRES_PASSWORD}"
+    init: true
+    volumes:
+      - ./deploy/respaldo-diario.sh:/respaldo-diario.sh:ro
+      - "${RESPALDOS:-./respaldos}:/respaldos"
+    entrypoint: ["bash", "/respaldo-diario.sh"]
+    healthcheck:      # reemplaza al de la imagen, que busca un Postgres aquí dentro: sano = hay un respaldo de las últimas 26 horas
+      test: ["CMD-SHELL", "find /respaldos -name '*.dump' -mmin -1560 | grep -q ."]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 120s
+    networks: [datos]
+
   proxy:
     <<: *comun
     labels:
@@ -146,8 +186,11 @@ services:
     environment:
       PROXY_SITIO: "${PROXY_SITIO:?falta PROXY_SITIO en el .env}"
       PROXY_REDES_CONFIABLES: "${PROXY_REDES_CONFIABLES:-127.0.0.1/32}"
+      PROXY_TLS: "${PROXY_TLS:-}"              # vacío: Caddy pide el certificado solo
+      DOMINIO: "${DOMINIO:-localhost}"
     volumes:
       - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - "${CERTIFICADOS:-./certificados}:/certificados:ro"
       - caddy_data:/data         # certificados: sin este volumen se pediría uno nuevo en cada arranque
       - caddy_config:/config
     networks: [publica]

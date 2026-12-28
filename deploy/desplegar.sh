@@ -11,6 +11,8 @@ IMAGEN=${IMAGEN:-ghcr.io/dujuu/kinemira}
 PROYECTO=${PROYECTO:-kinemira}
 ESPERA=${ESPERA:-240}
 fuente=$(cd "$(dirname "$0")/.." && pwd)
+mkdir -p "$DEPLOY_PATH/respaldos" "$DEPLOY_PATH/certificados"      # si los creara Docker quedarían de root
+chmod 700 "$DEPLOY_PATH/respaldos"
 env_file="$DEPLOY_PATH/.env"
 [ -f "$env_file" ] || { echo "ERROR: falta $env_file (ver DEPLOYMENT.md)" >&2; exit 1; }
 leer() { grep "^$1=" "$env_file" | tail -1 | cut -d= -f2- || true; }
@@ -37,6 +39,7 @@ escribir_dc() {
   cat > "$DEPLOY_PATH/dc" <<FIN
 #!/usr/bin/env bash
 export IMAGEN='$IMAGEN' VERSION='$1' ENV_FILE='$env_file'
+export RESPALDOS='$DEPLOY_PATH/respaldos' CERTIFICADOS='$DEPLOY_PATH/certificados'
 # Si cambia la configuración de un proxy, su etiqueta cambia y Compose lo recrea.
 export HUELLA_PROXY=\$(sha256sum '$DEPLOY_PATH/app/deploy/Caddyfile' | cut -c1-16)
 export HUELLA_PASARELA=\$(sha256sum '$DEPLOY_PATH/app/deploy/pasarela.Caddyfile' | cut -c1-16)

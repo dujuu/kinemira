@@ -28,6 +28,7 @@ app/models/descargar_modelo.sh       # modelo de pose de MediaPipe (~5,6 MB; ver
 python -m venv venv && . venv/bin/activate && pip install -r requirements.txt
 python app.py                        # http://127.0.0.1:5000
 
+# Para instalar en un servidor: sudo ./instalar.sh <dominio> (ver INSTALACION.md)
 # Opción B: todo en contenedores, con su propia base (usa un .env APARTE del de desarrollo; ver DEPLOYMENT.md §3)
 deploy/generar-env.sh ~/kinemira-local.env localhost
 export ENV_FILE=~/kinemira-local.env COMPOSE_ENV_FILES=~/kinemira-local.env
@@ -83,6 +84,7 @@ navegador ── HTTPS ──► Flask (blueprints) ──► formularios (WTFor
 | `app/static/js/` | JavaScript sin bibliotecas: transporte y adaptación de la cámara, voz, guía, máquina de la cápsula |
 | `front/` | Todas las pantallas, como componentes Vue 3 (Vite): `cd front && npm ci && npm run build` genera `app/static/dist/`; Flask entrega los datos de cada una (`app/pagina.py`) |
 | `supabase/migrations/` | Esquema, políticas de fila y funciones SQL (`supabase db reset` rehace todo) |
+| `instalar.sh` | Instala todo en un servidor con Docker: `INSTALACION.md` |
 | `deploy/` | Proxy, migraciones y scripts de despliegue: `DEPLOYMENT.md` |
 | `tests/` | pytest, `tests/js` (node), `tests/e2e` (Chrome) |
 

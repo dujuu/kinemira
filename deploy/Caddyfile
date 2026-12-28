@@ -1,8 +1,12 @@
-# Único servicio publicado. Dos modos según PROXY_SITIO (ver DEPLOYMENT.md):
+# Único servicio publicado. Modos según PROXY_SITIO (ver DEPLOYMENT.md):
 #   PROXY_SITIO=kinemira.midominio.cl  -> Caddy pide y renueva el certificado (necesita puertos 80 y 443 abiertos).
+#   PROXY_TLS="tls /certificados/x.crt /certificados/x.key" -> usa el certificado que entregó la universidad.
+#   PROXY_TLS="tls internal"           -> certificado propio (red interna o dirección IP): el navegador avisa la primera vez.
 #   PROXY_SITIO=:80                    -> el HTTPS lo pone el proxy de la universidad; su IP va en PROXY_REDES_CONFIABLES.
 {
 	admin off
+	# Al entrar por dirección IP el navegador no dice a qué sitio va: se responde con el único que hay.
+	default_sni {$DOMINIO:localhost}
 	servers {
 		# Solo a estos proxies se les cree la IP del cliente y el X-Forwarded-Proto.
 		trusted_proxies static {$PROXY_REDES_CONFIABLES}
@@ -11,6 +15,7 @@
 }
 
 {$PROXY_SITIO} {
+	{$PROXY_TLS}
 	encode zstd gzip
 
 	# Un cuadro de cámara pesa ~35 KB; el servidor descarta lo que pase de 2 MiB. Aquí se corta antes de que llegue.

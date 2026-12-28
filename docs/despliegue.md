@@ -16,7 +16,7 @@ comprueba. El certificado y el dominio son trámites de calendario: conviene emp
 
 1. **[PENDIENTE: dominio]** `DOMINIO` y `URL_PUBLICA=https://<DOMINIO>` en el `.env` del servidor.
 2. **[PENDIENTE: servidor]** Docker, puertos **80** y **443**, y salida a Internet.
-3. **[PENDIENTE: certificado]** lo gestiona la universidad: definir el modo (DEPLOYMENT.md §5).
+3. **[PENDIENTE: certificado]** lo gestiona la universidad: definir el modo (INSTALACION.md §2).
 
 El `.env` lo crea `deploy/generar-env.sh` (incluye `SUPABASE_JWT_SECRET` y las llaves). Si se traen datos del prototipo con contraseñas
 en texto plano: `./dc exec -T kinemira flask --app app migrar-contrasenas`.
@@ -59,32 +59,24 @@ borra solo a los 14 días. Qué hay que saber al publicar:
 - **Proxy:** `deploy/Caddyfile` deja pasar cuerpos de hasta 53 MB **solo** en `/grabaciones/subir` (el resto de las rutas sigue en 3 MB). Si se pone otro proxy delante, hay que subir su tope de cuerpo para esa ruta: sin eso el video no llega (el ejercicio sigue igual, el navegador ignora el error). La app acota el cuerpo con `GRABACIONES_MAX_MB` antes de leerlo (y a 64 KB si quien sube no tiene sesión). Comprobado: `caddy validate` da *Valid configuration* y, con Caddy real y sin TLS, un video de 12 MB por `/grabaciones/subir` llega íntegro, mientras 4 MB a otra ruta y 54 MB a `/grabaciones/subir` se cortan con 413.
 - **La purga.** Un video vencido **deja de servirse en el instante en que vence**, haya corrido la purga o no; la purga solo libera el
   espacio (borra el archivo y después su fila). Corre sola al subir y al listar videos, a lo más una vez por hora por proceso, pero
-  **sin tráfico no corre**. Por eso hay que dejar un **cron diario en el servidor, y es un paso manual**: el compose (`docker-compose.yml`) no define ningún servicio que lo haga. Se ejecuta con `flask` dentro del contenedor del servicio `kinemira`
-  con el envoltorio `dc` de `DEPLOY_PATH`.
+  **sin tráfico no corre**. Por eso el servicio `tareas` del compose la ejecuta una vez al día (`dc logs tareas` muestra el resultado).
 
-  Primero, probar a mano (`--simular` solo **cuenta** lo vencido: no borra nada, imprime `Vencidas: N` y sale con 0):
+  Para probarla a mano (`--simular` solo **cuenta** lo vencido: no borra nada, imprime `Vencidas: N` y sale con 0):
 
   ```bash
     /opt/kinemira/dc exec -T kinemira flask --app app purgar-grabaciones --simular
   ```
 
-  Después, la línea de `crontab -e` lista para copiar (una vez al día, a las 03:30; cambiar `/opt/kinemira` si `DEPLOY_PATH` es otro):
-
-  ```cron
-  30 3 * * * /opt/kinemira/dc exec -T kinemira flask --app app purgar-grabaciones >> /opt/kinemira/purga.log 2>&1
-  ```
-
   Informa `Borradas: N` y `Fallidas: M`. Una fallida (el almacén no respondió) conserva su fila y se reintenta en el pase siguiente;
-  repetir el comando no hace daño. **Si hubo fallidas el comando sale con código 1** (con 0 fallidas, 0): un cron que envía correo
-  cuando un trabajo falla avisará de que hay videos pasados de plazo. Cada fallida se cuenta una sola vez y no impide purgar las demás;
+  repetir el comando no hace daño. **Si hubo fallidas el comando sale con código 1** (con 0 fallidas, 0): el servicio `tareas`
+  deja «La purga falló» en su registro. Cada fallida se cuenta una sola vez y no impide purgar las demás;
   tras 400 fallidas en una misma pasada el comando se corta (el almacén no responde). Sin Docker: `flask --app app purgar-grabaciones` con el mismo `.env`.
-  **El primer video grabado no vence hasta pasados 14 días**, así que el cron no tendrá nada que borrar durante dos semanas: no hay que esperar
+  **El primer video grabado no vence hasta pasados 14 días**, así que la purga no tendrá nada que borrar durante dos semanas: no hay que esperar
   a ese día para comprobarlo: `--simular` ya dice si el comando corre y llega a la base (no toca el almacén, así que no prueba el borrado).
 - **Respaldos:** el bucket no forma parte del respaldo de la base y los videos no se respaldan aparte: se borran a los 14 días.
 - **Antes de publicar el video (en orden):**
   1. Las migraciones las aplica solo el despliegue (servicio `migrate`), sin el seed.
-  2. Programar el **cron** de `flask --app app purgar-grabaciones` (arriba) y comprobar que avisa: `--simular` cuenta sin borrar, y un código
-     de salida distinto de 0 es la señal.
+  2. Comprobar que el servicio `tareas` está en marcha (`dc ps`) y que `dc logs tareas` muestra `Fallidas: 0`.
   3. Publicar (DEPLOYMENT.md); el `Caddyfile` ya trae la ruta `/grabaciones/subir` (53 MB).
   4. **En la demostración o la primera sesión real:** tras el último ejercicio, esperar unos **15 segundos** antes de pulsar «Ver cómo me fue».
      La última subida de video se pierde si la persona navega antes de que termine (límite conocido, abajo); el registro del ejercicio sí se guarda.
@@ -100,5 +92,5 @@ borra solo a los 14 días. Qué hay que saber al publicar:
 
 ## Respaldo y restauración
 
-`deploy/respaldar.sh` respalda antes de cada actualización y `deploy/restaurar.sh` repone (DEPLOYMENT.md §9). Quedan en el mismo servidor.
+El servicio `respaldos` guarda uno al día, `deploy/respaldar.sh` otro antes de cada actualización, y `deploy/restaurar.sh` repone (DEPLOYMENT.md §9). Quedan en el mismo servidor.
 **[PENDIENTE: definir quién respalda, con qué frecuencia y cuánto se conserva (Ley 21.719).]**

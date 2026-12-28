@@ -13,7 +13,6 @@ supabase/
 scripts/
 deploy/
 .github/
-.superpowers/
 .hypothesis/
 .pytest_cache/
 .ruff_cache/
@@ -22,3 +21,7 @@ coverage.xml
 front/node_modules/
 app/static/dist/
 front/dist-ssr/
+respaldos/
+certificados/
+imagenes.tar.gz
+paquete/

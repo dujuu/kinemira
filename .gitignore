@@ -12,3 +12,9 @@ coverage.xml
 front/node_modules/
 app/static/dist/
 front/dist-ssr/
+
+# Instalacion en un servidor
+respaldos/
+certificados/
+imagenes.tar.gz
+paquete/

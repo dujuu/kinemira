@@ -5,7 +5,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 tmp=$(mktemp -d)
-export ENV_FILE="$tmp/.env" PUERTO_PRUEBA=${PUERTO_PRUEBA:-55999} VERSION=prueba
+export ENV_FILE="$tmp/.env" PUERTO_PRUEBA=${PUERTO_PRUEBA:-55999} VERSION=prueba RESPALDOS="$tmp/respaldos" CERTIFICADOS="$tmp/certificados"
+mkdir -p "$RESPALDOS" "$CERTIFICADOS"
 deploy/generar-env.sh "$ENV_FILE" >/dev/null
 sed -i 's/^PUERTO_HTTP=.*/PUERTO_HTTP=58080/; s/^PUERTO_HTTPS=.*/PUERTO_HTTPS=58443/; s|^URL_PUBLICA=.*|URL_PUBLICA=https://localhost:58443|' "$ENV_FILE"
 dc() { docker compose -p kinemira-prueba --env-file "$ENV_FILE" -f docker-compose.yml -f deploy/compose.prueba.yml "$@"; }
@@ -51,6 +52,14 @@ case $codigo in 301|308) ;; *) falla "http no redirige a https: $codigo";; esac
 head -c 4194304 /dev/zero > "$tmp/4mb"
 codigo=$(curl -ks -o /dev/null -w '%{http_code}' --data-binary "@$tmp/4mb" "$web/login")
 [ "$codigo" = 413 ] || falla "4 MB a /login: $codigo (se esperaba 413)"
+
+# --- tareas diarias ---
+dc up -d --wait tareas respaldos
+for _ in $(seq 1 30); do ls "$RESPALDOS"/*.dump >/dev/null 2>&1 && break; sleep 2; done
+ls "$RESPALDOS"/*.dump >/dev/null 2>&1 || falla "no se creó el respaldo diario"
+for _ in $(seq 1 30); do dc logs tareas 2>&1 | grep -q "Borradas" && break; sleep 2; done
+dc logs tareas 2>&1 | grep -q "Fallidas: 0" || falla "la purga diaria no terminó bien"
+[ "$(stat -c %u "$(ls "$RESPALDOS"/*.dump | head -1)")" = "$(id -u)" ] || falla "el respaldo no quedó a nombre de quien instala"
 
 # --- persistencia ---
 objeto="http://127.0.0.1:$PUERTO_PRUEBA/storage/v1/object/grabaciones/prueba/video.webm"

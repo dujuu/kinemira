@@ -64,3 +64,17 @@ def test_la_documentacion_de_despliegue_lista_lo_que_falta_hacer_con_el_dominio(
     doc = leer("docs", "despliegue.md")
     for clave in ("DOMINIO", "URL_PUBLICA", "FORZAR_HTTPS", "80", "443", "renueva", "SUPABASE_JWT_SECRET", "migrar-contrasenas", "[PENDIENTE"):
         assert clave in doc, clave
+
+
+def test_el_compose_trae_las_tareas_diarias_y_su_propio_chequeo_de_respaldo():
+    compose = leer("docker-compose.yml")
+    assert "purgar-grabaciones" in compose and "/respaldo-diario.sh" in compose
+    # Sin uno propio, heredaría el chequeo de la imagen de Postgres y nunca quedaría sano.
+    assert "find /respaldos -name '*.dump'" in compose
+
+
+def test_el_instalador_rechaza_lo_que_no_entiende_antes_de_tocar_nada(tmp_path):
+    for argumentos in (["https://sitio.cl/"], ["sitio.cl", "--certificado", "no-existe.pem", "x"], ["--inventada"], ["a.cl", "b.cl"]):
+        r = subprocess.run(["bash", os.path.join(RAIZ, "instalar.sh"), "--carpeta", str(tmp_path / "k"), *argumentos], capture_output=True, text=True, timeout=20)
+        assert r.returncode == 1 and "ERROR" in r.stderr, argumentos
+    assert not (tmp_path / "k").exists()

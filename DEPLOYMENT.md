@@ -1,5 +1,8 @@
 # Despliegue de Kinemira (Docker Compose y GitHub Actions)
 
+**Para instalar en un servidor, empezar por [INSTALACION.md](INSTALACION.md)** (`instalar.sh`: un solo comando, sin GitHub ni runner). Este
+documento es el detalle técnico y el despliegue automático, que es opcional.
+
 Estado: probado en un PC con Linux. **No se ha probado en el servidor de la UTA**, ni el runner, ni un certificado real.
 
 ## 1. Arquitectura
@@ -23,6 +26,9 @@ Internet ──80/443──► proxy (Caddy) ──► kinemira (Flask + MediaPi
 | `.env.example` | Variables (desarrollo y servidor) |
 | `deploy/generar-env.sh` | Crea el `.env` del servidor con secretos aleatorios |
 | `deploy/desplegar.sh`, `respaldar.sh`, `restaurar.sh` | Actualizar, respaldar y reponer |
+| `instalar.sh`, `INSTALACION.md` | Instalar o actualizar con un comando |
+| `deploy/empaquetar.sh` | Paquete único con las imágenes, para instalar sin internet |
+| `deploy/respaldo-diario.sh` | Lo que ejecuta el servicio `respaldos` |
 | `deploy/crear-admin.sh` | Primer administrador |
 | `deploy/Caddyfile`, `pasarela.Caddyfile`, `db/roles.sql`, `migrar.sh` | Configuración de los servicios |
 | `deploy/probar-stack.sh`, `probar-despliegue.sh` | Pruebas (usan proyectos desechables) |
@@ -80,7 +86,8 @@ Guarda una copia del `.env` fuera del servidor, en un lugar seguro.
 |---|---|
 | El certificado lo pide Caddy (Let's Encrypt; lo renueva solo). Requiere 80 y 443 abiertos a Internet y el DNS apuntando aquí | `PROXY_SITIO=kinemira.EJEMPLO.cl` |
 | El HTTPS lo pone un proxy de la universidad delante | `PROXY_SITIO=:80` y `PROXY_REDES_CONFIABLES=<IP o red de ese proxy>` |
-| La universidad entrega archivos de certificado para instalar aquí | **Aún no está configurado**: avisar y se agrega |
+| La universidad entrega archivos de certificado para instalar aquí | Copiarlos a `/opt/kinemira/certificados/` como `sitio.crt` y `sitio.key`, y poner `PROXY_TLS=tls /certificados/sitio.crt /certificados/sitio.key` |
+| Red interna sin dominio público | `PROXY_TLS=tls internal` (el navegador avisa) |
 
 En el segundo caso el proxy de la universidad debe enviar `X-Forwarded-Proto: https`, permitir **WebSocket** y aceptar cuerpos de
 hasta 53 MB en `/grabaciones/subir`. Si su IP no está en `PROXY_REDES_CONFIABLES`, la página entra en un bucle de redirecciones.
@@ -121,8 +128,7 @@ ahí se puede exigir una aprobación manual si el plan de GitHub lo permite).
 2. Crear las variables de §6.
 3. Subir `main`, o *Actions → Despliegue → Run workflow*.
 4. En el servidor: `DC=/opt/kinemira/dc /opt/kinemira/app/deploy/crear-admin.sh admin` y entrar para cambiar la clave temporal.
-5. Programar la purga de videos (§10).
-6. Desde un equipo fuera de la universidad: abrir la página, iniciar sesión y probar la cámara.
+5. Desde un equipo fuera de la universidad: abrir la página, iniciar sesión y probar la cámara.
 
 El seed de desarrollo (`admin/admin123`) **no** se aplica en el servidor.
 
@@ -161,21 +167,14 @@ DEPLOY_PATH=$PWD app/deploy/restaurar.sh respaldos/<archivo>.dump
 No cambies `POSTGRES_PASSWORD` con la base ya creada: los roles internos conservan la anterior. Para rotarla, primero
 `alter user` de `postgres`, `supabase_admin`, `authenticator` y `supabase_storage_admin`, y después el `.env`.
 
-## 10. Tareas diarias (obligatorias)
+## 10. Tareas diarias (automáticas)
 
-Los videos vencen a los 14 días. Agregar con `crontab -e`:
+No hace falta cron: las hacen dos servicios del compose.
 
-```cron
-30 3 * * * /opt/kinemira/dc exec -T kinemira flask --app app purgar-grabaciones >> /opt/kinemira/purga.log 2>&1
-```
-
-Probar antes con `--simular` (solo cuenta).
-
-Respaldo diario de la base (además del que se hace en cada despliegue):
-
-```cron
-0 3 * * * DEPLOY_PATH=/opt/kinemira /opt/kinemira/app/deploy/respaldar.sh >> /opt/kinemira/respaldo.log 2>&1
-```
+- `tareas` borra los videos vencidos (14 días). Resultado: `./dc logs tareas`. Contar sin borrar:
+  `./dc exec -T kinemira flask --app app purgar-grabaciones --simular`.
+- `respaldos` guarda un respaldo diario de la base en `respaldos/` (además del que se hace en cada actualización). Si pasa más de un día
+  sin respaldo, `./dc ps` lo muestra como `unhealthy`.
 
 **Pendiente:** los respaldos quedan en el mismo disco que la base. Hay que acordar con la universidad dónde copiarlos fuera del
 servidor; hasta entonces, un fallo del disco se lleva ambos.
@@ -184,5 +183,5 @@ servidor; hasta entonces, un fallo del disco se lleva ambos.
 
 El workflow **no** lo trae. Con los puertos 80 y 443 como únicos disponibles, GitHub no puede entrar por SSH, por eso se usa el runner.
 Si más adelante se habilitara SSH, habría que cambiar el job `desplegar` y crear los secretos `SERVER_HOST`, `SERVER_USER`,
-`SERVER_SSH_KEY`, `SERVER_PORT` y `DEPLOY_PATH`. Sin salida a Internet tampoco sirve el runner: habría que llevar la imagen a mano
-(`docker save` / `docker load`) y ejecutar `desplegar.sh` con `IMAGEN=<nombre> ... <version>`.
+`SERVER_SSH_KEY`, `SERVER_PORT` y `DEPLOY_PATH`. Sin salida a Internet tampoco sirve
+el runner: usar el paquete de `deploy/empaquetar.sh` (INSTALACION.md).
