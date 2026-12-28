@@ -307,7 +307,7 @@ def test_la_ruta_real_solo_firma_para_el_dueno_de_una_ficha_activa(real, mundo, 
     con_video = evaluacion.verificar(flask_app.secret_key, pedir_sesion(k1, id2, tipo).get_json()["token"], mundo["k1"]["id"])
     assert con_video["autoriza_video"] is True                                    # la 2 si, y la bandera sale de la base real
     for cliente, objetivo, esperado in ((k1, id3, 404), (k1, baja, 404), (k1, 999999999, 404), (k2, id1, 404), (k2, id3, 200),
-                                        (admin, id1, 403), (persona_mayor, id1, 403)):
+                                        (admin, id1, 403), (persona_mayor, id1, 302)):      # 302: su sesion no vale en la zona del personal
         r = pedir_sesion(cliente, objetivo, tipo)
         assert r.status_code == esperado, (objetivo, r.status_code)
         if esperado != 200:

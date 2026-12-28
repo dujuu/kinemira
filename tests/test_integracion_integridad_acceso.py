@@ -519,7 +519,19 @@ def test_una_fila_viva_sin_su_archivo_en_el_almacen_real_da_410_y_no_un_503_de_a
         servicio("DELETE", f"Grabaciones?id=eq.{g['id']}")
 
 
-@pytest.mark.parametrize("quien", ["kine_ajeno", "administrador", "persona_mayor"])
+def _lo_manda_a_ingresar(respuesta):
+    """La sesion de la persona mayor no vale fuera de su zona (app/zonas.py): en las paginas del personal es un desconocido."""
+    return respuesta.status_code == 302 and "/login" in respuesta.headers["Location"] and VIDEO not in respuesta.data
+
+
+@pytest.mark.parametrize("ruta", RUTAS)
+def test_con_la_base_real_la_persona_mayor_no_llega_a_las_paginas_de_video_del_personal(actores, mundo, sin_errores, ruta):
+    assert actores["persona_mayor"].get("/mi").status_code == 200                               # su sesion esta viva: no es que haya caducado
+    for id_ in (mundo["g1"]["id"], 2_000_000_000):                                              # y no distingue uno real de uno inventado
+        assert _lo_manda_a_ingresar(actores["persona_mayor"].get(ruta.format(id=id_)))
+
+
+@pytest.mark.parametrize("quien", ["kine_ajeno", "administrador"])
 @pytest.mark.parametrize("ruta", RUTAS)
 def test_con_la_base_real_nadie_mas_recibe_nada_y_es_el_mismo_404_que_un_id_inexistente(actores, mundo, sin_errores, quien, ruta):
     ajena = actores[quien].get(ruta.format(id=mundo["g1"]["id"]))
@@ -546,8 +558,9 @@ def test_un_video_vencido_y_sin_purgar_da_410_solo_a_su_kinesiologo_y_no_se_purg
     for ruta in RUTAS:
         assert actores["dueño"].get(ruta.format(id=v["id"])).status_code == 410, ruta
         assert actores["dueño"].get(ruta.format(id=vigente["id"])).status_code == 200, ruta           # el otro video del mismo paciente sigue vivo
-        for quien in ("kine_ajeno", "administrador", "persona_mayor"):
+        for quien in ("kine_ajeno", "administrador"):
             assert actores[quien].get(ruta.format(id=v["id"])).status_code == 404, (quien, ruta)
+        assert _lo_manda_a_ingresar(actores["persona_mayor"].get(ruta.format(id=v["id"]))), ruta
     assert uno("Grabaciones", f"id=eq.{v['id']}") is not None                                   # ver no borra
     assert _almacen("GET", f"object/grabaciones/{v['ruta']}", token=SERVICIO, apikey=SERVICIO).status_code == 200
 
@@ -603,8 +616,9 @@ def test_la_casilla_con_la_base_real_solo_la_mueve_su_kinesiologo(actores, mundo
     datos = {"nombrePaciente": "v3_paciente_tocable", "fechaNacimiento": "1950-01-01", "genero": "femenino", "fkIdLimitacion": str(mundo["ninguna"]),
              "vision": "normal", "audicion": "normal", "autorizaVideo": "y"}
     url = f"/paciente/{tocable['id_paciente']}/editar"
-    for quien in ("kine_ajeno", "administrador", "persona_mayor"):
+    for quien in ("kine_ajeno", "administrador"):
         assert actores[quien].post(url, data=datos).status_code in (403, 404), quien
+    assert _lo_manda_a_ingresar(actores["persona_mayor"].post(url, data=datos))
     assert actores["anonimo"].post(url, data=datos).status_code == 302
     assert _casilla(tocable) == {"autoriza_video": False, "autoriza_video_en": None}
     assert actores["dueño"].post(url, data=datos).status_code == 302

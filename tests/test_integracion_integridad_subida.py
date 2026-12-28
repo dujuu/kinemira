@@ -207,6 +207,7 @@ class Navegador:
         self.secreto = servidor["secreto"]
         self.http = httpx.Client(base_url=self.base, timeout=120, follow_redirects=False)
         self._csrf = None
+        self.zona = {}
 
     def cerrar(self):
         self.http.close()
@@ -232,13 +233,14 @@ class Navegador:
         assert r.status_code == 302, r.text[:300]
         self._csrf = None
         self.csrf("/mi", refrescar=True)
+        self.zona = {"zona": "paciente"}      # como lo declara la pantalla del ejercicio (app/zonas.py)
         return self
 
     def subir(self, ticket, datos=None, mime="video/webm", *, csrf=True, campos=None, nombre="grabacion.webm", duracion="12.5", archivo=True):
         formulario = {"ticket": ticket, "duracion": duracion, **(campos or {})}
         archivos = {"video": (nombre, datos if datos is not None else VIDEO_VALIDO, mime)} if archivo else None
         cabeceras = {"X-CSRFToken": self.csrf()} if csrf is True else ({"X-CSRFToken": csrf} if csrf else {})
-        return self.http.post("/grabaciones/subir", data=formulario, files=archivos, headers=cabeceras)
+        return self.http.post("/grabaciones/subir", params=self.zona, data=formulario, files=archivos, headers=cabeceras)
 
 
 VIDEO_VALIDO = CABECERA_WEBM + b"v" * 3000

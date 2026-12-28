@@ -39,7 +39,9 @@ jobs:
       - name: Bandit (analisis estatico de seguridad, severidad media o alta)
         run: bandit -r app app.py -ll
       - name: pip-audit (vulnerabilidades conocidas en dependencias fijadas)
-        run: pip-audit -r requirements.lock.txt --no-deps --disable-pip
+        # GHSA-rr9w-vmjp-9cg9 (Pillow, sin versión corregida al 2026-12-28): exige usar ImageMath con un TIFF manipulado. La app no usa
+        # ImageMath ni abre imágenes con Pillow (solo la trae reportlab para los PDF). Quitar la excepción cuando haya arreglo.
+        run: pip-audit -r requirements.lock.txt --no-deps --disable-pip --ignore-vuln GHSA-rr9w-vmjp-9cg9
       - name: npm audit (vulnerabilidades conocidas en las dependencias del front)
         run: cd front && npm ci --ignore-scripts && npm audit --audit-level=high
 
@@ -177,6 +179,11 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
+      - name: Descargar las imágenes (el registro público limita las descargas desde GitHub; se reintenta)
+        run: |
+          for imagen in $(sed -n 's/^    image: \([a-z][^"$ ]*\)$/\1/p' docker-compose.yml | sort -u); do
+            for espera in 15 30 60 120 0; do docker pull -q "$imagen" && break; [ $espera = 0 ] && exit 1; sleep $espera; done
+          done
       - name: Stack desde cero (migraciones, permisos, app, proxy, reinicio)
         run: deploy/probar-stack.sh
       - name: Ensayo del despliegue y de sus fallos
