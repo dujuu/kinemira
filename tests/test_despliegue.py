@@ -74,7 +74,7 @@ def test_el_compose_trae_las_tareas_diarias_y_su_propio_chequeo_de_respaldo():
 
 
 def test_el_instalador_rechaza_lo_que_no_entiende_antes_de_tocar_nada(tmp_path):
-    for argumentos in (["https://sitio.cl/"], ["sitio.cl", "--certificado", "no-existe.pem", "x"], ["--inventada"], ["a.cl", "b.cl"]):
+    for argumentos in (["https://sitio.cl/"], ["sitio.cl", "--certificado", "no-existe.pem", "x"], ["sitio.cl", "--certificado", "x"], ["--inventada"], ["a.cl", "b.cl"]):
         r = subprocess.run(["bash", os.path.join(RAIZ, "instalar.sh"), "--carpeta", str(tmp_path / "k"), *argumentos], capture_output=True, text=True, timeout=20)
         assert r.returncode == 1 and "ERROR" in r.stderr, argumentos
     assert not (tmp_path / "k").exists()

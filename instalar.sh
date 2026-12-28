@@ -38,6 +38,28 @@ mkdir -p "$carpeta" 2>/dev/null && [ -w "$carpeta" ] || error "no se puede escri
 env_file="$carpeta/.env"
 [ -f "$env_file" ] || [ -n "$dominio" ] || error "la primera vez hay que decir el dominio: ./instalar.sh kinemira.ejemplo.cl"
 
+leer() { [ ! -f "$env_file" ] || grep "^$1=" "$env_file" | tail -1 | cut -d= -f2- || true; }
+proyecto=${PROYECTO:-kinemira}
+# Volúmenes de antes sin su .env: con claves nuevas la base no abriría. Se avisa en vez de tocar datos que pueden ser reales.
+if [ ! -f "$env_file" ] && docker volume inspect "${proyecto}_db_data" >/dev/null 2>&1; then
+  error "ya hay una base de datos de una instalación anterior, pero falta $env_file con sus claves. Repón ese archivo desde tu copia y repite."
+fi
+# Los puertos deben estar libres, salvo que los use la propia Kinemira.
+if [ -z "$(docker ps -q --filter "label=com.docker.compose.project=$proyecto" --filter label=com.docker.compose.service=proxy --filter status=running)" ]; then
+  p1=${http:-$(leer PUERTO_HTTP)}; p2=${https:-$(leer PUERTO_HTTPS)}
+  for p in "${p1:-80}" "${p2:-443}"; do
+    if (exec 3<>"/dev/tcp/127.0.0.1/${p##*:}") 2>/dev/null; then error "el puerto ${p##*:} ya lo usa otro programa. Detenlo (sudo ss -ltnp | grep ':${p##*:} ' dice cuál) o elige otros con --puertos"; fi
+  done
+fi
+if [ "$modo" = certificado ]; then
+  openssl x509 -in "$cert" -noout 2>/dev/null || error "«$cert» no es un certificado en formato PEM (debe empezar con -----BEGIN CERTIFICATE-----). ¿Están en orden? Primero el certificado y después la clave"
+  publica=$(openssl pkey -in "$clave" -passin pass: -pubout 2>/dev/null) || error "no se puede leer la clave «$clave»: debe estar en formato PEM y sin contraseña"
+  [ "$(openssl x509 -in "$cert" -noout -pubkey)" = "$publica" ] || error "la clave no corresponde a ese certificado. Si el archivo trae varios, el del sitio debe ir primero"
+  openssl x509 -in "$cert" -noout -checkend 0 >/dev/null || error "el certificado está vencido ($(openssl x509 -in "$cert" -noout -enddate | cut -d= -f2))"
+  [ -z "$dominio" ] || openssl x509 -in "$cert" -noout -checkhost "$dominio" | grep -q 'does match' || error "el certificado no es para $dominio"
+  [ "$(grep -c 'BEGIN CERTIFICATE' "$cert")" -gt 1 ] || echo "    AVISO: el archivo trae un solo certificado. Si faltan los intermedios, algunos teléfonos lo rechazarán (ver INSTALACION.md)"
+fi
+
 echo "2/5 Preparando la imagen"
 export IMAGEN=${IMAGEN:-kinemira}
 version=$(cat VERSION 2>/dev/null || git rev-parse --short HEAD 2>/dev/null || echo local)
@@ -48,7 +70,6 @@ docker image inspect "$IMAGEN:$version" >/dev/null 2>&1 || { echo "    Construye
 
 echo "3/5 Configuración en $env_file"
 [ -f "$env_file" ] || deploy/generar-env.sh "$env_file" "$dominio" >/dev/null
-leer() { grep "^$1=" "$env_file" | tail -1 | cut -d= -f2- || true; }
 poner() {   # cambia o agrega una línea, sin interpretar el valor
   local tmp; tmp=$(mktemp "$carpeta/.env.XXXXXX")
   grep -v "^$1=" "$env_file" > "$tmp" || true
@@ -81,6 +102,10 @@ registro="$carpeta/instalacion.log"
 install -m 600 /dev/null "$registro"
 if ! deploy/desplegar.sh "$version" > "$registro" 2>&1; then
   grep -E 'ERROR|error|denied|already' "$registro" | tail -15 >&2
+  if [ ! -f "$carpeta/version-actual" ]; then
+    echo "Corrige el problema y repite el mismo comando. Si vuelve a fallar en la base de datos (se cortó la primera instalación)" >&2
+    echo "y todavía NO hay datos que conservar, se puede empezar de cero: ver «Empezar de cero» en INSTALACION.md" >&2
+  fi
   error "la instalación no terminó. Detalle completo en $registro"
 fi
 # Un certificado reemplazado por otro con el mismo nombre no recrea el contenedor.

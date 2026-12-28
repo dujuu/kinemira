@@ -32,7 +32,10 @@ Después, **una** de estas líneas, según quién ponga el HTTPS:
 | El servidor es visible desde internet: el certificado se pide y renueva solo | `sudo ./instalar.sh kinemira.ejemplo.cl` |
 | Prueba en la red interna, sin dominio | `sudo ./instalar.sh 10.0.0.20 --interno` (el navegador avisa la primera vez) |
 
-- `cert.pem` debe traer el certificado del sitio seguido de los intermedios; `clave.pem`, la clave privada sin contraseña.
+- `cert.pem` debe traer el certificado del sitio seguido de los intermedios; `clave.pem`, la clave privada sin contraseña. El instalador revisa que
+  correspondan entre sí y al dominio. Si entregan un solo archivo `.pfx`, se convierte así:
+  `openssl pkcs12 -in sitio.pfx -nodes -nokeys -out cert.pem` y `openssl pkcs12 -in sitio.pfx -nodes -nocerts -out clave.pem`
+  (si OpenSSL 3 lo rechaza, agregar `-legacy`).
 - Con proxy institucional: debe reenviar al puerto 80 de este servidor, enviar `X-Forwarded-Proto: https` y `X-Forwarded-For`, permitir
   **WebSocket** y aceptar envíos de hasta 53 MB. En `--proxy` va la IP (o red) de ese proxy.
 - Si los puertos 80 y 443 están ocupados: agregar `--puertos 8080 8443`.
@@ -73,9 +76,18 @@ Al reiniciar el servidor, Kinemira vuelve sola si Docker arranca con el sistema 
 | Síntoma | Qué revisar |
 |---|---|
 | «la instalación no terminó» | `/opt/kinemira/instalacion.log`. Se puede volver a ejecutar `instalar.sh` sin riesgo |
-| `address already in use` | Otro programa usa el 80 o el 443: detenerlo o usar `--puertos` |
+| «el puerto 80 ya lo usa otro programa» | Suele ser Apache o nginx: detenerlo o usar `--puertos` |
 | La página redirige sin fin | Falta la IP del proxy institucional en `--proxy`, o el proxy no envía `X-Forwarded-Proto: https` |
 | La cámara no se activa | La dirección debe empezar con `https://` y la persona debe aceptar el permiso del navegador |
 | La cámara se conecta y se corta | El proxy institucional no permite WebSocket |
+
+### Empezar de cero
+
+Solo si la **primera** instalación se cortó a la mitad (por ejemplo, un corte de luz) y todavía no hay datos. **Borra la base y los videos:**
+
+```bash
+sudo /opt/kinemira/dc down -v                          # borra la base y los videos
+sudo mv /opt/kinemira /opt/kinemira-fallida            # aparta la configuración
+```
 
 Más detalle (arquitectura, vuelta atrás, despliegue automático): `DEPLOYMENT.md`.
