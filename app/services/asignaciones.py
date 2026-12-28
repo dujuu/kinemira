@@ -10,6 +10,9 @@ from app.utils.formato import a_fecha
 
 ESTADOS = {"vigente": "Vigente", "futura": "Aún no empieza", "finalizada": "Finalizada"}
 
+DIAS_ATRAS = timedelta(days=366)          # un plan que ya venia haciendose fuera del sistema
+DIAS_ADELANTE = timedelta(days=731)
+
 
 def estado(asignacion, hoy):
     """``vigente`` | ``futura`` | ``finalizada`` segun ``hoy`` (rangos inclusivos)."""
@@ -33,9 +36,14 @@ def solapada_con(inicio, termino, asignaciones):
 
 
 def error_de_fechas(inicio, termino, hoy):
-    """Mensaje si el rango no sirve, o None."""
+    """Mensaje si el rango no sirve, o None. Los topes atajan un año mal escrito (0026, 9999): con el, la adherencia y los
+    reportes calcularian miles de semanas."""
     if inicio is None or termino is None:
         return "Ingresa fechas válidas."
+    if inicio < hoy - DIAS_ATRAS:
+        return "La fecha de inicio es de hace más de un año: revisa que el año esté bien escrito."
+    if termino > hoy + DIAS_ADELANTE:
+        return "La fecha de término es para dentro de más de dos años: revisa que el año esté bien escrito."
     if termino < inicio:
         return "La fecha de término no puede ser anterior a la de inicio."
     if termino < hoy:

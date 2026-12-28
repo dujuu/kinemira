@@ -18,6 +18,9 @@ from app.utils.formato import ZONA, a_datetime_local, a_fecha
 UMBRAL_DIAS_PROVISIONAL = 7        # PENDIENTE_VALIDAR por el cliente (Rodrigo Romo)
 
 
+TOPE_SEMANAS = 160                 # mas que el plan mas largo que se puede asignar (un año atras y dos adelante)
+
+
 def dia_de(instante):
     """Dia (hora de Chile) de un instante ISO o datetime; None si no se puede leer."""
     momento = a_datetime_local(instante)
@@ -41,7 +44,9 @@ def calcular(asignacion, dias_con_actividad, ultima_actividad, hoy, umbral=UMBRA
     del paciente en cualquier momento (o None). Con ``asignacion`` None (sin capsula vigente) no hay nada que medir."""
     if asignacion is None:
         return None
-    inicio, termino = a_fecha(asignacion["fecha_inicio"]), a_fecha(asignacion["fecha_termino"])
+    # Un plan guardado antes de que existieran los topes puede empezar en el año 1: solo se miran sus ultimas semanas.
+    inicio = max(a_fecha(asignacion["fecha_inicio"]), hoy - timedelta(weeks=TOPE_SEMANAS))
+    termino = a_fecha(asignacion["fecha_termino"])
     frecuencia = int(asignacion.get("frecuencia_semanal") or 0)
     dias = {d for d in dias_con_actividad if d is not None}
     semanas, esperadas_cerradas, hechas_cerradas = [], 0, 0
@@ -93,7 +98,8 @@ def de_paciente(repo, id_paciente, hoy, umbral=UMBRAL_DIAS_PROVISIONAL):
     vigente = repo.get_asignacion_vigente(id_paciente, hoy.isoformat())
     if vigente is None:
         return None
-    inicio, termino = a_fecha(vigente["fecha_inicio"]), a_fecha(vigente["fecha_termino"])
+    inicio = max(a_fecha(vigente["fecha_inicio"]), hoy - timedelta(weeks=TOPE_SEMANAS))
+    termino = min(a_fecha(vigente["fecha_termino"]), hoy)       # nada puede haberse hecho despues de hoy
     desde = datetime.combine(inicio, time.min, tzinfo=ZONA).isoformat()
     hasta = datetime.combine(termino + timedelta(days=1), time.min, tzinfo=ZONA).isoformat()
     dias = [dia_de(i) for i in repo.listar_instantes_de_actividad(id_paciente, desde, hasta)]
