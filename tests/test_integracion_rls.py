@@ -380,3 +380,34 @@ def test_la_ultima_actividad_solo_devuelve_pacientes_que_quien_pregunta_puede_ve
     assert Quien().pedir("POST", "rpc/ultima_actividad_de", json={"p_ids": [p1]}).status_code in (401, 403)
     fila = mundo["como_k1"].pedir("POST", "rpc/ultima_actividad_de", json={"p_ids": [p1]}).json()[0]
     assert fila["ultima"].startswith("2026-03-04T15:00:00")                  # un instante, no un dato clinico
+
+
+# ------------------------------------------------------------------------------- anular (errores críticos de capa 8)
+def test_anular_solo_lo_hace_el_kinesiologo_a_cargo_y_no_permite_tocar_nada_mas(mundo):
+    from datetime import datetime, timedelta, timezone
+    p1 = mundo["p1"]["id_paciente"]
+    ahora = datetime.now(timezone.utc)
+    obs = _crear("Observaciones", {"fk_id_paciente": p1, "fk_id_usuario": mundo["k1"]["id"], "texto": "Se queja del hombro"})
+    reg = _crear("Registros", {"fk_id_paciente": p1, "fk_id_ejercicio": mundo["ejercicio"], "repeticiones": 9, "finalizado_en": "2026-03-05T15:00:00+00:00"})
+
+    def anulacion(**cambios):
+        return {"anulada_en": ahora.isoformat(), "anulada_por": mundo["k1"]["id"], "motivo_anulacion": "Era de otra persona", **cambios}
+
+    def no_cambio(r):
+        return r.status_code >= 400 or r.json() == []
+    for tabla, fila, campo in (("Observaciones", obs, {"texto": "otra cosa"}), ("Registros", reg, {"repeticiones": 99})):
+        ruta = f"{tabla}?id=eq.{fila['id']}"
+        for quien in ("como_k2", "como_admin", "como_p1"):
+            assert no_cambio(mundo[quien].pedir("PATCH", ruta, json=anulacion())), (tabla, quien)
+        k1 = mundo["como_k1"]
+        assert no_cambio(k1.pedir("PATCH", ruta, json=campo)), tabla                                             # no se edita
+        assert no_cambio(k1.pedir("PATCH", ruta, json={**anulacion(), **campo})), tabla
+        assert no_cambio(k1.pedir("PATCH", ruta, json=anulacion(anulada_por=mundo["k2"]["id"]))), tabla           # ni a nombre de otro
+        assert no_cambio(k1.pedir("PATCH", ruta, json=anulacion(anulada_en=(ahora - timedelta(days=9)).isoformat()))), tabla
+        assert no_cambio(k1.pedir("PATCH", ruta, json=anulacion(motivo_anulacion=" "))), tabla
+        r = k1.pedir("PATCH", ruta, json=anulacion())
+        assert r.status_code == 200 and r.json()[0]["motivo_anulacion"] == "Era de otra persona", r.text
+        assert no_cambio(k1.pedir("PATCH", ruta, json={"anulada_en": None, "anulada_por": None, "motivo_anulacion": None})), tabla   # ni se deshace
+        assert no_cambio(k1.pedir("DELETE", ruta)), tabla
+    ultima = mundo["como_k1"].pedir("POST", "rpc/ultima_actividad_de", json={"p_ids": [p1]}).json()
+    assert not [f for f in ultima if f["ultima"].startswith("2026-03-05")]

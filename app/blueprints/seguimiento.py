@@ -14,7 +14,7 @@ from app.auth import owns_paciente, roles_required
 from app.blueprints._ficha import render_ficha, url_ficha
 from app.constants import MSG_CARGA_ERROR, MSG_GUARDADO_ERROR, MSG_REVISA
 from app.extensions import limiter
-from app.forms.observaciones import ObservacionForm
+from app.forms.observaciones import AnulacionForm, ObservacionForm
 from app.repositories import get_repo
 from app.services import adherencia, reporte
 from app.settings import get_settings
@@ -42,8 +42,45 @@ def observar(id_paciente):
         log.exception("Error al guardar la observacion del paciente %s", id_paciente)
         flash(MSG_GUARDADO_ERROR, "danger")
         return render_ficha(paciente, "evolucion", status=500, val_observacion=forms.valores(form))
-    flash("Observación guardada.", "success")
+    flash(f"Observación guardada en la ficha de {paciente['nombre_completo']}.", "success")
     return redirect(url_ficha(id_paciente, "evolucion"))
+
+
+def _anular(anular, id_fila, id_paciente, que):
+    """Anula con motivo y deja el aviso. ``anular``: metodo del repositorio; ``que``: «observación» | «evaluación»."""
+    form = AnulacionForm(request.form)
+    if not form.validate():
+        flash(next(iter(forms.errores(form).values())), "danger")
+        return
+    try:
+        fila = anular(id_fila, id_paciente, current_user.id, form.motivo.data)
+    except Exception:
+        log.exception("Error al anular la %s %s del paciente %s", que, id_fila, id_paciente)
+        flash(MSG_GUARDADO_ERROR, "danger")
+        return
+    if fila is None:
+        flash(f"Esa {que} no está en esta ficha o ya estaba anulada.", "warning")
+    else:
+        flash(f"La {que} quedó anulada: sigue a la vista con el motivo, pero ya no cuenta.", "success")
+
+
+@bp.route("/paciente/<int:id_paciente>/observaciones/<int:id_observacion>/anular", methods=["POST"])
+@login_required
+@roles_required("Kinesiologo")
+@owns_paciente
+def anular_observacion(id_paciente, id_observacion):
+    _anular(get_repo().anular_observacion, id_observacion, id_paciente, "observación")
+    return redirect(url_ficha(id_paciente, "evolucion"))
+
+
+@bp.route("/paciente/<int:id_paciente>/registros/<int:id_registro>/anular", methods=["POST"])
+@login_required
+@roles_required("Kinesiologo")
+@owns_paciente
+def anular_registro(id_paciente, id_registro):
+    """Una evaluacion hecha a otra persona: deja de contar en la evolucion, la adherencia y los reportes, y se ve tachada en el historial."""
+    _anular(get_repo().anular_registro, id_registro, id_paciente, "evaluación")
+    return redirect(url_ficha(id_paciente, "historial", max(request.form.get("pagina", 1, type=int), 1)))
 
 
 @bp.route("/paciente/<int:id_paciente>/programa/ajustar", methods=["POST"])
@@ -92,7 +129,7 @@ def _datos_del_reporte(repo, id_paciente, ahora):
     datos = reporte.armar(
         paciente, limitacion, current_user.nombre_completo, vigente,
         adherencia.de_paciente(repo, id_paciente, hoy, get_settings().adherencia_dias_sin_actividad),
-        registros, repo.listar_observaciones_de(id_paciente, limite=200), ahora)
+        registros, repo.listar_observaciones_de(id_paciente, limite=200, con_anuladas=False), ahora)
     return datos, registros
 
 

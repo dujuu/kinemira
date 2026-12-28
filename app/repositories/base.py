@@ -1,5 +1,7 @@
 """Piezas comunes de la capa de acceso a datos: cliente inyectable y normalizacion de respuestas."""
 
+from datetime import datetime, timezone
+
 _CARACTERES_FILTRO = ",()%*\\\"'"
 
 
@@ -55,3 +57,10 @@ class RepositorioBase:
 
     def _tabla(self, nombre):
         return self.cliente.table(nombre)
+
+
+def anular(tabla, id_fila, id_paciente, id_usuario, motivo):
+    """Marca como anulada una fila (observacion o registro) de ESE paciente; None si no existe o ya lo estaba. Los filtros van en la misma
+    escritura, asi dos clics a la vez anulan una sola vez y no se puede pisar el motivo original."""
+    cambios = {"anulada_en": datetime.now(timezone.utc).isoformat(), "anulada_por": id_usuario, "motivo_anulacion": motivo}
+    return _primera(tabla.update(cambios).eq("id", id_fila).eq("fk_id_paciente", id_paciente).is_("anulada_en", "null").execute())

@@ -207,3 +207,19 @@ test("la opción sin ejercicio lleva la marca; la que sirve, no", async () => {
   assert.equal(textoDeMovimiento("Sentadilla", true), "Sentadilla (sin ejercicio en la biblioteca)");
   assert.equal(textoDeMovimiento("Sentadilla", false), "Sentadilla");
 });
+
+test("al cambiar de paciente no queda a la vista el resultado del anterior", async () => {
+  const { limpiarResultado } = await cargar();
+  const ui = { contador: 7, angulo: "90°", gauge: 60, semaforo: "verde", alertas: [{}], diagnostico: "x", estadoTexto: "Resultado guardado (7 repeticiones).", activa: false, tipo: "squat" };
+  limpiarResultado(ui);
+  assert.deepEqual([ui.contador, ui.angulo, ui.gauge, ui.semaforo, ui.alertas, ui.tipo], [0, "-", 0, "gris", [], "squat"]);
+  assert.ok(!/guardado/i.test(ui.estadoTexto));
+});
+
+test("el resultado guardado dice en la ficha de quién quedó", async () => {
+  const { mensajeGuardado } = await cargar();
+  const pacientes = [{ id_paciente: 4, nombre_completo: "Ana Soto" }];
+  assert.equal(mensajeGuardado({ guardado: true, mensaje: "Resultado guardado (7 repeticiones)." }, pacientes, 4), "Resultado guardado (7 repeticiones). Quedó en la ficha de Ana Soto.");
+  assert.equal(mensajeGuardado({ guardado: false, mensaje: "Sin actividad registrada: no se guardó nada." }, pacientes, 4), "Sin actividad registrada: no se guardó nada.");
+  assert.equal(mensajeGuardado({ guardado: true, mensaje: "Resultado guardado (7 repeticiones)." }, [], ""), "Resultado guardado (7 repeticiones).");
+});

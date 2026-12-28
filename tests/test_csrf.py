@@ -64,6 +64,8 @@ CASOS = [
     ("programa.voz", {"id_paciente": 1}, "kinea", {"activa": "0"}),
     ("ejercicios.incompatibilidades", {"id_ejercicio": 9}, "admin", {"lim_1": "1"}),
     ("seguimiento.observar", {"id_paciente": 1}, "kinea", {"texto": "Mejor equilibrio"}),
+    ("seguimiento.anular_observacion", {"id_paciente": 1, "id_observacion": 1}, "kinea", {"motivo": "Era de otro paciente"}),
+    ("seguimiento.anular_registro", {"id_paciente": 1, "id_registro": 1}, "kinea", {"motivo": "Era de otro paciente"}),
     ("seguimiento.ajustar", {"id_paciente": 1}, "kinea", {}),
     ("ingreso.formulario", {}, None, {"codigo": "ABCDE-FGHJK"}),
     ("ingreso.enlace", {"codigo": "ABCDEFGHJK"}, None, {}),

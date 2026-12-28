@@ -225,3 +225,7 @@
   background-color: var(--gt-primary);
   border-color: var(--gt-primary);
 }
+
+/* «Anular» con motivo (observaciones e historial). El área de toque del resumen es de 44 px, como los demás controles. */
+.gt-anular { max-width: 26rem; }
+.gt-anular summary { display: inline-flex; align-items: center; min-height: 44px; padding: 0 0.5rem; cursor: pointer; text-decoration: underline; }

@@ -505,7 +505,7 @@ def _ultima_actividad_de(fake, p):
     """Emula public.ultima_actividad_de: el instante mas reciente de Registros por paciente."""
     ultimas = {}
     for r in fake.db.setdefault("Registros", []):
-        if r.get("fk_id_paciente") in p["p_ids"]:
+        if r.get("fk_id_paciente") in p["p_ids"] and not r.get("anulada_en"):
             instante = r.get("finalizado_en") or r.get("iniciado_en")
             if instante and instante > ultimas.get(r["fk_id_paciente"], ""):
                 ultimas[r["fk_id_paciente"]] = instante

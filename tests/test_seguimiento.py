@@ -91,7 +91,8 @@ def test_no_se_anota_sobre_un_paciente_ajeno(login_as, fake_db):
 
 def test_las_observaciones_no_se_editan_ni_se_borran_desde_la_aplicacion(app):
     rutas = {(r.rule, m) for r in app.url_map.iter_rules() for m in r.methods if "observaci" in r.rule}
-    assert rutas == {("/paciente/<int:id_paciente>/observaciones", "POST"), ("/paciente/<int:id_paciente>/observaciones", "OPTIONS")}
+    anotar, anular = "/paciente/<int:id_paciente>/observaciones", "/paciente/<int:id_paciente>/observaciones/<int:id_observacion>/anular"
+    assert rutas == {(r, m) for r in (anotar, anular) for m in ("POST", "OPTIONS")}      # anular no borra: queda tachada con su motivo
 
 
 # ------------------------------------------------------------------------------- ajustar el plan (HU-25)

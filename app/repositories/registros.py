@@ -1,6 +1,6 @@
 """Acceso a datos de los resultados de evaluacion con camara."""
 
-from app.repositories.base import _filas, _primera, _solo_permitidos
+from app.repositories.base import _filas, _primera, _solo_permitidos, anular
 
 CAMPOS_REGISTRO = (
     "fk_id_paciente", "fk_id_rutina", "fk_id_ejercicio", "fk_id_sesion", "sesion_camara", "iniciado_en",
@@ -30,7 +30,14 @@ def _todas(construir, tope):
 
 
 class RegistrosMixin:
-    """Acceso a datos de los resultados de evaluacion con camara"""
+    """Acceso a datos de los resultados de evaluacion con camara.
+
+    Un registro ANULADO (quedo en la ficha equivocada) no cuenta para nada: todas las lecturas lo excluyen, salvo
+    ``listar_registros_de`` (el historial lo muestra tachado) y ``get_registro_de_camara`` (evita guardar dos veces la misma serie)."""
+
+    def anular_registro(self, id_registro, id_paciente, id_usuario, motivo):
+        """La fila anulada, o None si no es de ese paciente o ya estaba anulada. No borra ni cambia el resultado."""
+        return anular(self._tabla("Registros"), id_registro, id_paciente, id_usuario, motivo)
 
     def get_registro_de_camara(self, sesion_camara):
         return _primera(self._tabla("Registros").select("*").eq("sesion_camara", sesion_camara).limit(1).execute())
@@ -84,7 +91,7 @@ class RegistrosMixin:
     def get_registro_anterior(self, id_paciente, id_ejercicio, medicion, antes_de):
         """La serie mas reciente de ese ejercicio y esa forma de medir, anterior al instante ISO ``antes_de``."""
         consulta = (self._tabla("Registros").select("*").eq("fk_id_paciente", id_paciente)
-                    .eq("fk_id_ejercicio", id_ejercicio).lt("finalizado_en", antes_de))
+                    .eq("fk_id_ejercicio", id_ejercicio).lt("finalizado_en", antes_de).is_("anulada_en", "null"))
         if medicion == "camara":
             consulta = consulta.or_("medicion.eq.camara,medicion.is.null")      # lo anterior a las capsulas no traia la columna
         else:
@@ -94,7 +101,7 @@ class RegistrosMixin:
     def listar_registros_para_evolucion(self, id_paciente, limite=2000):
         """Todas las series medidas del paciente, de la mas antigua a la mas reciente, con el nombre del ejercicio (HU-23)."""
         return _todas(lambda: self._tabla("Registros").select("*, Ejercicios(nombre, tipo, unidad_dosis, por_lado)")
-                      .eq("fk_id_paciente", id_paciente).order("finalizado_en").order("id"), limite)
+                      .eq("fk_id_paciente", id_paciente).is_("anulada_en", "null").order("finalizado_en").order("id"), limite)
 
     def listar_registros_recientes_de(self, ids_pacientes, desde, limite=20000):
         """Series de varios pacientes desde el instante ISO ``desde`` (incluido), de la mas antigua a la mas reciente: lo que
@@ -103,13 +110,13 @@ class RegistrosMixin:
             return []
         return _todas(lambda: self._tabla("Registros").select("*, Ejercicios(nombre, tipo, unidad_dosis, por_lado)")
                       .in_("fk_id_paciente", [int(i) for i in ids_pacientes]).gte("finalizado_en", desde)
-                      .order("finalizado_en").order("id"), limite)
+                      .is_("anulada_en", "null").order("finalizado_en").order("id"), limite)
 
     def listar_instantes_de_actividad(self, id_paciente, desde, hasta, limite=5000):
         """Instantes ISO en que el paciente guardo una serie entre ``desde`` (incluido) y ``hasta`` (excluido); solo la fecha,
         sin ninguna medida (HU-24: de ahi salen los dias con actividad)."""
         filas = _filas(self._tabla("Registros").select("finalizado_en, iniciado_en").eq("fk_id_paciente", id_paciente)
-                       .gte("finalizado_en", desde).lt("finalizado_en", hasta).limit(limite).execute())
+                       .gte("finalizado_en", desde).lt("finalizado_en", hasta).is_("anulada_en", "null").limit(limite).execute())
         return [f.get("finalizado_en") or f.get("iniciado_en") for f in filas]
 
     def ultima_actividad_de(self, ids_pacientes):
@@ -125,9 +132,10 @@ class RegistrosMixin:
             return []
         return _filas(self._tabla("Registros").select("*").eq("fk_id_paciente", id_paciente)
                       .in_("fk_id_ejercicio", list(ids_ejercicio)).lt("finalizado_en", antes_de)
-                      .order("finalizado_en", desc=True).limit(limite).execute())
+                      .is_("anulada_en", "null").order("finalizado_en", desc=True).limit(limite).execute())
 
     def listar_registros_de_capsula_entre(self, id_paciente, id_capsula, desde, hasta):
         """Series guardadas de una capsula entre dos instantes ISO (``hasta`` excluido); sirve para saber que hizo hoy."""
         return _filas(self._tabla("Registros").select("*").eq("fk_id_paciente", id_paciente)
-                      .eq("fk_id_capsula", id_capsula).gte("finalizado_en", desde).lt("finalizado_en", hasta).execute())
+                      .eq("fk_id_capsula", id_capsula).gte("finalizado_en", desde).lt("finalizado_en", hasta)
+                      .is_("anulada_en", "null").execute())

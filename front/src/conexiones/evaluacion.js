@@ -10,7 +10,7 @@
 import { crearOverlay } from "../lib/overlay.js";
 import { mensajeDeCamara } from "../lib/errores_camara.js";
 import { grabacionDelNavegador } from "../lib/grabacion.js";
-import { crearTokenDeSesion, pedirSesionAsignada } from "../lib/evaluacion_presencial.js";
+import { crearTokenDeSesion, mensajeGuardado, pedirSesionAsignada } from "../lib/evaluacion_presencial.js";
 
 const CLAVE_VOZ = "kinemira.guia_por_voz";
 
@@ -349,7 +349,7 @@ export function conectarEvaluacion({ ui, tokenEvaluacion, pacientes = [], frases
       deteniendo = true;
       const { error, respuesta } = await transporte.finalizarSesion();
       cerrarLocal();
-      if (!error && respuesta && respuesta.mensaje) ui.estadoTexto = respuesta.mensaje;
+      if (!error && respuesta && respuesta.mensaje) ui.estadoTexto = mensajeGuardado(respuesta, pacientes, ui.pacienteId);
       return;
     }
     cerrarLocal();

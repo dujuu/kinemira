@@ -57,6 +57,8 @@ ETIQUETAS = {
     "programa.asignar": "Asignar una cápsula a un paciente",
     "programa.voz": "Activar o desactivar la guía por voz de un paciente",
     "seguimiento.observar": "Anotar una observación sobre un paciente",
+    "seguimiento.anular_observacion": "Anular una observación de un paciente",
+    "seguimiento.anular_registro": "Anular una evaluación de un paciente",
     "seguimiento.reporte_pdf": "Descargar el reporte de progreso de un paciente (PDF)",
     "seguimiento.datos_xlsx": "Descargar los datos de un paciente (Excel)",
     "panel.resumen": "Panel de pacientes del kinesiólogo",

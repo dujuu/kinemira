@@ -5,11 +5,11 @@
   «presencial» (lib/evaluacion_presencial.js). Vista: VistaEvaluacion.vue; cableado: conexiones/evaluacion.js; dibujo del esqueleto: lib/overlay.js.
 -->
 <script setup>
-import { computed, inject, onMounted, reactive } from "vue";
+import { computed, inject, onMounted, reactive, watch } from "vue";
 import EncabezadoPagina from "../componentes/EncabezadoPagina.vue";
 import VistaEvaluacion from "../componentes/VistaEvaluacion.vue";
 import { conectarEvaluacion } from "../conexiones/evaluacion.js";
-import { avisoDePaciente } from "../lib/evaluacion_presencial.js";
+import { avisoDePaciente, limpiarResultado } from "../lib/evaluacion_presencial.js";
 import { urlFor, urlInicio } from "../lib/rutas.js";
 import { tieneFigura } from "../lib/tiene_figura.js";
 
@@ -32,6 +32,7 @@ const ui = reactive({
   camaras: [], camaraElegida: "", filtro: true, overlay: true, voz: false,
 });
 let conexion = null;
+watch(() => ui.pacienteId, () => { if (!ui.activa) limpiarResultado(ui); });       // el selector está bloqueado mientras corre la sesión
 const aviso = computed(() => avisoDePaciente(props.pacientes, ui.pacienteId));
 const migas = computed(() => (props.contexto
   ? [{ etiqueta: "Inicio", url: urlInicio() }, { etiqueta: "Pacientes", url: urlFor("pacientes.listar") },

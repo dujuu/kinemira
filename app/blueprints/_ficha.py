@@ -179,12 +179,22 @@ def _rutina_visible(r):
     return {k: r.get(k) for k in ("id", "titulo", "objetivo", "duracion", "notas")}
 
 
+def _anulacion_visible(fila):
+    """Quien, cuando y por que se anulo una observacion o una evaluacion; None si sigue vigente. El nombre solo se sabe si fue la misma
+    cuenta: un kinesiologo no puede leer los datos de otras cuentas."""
+    if not fila.get("anulada_en"):
+        return None
+    propia = str(fila.get("anulada_por")) == str(current_user.id)
+    return {"fecha": fila["anulada_en"], "motivo": fila.get("motivo_anulacion") or "",
+            "quien": current_user.nombre_completo if propia else "otro profesional"}
+
+
 def _historial_visible(h):
     if h is None:
         return None
     return {"total": h.total, "pagina": h.pagina, "paginas_total": h.paginas_total,
             "filas": [{k: f.get(k) for k in ("id", "fecha", "ejercicio", "categoria", "repeticiones", "duracion", "alertas", "motivo", "lugar", "video")}
-                      for f in h.filas]}
+                      | {"anulada": _anulacion_visible(f)} for f in h.filas]}
 
 
 def _asignacion_visible(a):
@@ -208,7 +218,8 @@ def _seguimiento_visible(seg):
         return None
     return {"series": seg.get("series", []), "declaradas": seg.get("declaradas", []), "rendimiento": seg["rendimiento"],
             "sugerencias": seg["sugerencias"], "nota_sugerencias": seg["nota_sugerencias"],
-            "observaciones": [{"fecha": o.get("fecha"), "texto": o.get("texto")} for o in seg["observaciones"]],
+            "observaciones": [{"id": o.get("id"), "fecha": o.get("fecha"), "texto": o.get("texto"), "anulada": _anulacion_visible(o)}
+                              for o in seg["observaciones"]],
             "vigente": _asignacion_visible(seg["vigente"]) if seg["vigente"] else None, "adherencia": seg["adherencia"]}
 
 

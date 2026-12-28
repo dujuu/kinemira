@@ -84,3 +84,15 @@ export async function pedirSesionAsignada({ fetch, url, csrf, idPaciente, tipo }
   if (!cuerpo || typeof cuerpo.token !== "string" || !cuerpo.token) throw new Error(GENERICO);
   return { token: cuerpo.token, paciente: cuerpo.paciente || null };
 }
+
+/** Deja la pantalla sin resultado: al cambiar de paciente, el contador y el «Resultado guardado» de la persona anterior parecerían de la nueva. */
+export function limpiarResultado(ui) {
+  Object.assign(ui, { contador: 0, angulo: "-", gauge: 0, semaforo: "gris", alertas: [], diagnostico: "", estadoTexto: "Presiona «Iniciar» cuando estén listos." });
+}
+
+/** Lo que respondió el servidor al terminar, con el nombre de la ficha en que quedó (si se guardó y había paciente elegido). */
+export function mensajeGuardado(respuesta, pacientes, id) {
+  const mensaje = (respuesta && respuesta.mensaje) || "";
+  const paciente = pacienteElegido(pacientes, id);
+  return respuesta && respuesta.guardado && paciente ? `${mensaje} Quedó en la ficha de ${paciente.nombre_completo}.` : mensaje;
+}

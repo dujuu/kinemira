@@ -4,6 +4,8 @@ import { computed } from "vue";
 import Chip from "../Chip.vue";
 import Paginacion from "../Paginacion.vue";
 import TablaDatos from "../TablaDatos.vue";
+import AnularConMotivo from "./AnularConMotivo.vue";
+import AvisoAnulada from "./AvisoAnulada.vue";
 import { fechaHora } from "../../lib/formato.js";
 import { urlFor } from "../../lib/rutas.js";
 
@@ -33,8 +35,8 @@ const vacio = {
       <TablaDatos :columnas="columnas" :filas="historial.filas" :caption="`Historial de evaluaciones de ${nombre}`" :vacio="vacio">
         <template #celda="{ fila, col }">
           <template v-if="col.clave === 'fecha'">{{ fechaHora(fila.fecha) }}</template>
-          <template v-else-if="col.clave === 'ejercicio'"><strong>{{ fila.ejercicio }}</strong><template v-if="fila.categoria"> <span class="gt-text-muted">· {{ fila.categoria }}</span></template></template>
-          <template v-else-if="col.clave === 'repeticiones'">{{ fila.repeticiones }}</template>
+          <template v-else-if="col.clave === 'ejercicio'"><s v-if="fila.anulada">{{ fila.ejercicio }}</s><strong v-else>{{ fila.ejercicio }}</strong><template v-if="fila.categoria"> <span class="gt-text-muted">· {{ fila.categoria }}</span></template><AvisoAnulada v-if="fila.anulada" :anulada="fila.anulada" /></template>
+          <template v-else-if="col.clave === 'repeticiones'"><s v-if="fila.anulada">{{ fila.repeticiones }}</s><template v-else>{{ fila.repeticiones }}</template></template>
           <template v-else-if="col.clave === 'duracion'">{{ fila.duracion }}<template v-if="fila.motivo && fila.motivo !== 'Finalizada'"> <span class="gt-text-muted">({{ fila.motivo }})</span></template></template>
           <Chip v-else-if="col.clave === 'lugar'" tipo="etiqueta" :texto="(LUGAR[fila.lugar] || LUGAR.presencial).texto" :icono="(LUGAR[fila.lugar] || LUGAR.presencial).icono" />
           <template v-else-if="col.clave === 'alertas'">
@@ -47,6 +49,10 @@ const vacio = {
               <span v-if="fila.video.elimina" class="gt-text-muted d-block">se elimina el {{ fila.video.elimina }}</span>
             </template>
           </template>
+        </template>
+        <template #acciones="{ fila }">
+          <AnularConMotivo v-if="!fila.anulada" :id="`motivo-registro-${fila.id}`" que="evaluación" :descripcion="`${fila.ejercicio} del ${fechaHora(fila.fecha)}`"
+                           :pagina_actual="historial.pagina" :accion="urlFor('seguimiento.anular_registro', { id_paciente, id_registro: fila.id })" />
         </template>
       </TablaDatos>
       <Paginacion :pagina="historial.pagina" :paginas-total="historial.paginas_total" :url-anterior="urls_historial.anterior" :url-siguiente="urls_historial.siguiente"

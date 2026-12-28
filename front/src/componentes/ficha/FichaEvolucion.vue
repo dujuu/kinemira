@@ -8,6 +8,8 @@ import CampoForm from "../CampoForm.vue";
 import ModalConfirmar from "../ModalConfirmar.vue";
 import SeriePuntos from "../SeriePuntos.vue";
 import RendimientoGeneral from "./RendimientoGeneral.vue";
+import AnularConMotivo from "./AnularConMotivo.vue";
+import AvisoAnulada from "./AvisoAnulada.vue";
 import SugerenciasProgresion from "./SugerenciasProgresion.vue";
 import { fechaDia } from "../../lib/formato.js";
 import { urlFor } from "../../lib/rutas.js";
@@ -127,12 +129,18 @@ const descripcionSerie = (s) => `${s.nombre}: ${s.unidad} por sesión. ${s.punto
         <form method="post" :action="urlFor('seguimiento.observar', { id_paciente })">
           <input type="hidden" name="csrf_token" :value="pagina.csrf">
           <CampoForm nombre="texto" etiqueta="Anota lo que observas" tipo="textarea" :valor="val_observacion.texto" :error="err_observacion.texto" requerido :maxlength="1000" />
+          <p class="gt-text-muted">Quedará en la ficha de <strong>{{ nombre }}</strong>, fechada hoy, y no se puede modificar. Si te equivocas, puedes anularla con un motivo.</p>
           <div class="gt-actions-row"><button type="submit" class="btn btn-primary" data-loading-text="Guardando...">Guardar observación</button></div>
         </form>
         <ul v-if="seguimiento.observaciones && seguimiento.observaciones.length" class="gt-lista-observaciones mt-4">
-          <li v-for="(o, i) in seguimiento.observaciones" :key="i"><strong>{{ fechaDia(o.fecha, true) }}</strong><br>{{ o.texto }}</li>
+          <li v-for="o in seguimiento.observaciones" :key="o.id"><strong>{{ fechaDia(o.fecha, true) }}</strong><br>
+            <template v-if="o.anulada"><s>{{ o.texto }}</s><AvisoAnulada :anulada="o.anulada" /></template>
+            <template v-else>{{ o.texto }}
+              <AnularConMotivo :id="`motivo-observacion-${o.id}`" que="observación" :descripcion="`la observación del ${fechaDia(o.fecha, true)}`"
+                               :accion="urlFor('seguimiento.anular_observacion', { id_paciente, id_observacion: o.id })" /></template>
+          </li>
         </ul>
-        <p v-else class="gt-text-muted mt-3 mb-0">Aún no hay observaciones. Cada una queda fechada y no se puede modificar.</p>
+        <p v-else class="gt-text-muted mt-3 mb-0">Aún no hay observaciones.</p>
       </div>
     </template>
   </section>

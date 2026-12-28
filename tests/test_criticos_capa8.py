@@ -220,3 +220,80 @@ def test_el_servidor_dice_en_un_codigo_que_aun_no_pasa_el_tiempo(login_as, mundo
     token = c.post("/mi/sesion/token", json={"indice": tiempo["indice"], "serie": 1}).get_json()["token"]
     r = c.post("/mi/sesion/paso", json={"token": token})
     assert r.status_code == 400 and r.get_json()["codigo"] == "muy_corto"
+
+
+# ------------------------------------------------------------------ 11 y 13. anular lo que quedó en el paciente equivocado
+def _observar(kine, db, texto_="Refiere dolor de hombro"):
+    r = kine.post("/paciente/1/observaciones", data={"texto": texto_}, follow_redirects=True)
+    return r, db.rows("Observaciones")[-1]
+
+
+def _registro(db, id_=700, paciente=1, repeticiones=12):
+    fila = {"id": id_, "fk_id_paciente": paciente, "fk_id_ejercicio": db.rows("Ejercicios")[0]["id"], "medicion": "camara",
+            "finalizado_en": f"{formato.hoy().isoformat()}T12:00:00+00:00", "repeticiones": repeticiones, "modo": "presencial", "detalle": {}}
+    db.rows("Registros").append(fila)
+    return fila
+
+
+def test_al_anotar_se_dice_en_la_ficha_de_quien_quedo_y_que_no_se_puede_modificar(kine_a, fake_db):
+    r, _ = _observar(kine_a, fake_db)
+    html = texto(r)
+    assert "Observación guardada en la ficha de María González" in html and "no se puede modificar" in html
+
+
+def test_una_observacion_se_anula_con_motivo_y_queda_tachada_no_borrada(kine_a, fake_db):
+    _, fila = _observar(kine_a, fake_db)
+    r = kine_a.post(f"/paciente/1/observaciones/{fila['id']}/anular", data={"motivo": "Era de otro paciente"}, follow_redirects=True)
+    assert r.status_code == 200 and fila["texto"] == "Refiere dolor de hombro"
+    assert fila["anulada_en"] and fila["anulada_por"] == 2 and fila["motivo_anulacion"] == "Era de otro paciente"
+    (visible,) = datos_de_pagina(r)["props"]["seguimiento"]["observaciones"]
+    assert visible["anulada"]["motivo"] == "Era de otro paciente" and visible["anulada"]["quien"]
+    html = texto(r)
+    assert "<s>Refiere dolor de hombro</s>" in html and "Anulada" in html and "Era de otro paciente" in html
+    otra = kine_a.post(f"/paciente/1/observaciones/{fila['id']}/anular", data={"motivo": "Otro motivo"}, follow_redirects=True)
+    assert "ya estaba anulada" in texto(otra) and fila["motivo_anulacion"] == "Era de otro paciente"
+
+
+def test_anular_exige_motivo_y_ser_quien_atiende_al_paciente(kine_a, login_as, fake_db):
+    _, fila = _observar(kine_a, fake_db)
+    registro = _registro(fake_db)
+    for ruta in (f"/paciente/1/observaciones/{fila['id']}/anular", f"/paciente/1/registros/{registro['id']}/anular"):
+        assert "Escribe el motivo" in texto(kine_a.post(ruta, data={"motivo": "  "}, follow_redirects=True))
+        ajena = ruta.replace("/paciente/1/", "/paciente/2/")
+        assert kine_a.post(ajena, data={"motivo": "probando"}).status_code in (302, 403, 404)
+    assert not fila.get("anulada_en") and not registro.get("anulada_en")
+    for rol in ("kineb", "admin", "paciente"):
+        c = login_as(rol)
+        for ruta in (f"/paciente/1/observaciones/{fila['id']}/anular", f"/paciente/1/registros/{registro['id']}/anular"):
+            assert c.post(ruta, data={"motivo": "no debería"}).status_code in (302, 401, 403, 404), rol
+    assert not fila.get("anulada_en") and not registro.get("anulada_en")
+
+
+def test_lo_anulado_no_sale_en_los_reportes_que_se_entregan(kine_a, fake_db):
+    from app.repositories import get_repo
+    _, fila = _observar(kine_a, fake_db)
+    fila.update(anulada_en="2026-12-28T12:00:00+00:00", anulada_por=2, motivo_anulacion="x")
+    with kine_a.application.test_request_context():
+        assert get_repo().listar_observaciones_de(1, con_anuladas=False) == []
+        assert len(get_repo().listar_observaciones_de(1)) == 1
+    assert kine_a.get("/paciente/1/reporte.pdf").status_code == 200
+
+
+def test_una_evaluacion_anulada_deja_de_contar_pero_se_ve_tachada_en_el_historial(kine_a, fake_db):
+    from app.repositories import get_repo
+    registro = _registro(fake_db)
+    dia = formato.hoy().isoformat()
+    lecturas = {
+        "evolucion": lambda r: r.listar_registros_para_evolucion(1), "panel": lambda r: r.listar_registros_recientes_de([1], f"{dia}T00:00:00+00:00"),
+        "dias": lambda r: r.listar_instantes_de_actividad(1, f"{dia}T00:00:00+00:00", f"{dia}T23:59:00+00:00"),
+        "ultima": lambda r: r.ultima_actividad_de([1]), "previos": lambda r: r.listar_registros_previos(1, [registro["fk_id_ejercicio"]], f"{dia}T23:59:00+00:00"),
+        "anterior": lambda r: r.get_registro_anterior(1, registro["fk_id_ejercicio"], "camara", f"{dia}T23:59:00+00:00")}
+    with kine_a.application.test_request_context():
+        assert all(leer(get_repo()) for leer in lecturas.values())
+    r = kine_a.post(f"/paciente/1/registros/{registro['id']}/anular", data={"motivo": "Evalué a otra persona"}, follow_redirects=True)
+    assert r.status_code == 200 and registro["anulada_en"] and registro["anulada_por"] == 2 and registro["repeticiones"] == 12
+    with kine_a.application.test_request_context():
+        assert {k: leer(get_repo()) for k, leer in lecturas.items() if leer(get_repo())} == {}
+    (visible,) = datos_de_pagina(r)["props"]["historial"]["filas"]
+    assert visible["anulada"]["motivo"] == "Evalué a otra persona"
+    assert "Anulada" in texto(r) and "Evalué a otra persona" in texto(r)

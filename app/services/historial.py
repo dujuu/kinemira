@@ -64,6 +64,8 @@ def fila_de(registro, grabacion=None):
         "motivo": _MOTIVOS.get(registro.get("motivo_fin"), ""),
         "lugar": lugar.de_registro(registro),                  # «casa» | «presencial» (ver services/lugar.py)
         "video": video_de(grabacion),
+        "anulada_en": registro.get("anulada_en"), "anulada_por": registro.get("anulada_por"),
+        "motivo_anulacion": registro.get("motivo_anulacion"),
     }
 
 
