@@ -14,6 +14,8 @@ Alcance, a proposito acotado:
 * Solo ejercicios de ``fortalecimiento`` (la regla del protocolo habla de levantar y empujar peso); equilibrio, flexibilidad y
   caminata no se «suben» por repeticiones.
 * Solo lo medido con camara y contado en repeticiones; no se mezclan segundos, pasos ni lo declarado.
+* La camara cuenta ambas piernas (o brazos) juntas: en un ejercicio «por cada lado» se compara la MITAD, que es lo que hizo con cada
+  uno. Si la serie no trae un objetivo (evaluacion suelta) no se sabe cuantos lados hizo, y no se sugiere nada.
 * Una serie cortada por desconexion no es un resultado y no se cuenta.
 * Hacen falta ``SESIONES`` dias seguidos cumpliendo la condicion: un buen dia no cambia un plan."""
 
@@ -35,8 +37,14 @@ def _dia(registro):
     return dia_de(registro.get("finalizado_en") or registro.get("iniciado_en"))
 
 
+def _lados(registro):
+    return 2 if (registro.get("Ejercicios") or {}).get("por_lado") else 1
+
+
 def _elegible(registro):
     ejercicio = registro.get("Ejercicios") or {}
+    if ejercicio.get("por_lado") and not registro.get("repeticiones_objetivo"):
+        return False
     return ((registro.get("medicion") or "camara") == "camara" and ejercicio.get("tipo") == "fortalecimiento"
             and (ejercicio.get("unidad_dosis") or "repeticiones") == "repeticiones" and registro.get("motivo_fin") != "desconexion")
 
@@ -49,6 +57,7 @@ def _por_dia(registros):
         if dia is None or not _elegible(r):
             continue
         e = ejercicios.setdefault(r["fk_id_ejercicio"], {"nombre": (r.get("Ejercicios") or {}).get("nombre") or "Ejercicio eliminado",
+                                                         "lados": _lados(r),
                                                          "dias": {}})
         d = e["dias"].setdefault(dia, {"repeticiones": 0, "series": 0, "alertas": 0, "objetivo": None})
         d["repeticiones"] += r.get("repeticiones") or 0
@@ -76,9 +85,10 @@ def sugerencias(registros):
         if len(e["dias"]) < SESIONES:
             continue
         ultimos = [e["dias"][dia] for dia in sorted(e["dias"])[-SESIONES:]]
-        promedios = [d["repeticiones"] / d["series"] for d in ultimos]
+        promedios = [d["repeticiones"] / d["series"] / e["lados"] for d in ultimos]       # por serie y por lado
         calidades = [evolucion.calidad_de(d["repeticiones"], d["alertas"]) for d in ultimos]
-        objetivos = [d["objetivo"] for d in ultimos]
+        objetivos = [d["objetivo"] and d["objetivo"] / e["lados"] for d in ultimos]
+        por_serie = "repeticiones por serie" + (" de cada lado" if e["lados"] == 2 else "")
         # Si la capsula pedia menos que el umbral, lo pedido manda: quien hace lo que se le pidio no esta «flojo» ni «pasado».
         llega = all(p >= REPS_SUBIR and (o is None or p >= o) for p, o in zip(promedios, objetivos))
         no_llega = all(p < REPS_BAJAR and (o is None or p < o) for p, o in zip(promedios, objetivos))
@@ -87,15 +97,15 @@ def sugerencias(registros):
                 "ultima": max(e["dias"])}
         if llega and all(c is None or c >= CALIDAD_MINIMA for c in calidades):
             salida.append({**base, "accion": "subir", "titulo": "Subir la exigencia",
-                           "texto": f"En sus últimas {SESIONES} sesiones hizo {_coma(promedio)} repeticiones por serie; desde las {REPS_SUBIR} "
+                           "texto": f"En sus últimas {SESIONES} sesiones hizo {_coma(promedio)} {por_serie}; desde las {REPS_SUBIR} "
                                     "el protocolo considera el peso muy liviano. Puede ser más carga o un nivel más difícil."})
         elif llega:
             salida.append({**base, "accion": "tecnica", "titulo": "Revisar la técnica antes de subir",
-                           "texto": f"Llega a {_coma(promedio)} repeticiones por serie, pero con muchas alertas de movimiento: conviene "
+                           "texto": f"Llega a {_coma(promedio)} {por_serie}, pero con muchas alertas de movimiento: conviene "
                                     "revisar cómo lo hace antes de pedirle más."})
         elif no_llega:
             salida.append({**base, "accion": "bajar", "titulo": "Bajar la exigencia",
-                           "texto": f"En sus últimas {SESIONES} sesiones hizo {_coma(promedio)} repeticiones por serie, menos de {REPS_BAJAR}; "
+                           "texto": f"En sus últimas {SESIONES} sesiones hizo {_coma(promedio)} {por_serie}, menos de {REPS_BAJAR}; "
                                     "el protocolo considera el peso demasiado. Puede ser menos carga o un nivel más fácil."})
     salida.sort(key=lambda s: (ORDEN[s["accion"]], s["nombre"]))
     return salida

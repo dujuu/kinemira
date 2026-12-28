@@ -75,7 +75,7 @@ class RegistrosMixin:
 
         El ejercicio se resuelve con una union (``Ejercicios(...)``): una consulta para toda la pagina,
         no una por fila."""
-        respuesta = (self._tabla("Registros").select("*, Ejercicios(nombre, tipo, unidad_dosis)", count="exact")
+        respuesta = (self._tabla("Registros").select("*, Ejercicios(nombre, tipo, unidad_dosis, por_lado)", count="exact")
                      .eq("fk_id_paciente", id_paciente)
                      .order("finalizado_en", desc=True).order("id", desc=True)
                      .range(offset, offset + limite - 1).execute())
@@ -93,7 +93,7 @@ class RegistrosMixin:
 
     def listar_registros_para_evolucion(self, id_paciente, limite=2000):
         """Todas las series medidas del paciente, de la mas antigua a la mas reciente, con el nombre del ejercicio (HU-23)."""
-        return _todas(lambda: self._tabla("Registros").select("*, Ejercicios(nombre, tipo, unidad_dosis)")
+        return _todas(lambda: self._tabla("Registros").select("*, Ejercicios(nombre, tipo, unidad_dosis, por_lado)")
                       .eq("fk_id_paciente", id_paciente).order("finalizado_en").order("id"), limite)
 
     def listar_registros_recientes_de(self, ids_pacientes, desde, limite=20000):
@@ -101,7 +101,7 @@ class RegistrosMixin:
         necesita el panel del kinesiologo para ver a todos sus pacientes con pocas consultas, no una por persona."""
         if not ids_pacientes:
             return []
-        return _todas(lambda: self._tabla("Registros").select("*, Ejercicios(nombre, tipo, unidad_dosis)")
+        return _todas(lambda: self._tabla("Registros").select("*, Ejercicios(nombre, tipo, unidad_dosis, por_lado)")
                       .in_("fk_id_paciente", [int(i) for i in ids_pacientes]).gte("finalizado_en", desde)
                       .order("finalizado_en").order("id"), limite)
 
