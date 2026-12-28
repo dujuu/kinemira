@@ -1,5 +1,7 @@
 """Piezas compartidas por pacientes, sesiones y rutinas (la ficha del paciente)."""
 
+import hashlib
+import json
 import logging
 from datetime import datetime, timezone
 
@@ -75,6 +77,12 @@ def rutina_autorizada(id_rutina):
 
 
 def valores_de_paciente(paciente):
+    """Valores del formulario de la ficha, con su ``version``: la huella de lo que se esta mostrando (ver ``pacientes.editar``)."""
+    valores = _campos_de_paciente(paciente)
+    return {**valores, "version": hashlib.sha256(json.dumps(valores, sort_keys=True).encode()).hexdigest()[:16]}
+
+
+def _campos_de_paciente(paciente):
     return {"nombrePaciente": paciente.get("nombre_completo") or "",
             "fechaNacimiento": str(paciente.get("fecha_nacimiento") or "")[:10],
             "genero": (paciente.get("genero") or "").lower(),

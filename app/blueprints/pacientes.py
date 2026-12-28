@@ -9,7 +9,7 @@ from flask_login import current_user, login_required
 from app import auditoria, forms
 from app.auth import owns_paciente, roles_required
 from app.blueprints._ficha import (PACIENTE_VACIO, opciones, opciones_limitaciones, opciones_sentidos, opciones_video, render_ficha,
-                                   url_ficha)
+                                   url_ficha, valores_de_paciente)
 from app.constants import GENEROS, MSG_GUARDADO_ERROR, MSG_REVISA, PESTANAS_FICHA
 from app.forms.pacientes import PacienteForm
 from app.pagina import pagina
@@ -20,6 +20,8 @@ from app.utils import formato
 from app.utils.texto import normalizar
 
 log = logging.getLogger(__name__)
+MSG_FICHA_CAMBIO = ("No guardamos: esta ficha cambió en otra pestaña o en otro equipo mientras la tenías abierta. "
+                    "Aquí están los datos vigentes; revisa y vuelve a hacer tu cambio.")
 bp = Blueprint("pacientes", __name__)
 
 
@@ -125,10 +127,16 @@ def editar(id_paciente):
     if request.method == "GET":
         return render_ficha(paciente, edicion=True)
     form = _formulario()
+    version = request.form.get("version")
     if not form.validate():
         flash(MSG_REVISA, "danger")
         return render_ficha(paciente, edicion=True, status=400,
-                            val_paciente=forms.valores(form), err_paciente=forms.errores(form))
+                            val_paciente={**forms.valores(form), "version": version}, err_paciente=forms.errores(form))
+    if version and version != valores_de_paciente(paciente)["version"]:
+        # El formulario manda TODOS los campos: guardar una pestaña vieja desharia lo que se cambio en otra (p. ej. volveria a
+        # autorizar el video que la persona ya retiro).
+        flash(MSG_FICHA_CAMBIO, "warning")
+        return render_ficha(paciente, edicion=True, status=409)
     datos = form.datos()   # nunca trae fk_id_kinesiologo: el dueño no cambia
     video, cambio = grabaciones.autorizacion(paciente, form.autoriza_video(), datetime.now(timezone.utc))
     datos.update(video)
@@ -137,7 +145,7 @@ def editar(id_paciente):
     except Exception:
         log.exception("Error al editar el paciente %s", id_paciente)
         flash(MSG_GUARDADO_ERROR, "danger")
-        return render_ficha(paciente, edicion=True, status=500, val_paciente=forms.valores(form))
+        return render_ficha(paciente, edicion=True, status=500, val_paciente={**forms.valores(form), "version": version})
     _auditar_video(cambio, id_paciente)
     flash(f"Datos de {datos['nombre_completo']} guardados.", "success")
     return redirect(url_ficha(id_paciente))

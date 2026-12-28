@@ -22,6 +22,8 @@ const pagina = inject("pagina");
 <template>
   <form method="post" :action="accion">
     <input type="hidden" name="csrf_token" :value="pagina.csrf">
+    <!-- Huella de los datos con que se abrió el formulario: si la ficha cambió en otra pestaña, el servidor no la pisa. -->
+    <input v-if="valores.version" type="hidden" name="version" :value="valores.version">
     <p class="gt-form-legend">Los campos con * son obligatorios.</p>
     <CampoForm nombre="nombrePaciente" etiqueta="Nombre completo" :valor="valores.nombrePaciente" :error="errores.nombrePaciente" requerido autocomplete="off" :maxlength="100" />
     <CampoForm nombre="fechaNacimiento" etiqueta="Fecha de nacimiento" tipo="date" :valor="valores.fechaNacimiento" :error="errores.fechaNacimiento" requerido :atributos="{ max: hoy }" />
