@@ -31,6 +31,8 @@ const pagina = inject("pagina");
 const estado = reactive({ ...props });
 const formulario = ref(null);
 const accionUrl = computed(() => (props.id_capsula ? urlFor("capsulas.editar", { id_capsula: props.id_capsula }) : urlFor("capsulas.nueva")));
+const vuelta = ref(0);           // cambia con cada respuesta: las filas se dibujan de nuevo con lo que devolvió el servidor
+const ocupado = ref(false);      // mientras el servidor responde no se puede tocar el formulario: lo que se escribiera se perdería
 const lleno = computed(() => estado.filas.length >= estado.maximo);
 const ejercicioDe = (fila) => estado.catalogo[fila.fkIdEjercicio];
 const nombreDe = (fila) => (ejercicioDe(fila) ? ejercicioDe(fila).nombre : "Ejercicio eliminado");
@@ -44,21 +46,39 @@ async function alEnviar(evento) {
   if (envioNormal || !boton || boton.name !== "accion" || boton.value === "guardar") return;       // «Guardar» (o Enter en un campo): envío normal
   evento.preventDefault();
   evento.stopPropagation();       // ui.js marcaría «Guardando...» el botón de guardar: aquí no se guarda nada
+  if (ocupado.value) return;
+  ocupado.value = true;
   try {
     const respuesta = await enviarYLeer(formulario.value, boton, accionUrl.value, "CapsulaForm");
     if (!respuesta) { reintentarNormal(boton); return; }
     Object.assign(estado, respuesta.props);
+    // Los campos no son reactivos a lo tecleado: si la fila se reutilizara por su posición, la dosis escrita en un ejercicio
+    // quedaría en el que pasa a ocupar su lugar. Con otra clave, cada fila nace con los valores de SU ejercicio.
+    vuelta.value += 1;
+    ocupado.value = false;
     pagina.avisos = respuesta.avisos;
     await nextTick();
+    devolverFoco(boton);
     if (window.GtUi) window.GtUi.init();
   } catch (e) {
     reintentarNormal(boton);
   }
 }
 
+// Al dibujar de nuevo las filas se pierde el foco: vuelve al mismo botón del ejercicio que se movió (o al siguiente si se quitó).
+function devolverFoco(boton) {
+  const [nombre, indice] = boton.value.split(":");
+  const destino = { subir: Number(indice) - 1, bajar: Number(indice) + 1, quitar: Math.min(Number(indice), estado.filas.length - 1) }[nombre];
+  if (destino === undefined) { boton.focus(); return; }
+  const botones = [...formulario.value.querySelectorAll(`button[value$=":${destino}"]`)].filter((b) => !b.disabled);
+  const elegido = botones.find((b) => b.value.startsWith(nombre)) || botones[0] || document.getElementById("nuevoEjercicio");
+  if (elegido) elegido.focus();
+}
+
 // El servidor contestó con una redirección (p. ej. la sesión caducó) o la red falló: se manda como un formulario cualquiera, con su botón.
 function reintentarNormal(boton) {
   envioNormal = true;
+  ocupado.value = false;
   formulario.value.requestSubmit(boton);
 }
 </script>
@@ -69,7 +89,7 @@ function reintentarNormal(boton) {
                       descripcion="Elige los ejercicios, ordénalos y define cuánto hará la persona de cada uno. Nada se guarda hasta que pulses «Guardar cápsula»."
                       :migas="[{ etiqueta: 'Inicio', url: urlFor('kine.inicio') }, { etiqueta: 'Cápsulas', url: urlFor('capsulas.listar') }, { etiqueta: id_capsula ? 'Editar' : 'Nueva' }]" />
 
-    <form ref="formulario" method="post" :action="accionUrl" id="compositor" novalidate @submit="alEnviar">
+    <form ref="formulario" method="post" :action="accionUrl" id="compositor" novalidate :inert="ocupado" :aria-busy="ocupado" @submit="alEnviar">
       <input type="hidden" name="csrf_token" :value="pagina.csrf">
       <!-- Primer botón del formulario: es el que se activa al pulsar Enter en un campo (guardar, nunca subir/quitar). -->
       <button type="submit" name="accion" value="guardar" class="visually-hidden" tabindex="-1" aria-hidden="true">Guardar cápsula</button>
@@ -89,7 +109,7 @@ function reintentarNormal(boton) {
         <p v-if="estado.errores.secuencia" class="gt-field__error" role="alert"><i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i> {{ estado.errores.secuencia }}</p>
 
         <ol v-if="estado.filas.length" class="gt-ejercicios-rutina">
-          <li v-for="(fila, i) in estado.filas" :key="i" class="gt-ejercicio-rutina">
+          <li v-for="(fila, i) in estado.filas" :key="`${vuelta}-${i}`" class="gt-ejercicio-rutina">
             <span class="gt-ejercicio-rutina__pos" aria-hidden="true">{{ i + 1 }}</span>
             <div class="gt-ejercicio-rutina__texto w-100">
               <input type="hidden" :name="`items-${i}-fkIdEjercicio`" :value="fila.fkIdEjercicio">
