@@ -8,3 +8,7 @@
 # configuración valide (HU-30). Ya se cambió por un valor trivial; el commit queda en la historia y se registra aquí.
 e99be0062b00c89102fd4186e2a8597056080d76:tests/conftest.py:generic-api-key:26
 e99be0062b00c89102fd4186e2a8597056080d76:tests/test_identidad.py:generic-api-key:11
+
+# Valores ficticios que las pruebas de video usan como secreto ("secreto-de-prueba…"); no abren nada.
+7af2eaa0215bcfb3b9206a8d5052362024c89e5c:tests/test_integridad_retencion.py:generic-api-key:23
+d64ca6c3eb218455455d95ff1c4e225665891df3:tests/test_grabaciones.py:generic-api-key:15
